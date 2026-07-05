@@ -1,1 +1,21 @@
 Slides/README.md
+
+# CMake and local build output
+build/
+build-*/
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# vcpkg local state
+vcpkg_installed/
+
+# IDE/editor metadata
+.vscode/
+.idea/
+
+# OS noise
+.DS_Store
+Thumbs.db
