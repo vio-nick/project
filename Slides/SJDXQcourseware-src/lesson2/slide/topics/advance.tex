@@ -1,0 +1,61 @@
+%
+% GNU courseware, XIN YUAN, 2024
+%
+
+\section{进阶}
+
+\frame{
+\centerline{\textbf{\Huge{进阶功能}}}
+}
+
+\frame{\frametitle{动画的实现}
+\begin{enumerate}
+\item<1-> 在游戏类程序中，一些精灵需要呈现为一个动画。在已有的界面库中，
+提供有动画控件可以实现这个功能，但此类动画控件都使用自己的时钟来控制不同帧的绘制，
+当动画控件较多时，会影响到程序的性能，显得比较卡。
+\item<2-> MVVM模式是数据驱动的模式，要在该模式下实现动画效果，可将动画看成图像序列，
+根据当前帧的需要，提供一帧图像。因此，可以设计一个图像序列类，提供总帧数，
+每帧可绘制对象等数据，并由ViewModel类暴露这个图像序列属性。
+游戏地图类则对每个精灵增加总帧数，当前帧号等信息，在每个时刻点改变它们。
+这样View类就可以根据这些信息绘制每帧图像，达到动画的效果。
+\end{enumerate}
+}
+
+\frame{\frametitle{多线程}
+\begin{enumerate}
+\item<1-> 一般地，界面程序是一个单线程的程序，所有界面相关的绘制和业务逻辑都是在主线程完成的，
+当业务逻辑的程序运行时间较长，就会显得非常卡。此时可引入多线程技术，将耗时的任务放入工作线程中。
+\item<2-> 需要注意线程之间数据的同步问题。可以使用操作系统提供的各类锁来达到同步的效果。
+\item<3-> 在其他工作线程中，若调用了界面的绘制函数，可能会造成死锁，所以需要同步到主线程去绘制。
+例如，对于游戏类程序，因为时钟是属于主线程的，为了避免主线程的其他函数运行引起的卡顿，
+可以在一个工作线程里按一定间隔改变地图数据，同步到主线程后再发出属性改变通知，
+从而更新界面，这样就可以替代时钟机制。
+\end{enumerate}
+}
+
+\frame{\frametitle{CMake其他工具}
+\begin{itemize}
+\item<1-> 编写单元测试，在Debug版本下使用CTest来运行。
+\item<2-> 在CMakeLists.txt中增加安装条目，在Release版本下使用CPack来打包。
+\item<3-> 引用外部库的其他方式：FetchContent和ExternalProject。
+\end{itemize}
+}
+
+\frame{\frametitle{持续集成}
+\begin{enumerate}
+\item<1-> 将前述各命令写成脚本，可以做到自动编译，运行测试等。
+还可以进一步尝试使用脚本来自动打包和自动部署。这个过程被称为持续集成和部署(CI/CD)。
+\item<2-> 尝试 Jenkins, Appveyor, GitHub Actions, GitLab, Gitee 等提供的持续集成功能，
+可以配置为每天触发一次，也可以配置为提交到代码仓库即触发CI/CD。
+\item<3-> 可以使用操作系统提供的定时任务来触发CI/CD。Windows下使用任务计划程序来配置，
+Linux下使用cron服务来配置。
+\end{enumerate}
+}
+
+\frame{\frametitle{性能分析}
+\begin{enumerate}
+\item<1-> Visual Studio Profiling
+\item<2-> gprof
+\item<3-> Valgrind
+\end{enumerate}
+}

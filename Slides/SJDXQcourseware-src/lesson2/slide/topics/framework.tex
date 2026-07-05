@@ -1,0 +1,545 @@
+%
+% GNU courseware, XIN YUAN, 2024
+%
+
+\section{软件框架}
+
+\frame{
+\centerline{\textbf{\Huge{软件框架}}}
+}
+
+\frame{\frametitle{引入界面库}
+\begin{itemize}
+\item<1-> vcpkg可以导入\textbf{fltk}包。
+\item<2-> vcpkg也可以导入QT包。
+\end{itemize}
+}
+
+\frame{\frametitle{Hello World!}
+
+参照 https://www.fltk.org 上 1.3.9 版本的文档，按照第一课的例子程序，
+写出第一个界面程序Hello。见ex1。
+
+}
+
+\frame{\frametitle{注意}
+
+在Ubuntu Desktop下，需要将可执行文件ninja所在的目录添加到环境变量PATH。
+使用fltk包时，需要手动安装如下的包：
+
+\begin{lstlisting}
+git
+curl
+pkg-config
+libx11-dev
+libxinerama-dev
+libxcursor-dev
+libglu1-mesa-dev
+\end{lstlisting}
+}
+
+\frame{\frametitle{改进}
+\begin{enumerate}
+\item<1-> 编码风格参照FLTK或QT界面库各自的风格进行。
+\item<2-> 因为界面程序要包含的头文件会比较多，要实现的源文件也会比较多。
+如果每个源文件都要包含这么多头文件，会导致编译速度下降。采用预编译头技术可以解决这个问题，
+即把不变化的头文件(如来自第三方库的头文件)写在一个头文件里，使用编译器的指令处理它们。
+CMake 3.16 以后提供了方便的指令来实现。
+\item<3-> 界面程序一般会有很多窗口/挂件/控件的实现，所以应将窗口的代码分离到单独的头文件/源文件中。
+\item<4-> 注意头文件的重复包含问题。
+\end{enumerate}
+}
+
+\frame{\frametitle{写类的考虑}
+\begin{enumerate}
+\item<1-> 引入C++11/14的特性，参考网站：https://cplusplus.com。
+\item<2-> 每个类要考虑是否实现六个函数/方法：构造、拷贝构造、转移构造、赋值、转移赋值、析构。
+如果要去掉其中一种方法，在方法说明的尾部加上 = delete。
+\item<3-> 确认不抛出异常的函数/方法，在说明的尾部加上 noexcept 修饰符。
+析构函数一定不能抛出异常，所以都加上 noexcept。
+\item<4-> 公有成员放前面，保护成员其次，私有成员放最后。
+这样可保证其他程序员阅读时先看到的是能在外部使用的数据和方法。
+\end{enumerate}
+}
+
+\frame{\frametitle{FLTK窗口体系}
+
+FLTK的窗口/挂件/控件类全部从Fl\_Widget派生。窗口和挂件、挂件和子挂件之间形成父子关系。
+整个窗口内是一棵多路树。每个窗口/挂件内部维护一个子挂件的对象列表。
+每个挂件类的构造里，会把自身指针加入到父窗口/挂件的该对象列表中。
+每个挂件类的析构里，会将自身指针从父窗口/挂件的该对象列表中移除。
+同时也会遍历子挂件的对象列表，调用每个对象的析构，并删除他们占用的堆内存。
+所以每个挂件可以是父窗口/挂件的普通成员变量，也可以是父窗口/挂件的成员指针变量。
+当挂件对象是指针变量时，通过new在堆上动态分配内存，同时也被加入到父窗口/挂件的对象列表，
+最后同样会被父窗口/挂件正确析构和释放内存，没有内存泄漏问题。
+
+}
+
+\frame{\frametitle{改进}
+
+但是，在堆上动态分配窗口类的对象过多，也会造成内存碎片问题，引起性能下降。
+所以尽可能优先使用成员变量的方式，有动态窗口分配需求的场景下，
+才使用成员指针变量的方式。
+
+~
+
+这里设计一个主窗口类 MainWindow，从Fl\_Window派生。
+这个box实际上是属于主窗口的挂件widget，设计为主窗口的成员变量。
+而主窗口类本身也没必要以动态分配内存的方式创建实例，用栈上的变量就可以。
+
+~
+
+改进后的程序见ex2。
+}
+
+\frame{\frametitle{示例题目}
+\begin{itemize}
+\item<1-> 文本类。加载、输入、显示、编辑、保存某些信息。
+\item<2-> 图像类。加载、编辑、保存图片。
+\item<3-> 游戏类。基于2D动画的交互游戏。
+\end{itemize}
+}
+
+\frame{\frametitle{第一个功能}
+\begin{itemize}
+\item<1-> 文本类。直接显示一些数据。
+\item<2-> 图像类。加载图片。
+\item<3-> 游戏类。显示两种飞机和子弹。
+\end{itemize}
+}
+
+\frame{\frametitle{第一个功能}
+
+按前面Hello的示例程序，各自实现主窗口及必要的挂件类。见ex3。
+
+}
+
+\frame{\frametitle{第二个功能}
+\begin{itemize}
+\item<1-> 文本类。加按钮，从文件加载数据。
+\item<2-> 图像类。加按钮，灰度化图片。
+\item<3-> 游戏类。加键盘事件，移动红方飞机。
+\end{itemize}
+}
+
+\frame{\frametitle{困境}
+\begin{enumerate}
+\item<1-> 新增功能所需的数据和代码都要放在窗口类和挂件类的源文件中。
+\item<2-> 加入第二个功能之后的其他功能时，窗口类和挂件类的源文件将会膨胀，
+达到几百到上千行，维护变得困难。
+\item<3-> 中大型程序往往有几十到上百功能，一个人很难在有限时间内完成这些功能。
+\end{enumerate}
+}
+
+\frame{\frametitle{初步拆分}
+\begin{enumerate}
+\item<1-> 需要多人协同才能完成中大型程序。
+\item<2-> 要做到多人协作，就要将程序进行拆分，分配给不同的人来做。
+\item<3-> 观察所有的窗口/挂件类，它们都含有一些数据成员，是和界面不直接相关的。
+\item<4-> 可以将这些数据成员拆分出来单独封装到一个类中。
+\item<5-> 这个思想就是经典的MVC软件框架。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVC模式}
+即模型－视图－控制器(Model-View-Controller)模式，
+它是早期界面开发提出的方案，强制性地使应用程序的输入、处理和输出分开。
+}
+
+\frame{\frametitle{MVC模式}
+\noindent
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{topics/files/mvc.png}
+\end{figure}
+}
+
+\frame{\frametitle{MVC实践}
+\begin{itemize}
+\item<1-> 在实践中，数据及其处理由Model类承担，这个可以由一位同学单独完成。
+\item<2-> Controller类是被视图类触发的，然而现有的界面库，
+鼠标和键盘事件都是窗口/挂件类接收的，再发送一次损耗程序性能。
+同时，Controller类还要选择响应的视图。所以它实际上是和视图紧密结合的，
+在实践中Controller类的代码就位于视图的类内，不拆分出来了。
+\item<3-> 模型类的方法是被Controller类调用的，那么现在就是被视图的类来直接调用了。
+\end{itemize}
+}
+
+\frame{\frametitle{MVC实践}
+\begin{itemize}
+\item<1-> 模型类用事件通知视图类更新界面，优点在于可以同时更新多个视图。
+有时更新界面的哪一部分，即视图选择，是不确定的，所以视图类在调用Model类方法后，
+还需要执行原Controller类的视图选择功能。此时模型类的事件通知方式往往没有必要，
+可以不使用。
+\item<2-> FLTK，QT库的内在实现思想就是基于MVC的。
+\end{itemize}
+}
+
+\frame{\frametitle{事件通知的实现}
+\begin{enumerate}
+\item<1-> 这是一种解耦方式，从一个类中发出事件时，不需要知道接收者是谁，
+因为任何其他类都可能是接收者，所以不用包含它们的头文件，使得这个类可以独立开发。
+\item<2-> 理论上，这就是一种观察者模式，可以参考《设计模式》这本书。
+\item<3-> C++中，在不需要知道其他类/函数具体实现的情况下，调用它们的方法有：
+函数指针、纯虚类(接口)、std::function。
+\end{enumerate}
+}
+
+\frame{\frametitle{事件通知的实现}
+\begin{itemize}
+\item<1-> 函数指针的方式，也被称为回调(callback)方式。触发者类持有函数指针作为成员变量，
+并提供设置它的方法。接收者类可以提供一个静态方法作为函数指针传递给触发者类。
+但此静态方法无法访问类的成员变量和成员函数，需要再提供一个上下文指针指向类的实例，
+由触发者类持有该指针的成员变量。
+\item<2-> 纯虚类的方式，只需要接收者类提供一个纯虚类的指针，设置给触发者类，
+是经典的方式。
+\item<3-> std::function是C++11引入的新特性，是函数指针的抽象，可以同时绑定关联的上下文指针，
+写起来比较简洁明了。
+\item<4-> QT下也可以使用信号-槽的机制来实现事件通知。
+\end{itemize}
+}
+
+\frame{\frametitle{事件通知的实现}
+\begin{enumerate}
+\item<1-> 触发事件通知，主要是通知其他类，Model类的数据发生了改变，
+可以在调用触发函数时带上数据参数。但这种方法，可能要复制数据，造成性能下降；
+不同的数据类型就要定义不同的函数原型，当Model类的数据类型很多时，代码也会膨胀，变得难以维护。
+\item<2-> 另一种方法是Model类提供方法获得数据成员的指针。
+触发函数的参数为标识数据名字的字符串或枚举值。这样触发函数的原型是唯一的。
+\textbf{示例将采用这种方式实现}。
+\item<3-> 触发函数的参数为数据名字的字符串时，接收者需要比较字符串来判断哪个数据发生了改变，
+这样性能也是会降低的，所以使用枚举值是较好的方式，
+整个工程需要的数据名字枚举值可以统一定义在一个头文件中。
+\end{enumerate}
+}
+
+\frame{\frametitle{事件通知的实现}
+\begin{enumerate}
+\item<1-> 类提供方法得到数据成员指针，这个被称为属性的暴露。
+C++11为了方便地管理对象的生命周期，引入了智能指针。要暴露的属性可以用其中的共享指针来表示。
+但共享指针指向的对象是在堆上分配内存，若数据对象占用内存空间很小，
+且Model中要暴露的属性比较多时，将会动态分配大量小对象，造成内存碎片问题，
+引起性能下降。所以使用直接的指针是较好的方式，此时需要自行分析对象生命周期和指针有效性。
+\item<2-> Model类暴露的属性是被用来更新界面的，本身不应该被修改，
+所以其类型应该使用 const T* 的形式来表示。
+\end{enumerate}
+}
+
+\frame{\frametitle{事件通知的实现}
+\begin{enumerate}
+\item<1-> 触发者类持有回调函数/接口的指针。为了能支持通知到每个感兴趣的接收者类，
+需要持有多个指针。可以用数组来实现。
+\item<2-> 该数组被封装到一个单独的类中，可作为触发者类的成员对象，
+通过方法返回其引用供接收者类调用。也可以被触发者类继承，接收者类直接调用其方法。
+\item<3-> 事件可以通知到多个视图，因此，触发器所在的model类应单独创建实例，
+View的类持有指向model类的指针，提供设置model类实例的方法。
+若要方便地进行内存管理，可以用共享指针。若自行分析实例的生命周期，可以直接用指针。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVC实践}
+
+MVC模式的各个部分也被称为“层”。实际需要实现的是View层和Model层。
+在源代码树下分别建立view和model子目录，表示这两个层，分别由一位同学完成。
+通知触发类、属性标识是View层和Model层都需要引用的，
+所以再添加一个Common层，建立common子目录，再由一位同学把这些程序放入这个目录下。
+为了方便地进行View层和Model层对象之间的装配过程，还要再增加一个App层，建立app子目录，
+提供App类，在其中创建View层和Model层的类实例，并绑定在一起。App层也由负责Common层的同学来完成。
+
+}
+
+\frame{\frametitle{MVC实践}
+\begin{enumerate}
+\item<1-> 文本类。添加一个按钮，点击它可以更新信息。使用函数指针方式实现事件通知。
+将信息结构封装到InfoModel类中。
+\item<2-> 图像类。使用Fl\_RGB\_Image类进行图像处理并不方便，一般的做法是自行设计数据结构。
+同时实现一个ImageModel类，并提供将自行设计的数据结构转换为Fl\_RGB\_Image类对象的方法。
+\item<3-> 游戏类。游戏场景中存在各种角色，且它们所在位置是在不断变化的，
+所以其核心数据是精灵类型和场景中的位置，即游戏地图。据此实现一个GameModel类。
+窗口类则根据精灵类型找到相应的图片资源，并根据位置数据在游戏板中画出来。
+同时，再增加一个时钟看效果。
+\item<4-> 使用MVC模式改进后的代码见ex4。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVC缺点}
+\begin{enumerate}
+\item<1-> View层的窗口持有Model层对象指针，需要包含Model层的头文件，因此是强耦合。
+\item<2-> 在开发第二个及其他功能时，做View层的同学需要等待做Model层的同学完成功能才能继续进行，
+降低了开发效率。
+\item<3-> 当Model层代码发生变化时，View层代码也要做相应的修改，管理起来非常复杂。
+\item<4-> 使用git提交代码时，View层的提交和Model层的提交很容易发生冲突，
+解决冲突也比较耗时。
+\end{enumerate}
+}
+
+\frame{\frametitle{进一步拆分}
+\begin{enumerate}
+\item<1-> Model层在开发时已经可以不需要知道View层的存在，
+而View层也应该不需要知道Model层的存在就可以独立开发。
+\item<2-> 还是要在View层和Model层之间引入一个中间层，View层只和中间层交互，
+Model层也只和中间层交互。这种中间层在设计模式中也被称为中介者模式。
+\item<3-> 中间层的作用类似MVC模式中的Controller，不同之处在于，
+MVC模式的Model层不会向Controller层发出事件通知。
+\item<4-> 这个思想就是继MVC模式之后的改进版本MVP模式。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVP模式}
+MVP是模型－视图－表现类 (Model-View-Presenter) 这三层组成的模式。
+}
+
+\frame{\frametitle{MVP模式}
+\noindent
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{topics/files/mvp.png}
+\end{figure}
+}
+
+\frame{\frametitle{MVP实践}
+\begin{itemize}
+\item<1-> 表现层作为中间层，主要处理界面的业务逻辑，同时也调用Model层的业务逻辑。
+\item<2-> Model层发出事件通知给表现层，表现层再调用view层接口更新界面。
+\item<3-> 表现层也会处理部分渲染逻辑。
+\item<4-> View层比较轻量，只处理和界面元素相关的数据输入输出、鼠标键盘系统事件。
+接收系统事件后，发送给表现层去处理。
+\end{itemize}
+}
+
+\frame{\frametitle{MVP实践}
+\begin{itemize}
+\item<1-> 为了降低耦合，调用均采用接口的方式实现。Model层设计一系列IXXXModel接口，
+由表现层调用。表现层设计一系列IXXXPresenter接口，由View层调用。
+View层也设计一系列IXXXView接口，由表现层调用。
+\item<2-> Model层发出的事件通知则使用固定的接口实现。
+\item<3-> View层和Model层彻底解开了耦合，可以在不知道对方实现细节的情况下，
+各自由一位同学独立开发。因为多个层要引用上述一系列接口，所以这些接口被放在Common层。
+此时，表现层和其他层的耦合度较低，可以再由一位同学独立开发。
+使用git提交代码时，表现层、View层和Model层的提交不会发生冲突。
+\end{itemize}
+}
+
+\frame{\frametitle{MVP缺点}
+\begin{itemize}
+\item<1-> 表现层的任务繁多，既负责界面的逻辑，也负责调用Model层的功能，
+因此会比较臃肿，增加功能时不易扩展和维护。
+\item<2-> 使用接口的方式是为了能复用已有代码，但实际上当增加功能时，
+还是需要不断增加新的接口，导致要开发的接口太多。例如，处理数据库、处理登录，
+这些功能在表现层和Model层的接口可以被复用。但其他功能，如各种数据组合、各种可视化数据，
+都需要开发新的接口，工作量增大，复用程度也下降了。View层和表现层之间的接口也是如此，
+如登录的界面接口可以被复用，但各种数据呈现的界面接口就无法复用，需要继续开发新的接口。
+\end{itemize}
+}
+
+\frame{\frametitle{MVP缺点}
+\begin{itemize}
+\item<1-> 当接口的方法签名发生变化时，相应的接口使用者都要更改，降低了开发效率。
+\item<2-> 由于MVP模式的以上缺点，导致开发工作量太大，所以这里就不做示例了。
+\end{itemize}
+}
+
+\frame{\frametitle{进一步改进}
+\begin{enumerate}
+\item<1-> MVP模式的View层没有大量的代码逻辑，都在表现层里。实际上，有一些界面逻辑，
+只和界面有关，和Model层的数据无关，所以还是应该把它们移到View层。
+\item<2-> View层直接调用表现层的接口来处理鼠标键盘事件，
+导致在一般情况下，每个View类都要有对应的表现类，使得表现层的复用程度下降。
+一些和界面无关的鼠标键盘事件一般都可以转化为对数据的处理，
+而这个转化过程是和界面紧密相关的，所以把这个转化过程放在View层，
+可以让表现层不再和View层紧密相关，提高复用程度。这样表现层也只处理数据和业务逻辑，
+View层则直接调用表现层的方法来处理数据。同时，表现层也不再处理绘制逻辑。
+\end{enumerate}
+}
+
+\frame{\frametitle{进一步改进}
+\begin{enumerate}
+\item<1-> 实际上，Model层是围绕数据处理来进行的，让表现层直接处理Model层的数据，
+而不是调用Model层的接口，可以提高Model层的复用程度。
+\item<2-> 这样表现层和Model层都只是在处理数据。而表现层离开界面最近，
+可以让表现层持有和处理界面相关的数据，即可以直接拿来绘制的数据。
+Model层的事件通知到表现层后，表现层可以根据需要，将Model层的数据转化为可绘制的数据。
+如果可绘制的数据类型和Model层的数据类型一致，则无需转换，直接使用。
+\item<3-> 表现层直接调用View接口来更新界面，也将导致View层的复用程度下降。
+和Model层类似，改为使用事件通知的方式通知View层数据发生了改变，这样就解开了耦合。
+同时，表现层也向View层暴露数据属性。
+\end{enumerate}
+}
+
+\frame{\frametitle{进一步改进}
+\begin{enumerate}
+\item<1-> View层调用表现层的方法去处理数据时，仍然需要彻底解开耦合，
+即不需要知道表现层方法的具体实现。可以把要调用的方法抽象成类的对象来实现。
+在设计模式里，这叫做命令模式。
+\item<2-> 由于表现层和Model层在概念上都只是在处理数据，当表现层调用Model层的方法时，
+如果和上面一样也采用抽象的命令模式，就比较繁琐了。
+同时，表现层的数据处理也可能需要调用来自不同Model类的方法组合。
+所以可以让表现层和Model层耦合，即表现层直接调用Model层的方法去改变数据，
+这样不仅可以保证性能，也可以达到调用的灵活性。
+\item<3-> 基于以上考虑的方案就是继MVP模式之后的改进版本MVVM模式。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVVM模式}
+MVVM是模型－视图－视图模型 (Model-View-ViewModel) 模式。
+}
+
+\frame{\frametitle{MVVM模式}
+\noindent
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{topics/files/mvvm.png}
+\end{figure}
+}
+
+\frame{\frametitle{MVVM实践}
+\begin{itemize}
+\item<1-> ViewModel层就是前述改进过的表现层。
+\item<2-> View层和ViewModel层之间通过三个绑定来解开耦合：单向属性数据绑定、
+命令绑定、事件通知绑定。
+\item<3-> ViewModel类聚合Model类对象，并直接调用Model类的方法。
+Model类触发事件，ViewModel类接收事件。
+\item<4-> ViewModel类持有的数据是可绘制对象，如果与Model类的数据类型不一致，
+则需要在ViewModel类的事件接收器内做转换。
+\item<5-> ViewModel层既可以作为View层和Model层的中介者，
+也可以作为多个Model类之间的中介者，即在ViewModel类的事件接收器内可以调用其他Model类对象的方法，
+此时还需要注意循环触发事件的问题。
+\end{itemize}
+}
+
+\frame{\frametitle{命令模式的实现}
+\begin{itemize}
+\item<1-> 若采用函数指针的实现方式，不仅需要额外的上下文指针，
+并且不同的方法签名就需要定义新的函数指针，维护起来并不方便。
+\item<2-> 命令发出者将命令名字、各个参数写入到一个内存流中，命令实现者从流中提取命令名字和各参数，
+根据命令名字产生调用。这个过程被称为列集/散集，或者序列化/反序列化。
+该方式虽然消除了类型的差异，但若命令的签名发生修改，序列化和反序列化过程不一致，
+在编译期不会报错，在运行时才会出错，并可能使程序崩溃。此时很难排查错误，不利于维护。
+\end{itemize}
+}
+
+\frame{\frametitle{命令模式的实现}
+\begin{itemize}
+\item<1-> 命令实现为一个接口ICommandBase，参数集合也实现为一个接口ICommandParameter，
+接口内没有任何方法。每个命令实现命令接口，每个命令下的不同参数集合实现参数集合接口。
+命令实现时将ICommandParameter指针类型转换为该命令的参数集合类，再调用对应的方法。
+\item<2-> 命令实现为一个接口ICommandBase，参数集合也实现为一个接口ICommandParameter，
+接口内提供几个虚方法，用于获得参数个数、参数指针。每个命令的参数集合类实现该接口。
+命令实现时调用参数集合的接口方法获得参数指针后，还要转换为对应的参数类型。
+该方法和序列化/反序列化类似，当参数集合发生变化，命令实现时对参数类型的解释不一致，
+可能造成程序崩溃，也很难排查错误。
+\end{itemize}
+}
+
+\frame{\frametitle{命令模式的实现}
+\begin{itemize}
+\item<1-> 命令实现为一个接口ICommandBase，参数集合使用C++17的std::any类型，并配合std::tuple类。
+命令实现时，将std::any转换为命令的参数集合类型，再调用对应的方法。
+\item<2-> 使用std::function类实现，因为含有函数签名，若命令发送者和命令实现者不一致，
+在编译期就可查出错误。
+\item<3-> 在QT下，还可以使用信号-槽机制实现命令模式。
+\end{itemize}
+}
+
+\frame{\frametitle{MVVM实践}
+\begin{enumerate}
+\item<1-> View层和ViewModel、Model层彻底解开了耦合，可以在不知道对方实现细节的情况下，
+各自由一位同学独立开发。Common层和App层再由一位同学负责完成。
+\item<2-> 使用git提交代码时，View层和ViewModel、Model层的提交不会发生冲突。
+\item<3-> 增加viewmodel子目录。
+\item<4-> QT提供了ProxyModel类，用于重新组织适合用来显示的数据。但它还是会和View层紧密耦合，
+不是真正意义上的ViewModel类。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVVM实践}
+\begin{enumerate}
+\item<1-> 文本类。使用接口方式实现命令模式。实现多个命令类，并成为ViewModel类的成员变量，
+同时提供返回各命令接口指针的方法。界面使用的可绘制对象是表示信息结构每个字段的字符串，
+所以每个字段都要有自己的属性。
+\item<2-> 图像类，也使用接口方式实现命令模式，命令参数换成std::any类型。
+实现多个从接口派生的模板命令类，ViewModel类继承这些模板命令类，并提供方法返回各命令接口的指针。
+\item<3-> 游戏类。使用std::function类实现命令模式。窗口类改为从Fl\_Double\_Window派生，
+引入双缓冲，以减少视觉闪烁。使用智能指针，彻底替代new/delete关键字。
+由于游戏类的数据即为可绘制对象，不需要转换，所以取消Model层，仅使用ViewModel层。
+可绘制对象有游戏地图和精灵图片两种，所以设计两个ViewModel类，分别暴露地图属性和图片属性。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVVM实践}
+
+使用MVVM模式改进后的代码见ex5。
+
+}
+
+\frame{\frametitle{MVVM优点}
+\begin{itemize}
+\item<1-> \textbf{低耦合}。视图（View）可以独立于Model的变化和修改，
+一个或多个ViewModel的多个属性可以绑定到一个或多个不同的"View"上，
+当View变化的时候ViewModel, Model都可以不变，
+当ViewModel, Model变化的时候View也可以不变。
+\item<2-> \textbf{可重用性}。一个或多个Model类可以被聚合到一个或多个不同的ViewModel类中，
+一个或多个ViewModel中的命令也可以绑定到一个或多个不同的View上。
+\item<3-> \textbf{独立开发}。开发人员可以专注于业务逻辑和数据的开发 (ViewModel和Model)，
+设计人员可以专注于界面设计和View的开发。
+\item<4-> \textbf{可测试}。界面素来是比较难于测试的，而现在单元测试可以针对ViewModel或Model来写。
+\end{itemize}
+}
+
+\frame{\frametitle{MVVM缺点}
+\begin{itemize}
+\item<1-> 编写Command的任务重。
+\item<2-> ViewModel很容易被误设计为一个界面的活动记录，而不是纯粹的业务逻辑，从而变得庞杂。
+\item<3-> 功能和业务逻辑有较大变动时，ViewModel也要做相应的变动。
+\item<4-> ViewModel逻辑复用有限。当某个界面上的功能较多时，ViewModel也变得庞大。
+而有时为了重用和适用于多个View，ViewModel中还要涉及一些其他View引发的逻辑。
+\end{itemize}
+}
+
+\frame{\frametitle{MVFM模式}
+\begin{enumerate}
+\item<1-> 将ViewModel层按功能进一步细分，可分为偏向用户界面和偏向数据两个部分。
+\item<2-> 偏向数据的部分可进一步按业务逻辑处理的功能细分(最小粒度)为一个或多个功能模型
+(Function Model, FM)，MVVM模式此时便成为MVFM模式。
+\item<3-> ViewModel部分可设计为一个或多个ViewModel类及FunctionModel类，
+它们之间是相互独立的并列关系，既可以通过Model层的事件通知相关联，
+也可以通过向View层发出事件通知来相互关联。
+\end{enumerate}
+}
+
+\frame{\frametitle{MVFM模式}
+
+ex5的Plane项目，就是使用了MVFM模式的思想：游戏地图数据偏向用户数据，可以看成是FunctionModel；
+精灵图片数据偏向界面，可以看成是ViewModel。
+
+}
+
+\frame{\frametitle{第二个功能的实现}
+
+使用MVVM模式实现第二个功能，在文档中只需要设计和第二个功能相关的类。
+代码见ex6。
+
+}
+
+\frame{\frametitle{App层的拓展}
+\begin{itemize}
+\item<1-> 当命令的执行体需要创建新的一套View、ViewModel、Model各层的对象时，
+命令的实现者若是ViewModel层的类，就会重新产生耦合。
+此时，将命令的实现者改为App层的类对象，依然可以保持解耦。
+\item<2-> 根据各层对象在应用中的生命周期，以及相互绑定的关系，
+封装一个或多个Part类，以方便App类的管理。
+比如可以把一套View、ViewModel、Model各层的对象封装为一个Part类的成员变量，
+也可以只把三层中任意一个层或者任意两个层的对象组合封装为一个Part类。
+\item<3-> App类和Part类都可以根据需要实现并暴露Command对象。在命令执行体中，
+根据View层窗口类型的不同，在栈上(针对模态对话框类型)或堆上(针对非模态窗口类型)创建新的Part类对象。
+\end{itemize}
+}
+
+\frame{\frametitle{Model层的拓展}
+
+在Model层之下还可以进一步分出数据访问层、算法层等子层，
+模型对象协调子层对象间的协作。
+
+}
+
+%end
