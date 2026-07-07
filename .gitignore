@@ -13,6 +13,8 @@ vcpkg_installed/
 # IDE/editor metadata
 .vscode/
 .idea/
+.agents/
+.codex/
 
 # OS noise
 .DS_Store

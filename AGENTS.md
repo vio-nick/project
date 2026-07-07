@@ -1,15 +1,17 @@
 # AGENTS.md
 
 This repository is a C++ course project workspace for a cross-platform GUI
-roguelike action game. Follow the team workflow in `team_rule.md`, and keep
+survival shooter game. Follow the team workflow in `team_rule.md`, and keep
 project direction, requirements, and local setup details aligned with
 `README.md`, `docs/requirements.md`, `docs/environment.md`, and
 `docs/dev-log.md`.
 
 ## Project Context
 
-- The project is a top-down room-based roguelike action game inspired by
-  `Soul Knight` and `The Binding of Isaac`.
+- The project is a top-down single-arena survival shooter inspired by
+  `Vampire Survivors`, using a time-survival loop with a final boss or final
+  survival phase. The expected full demo goal is local two-player survival
+  followed by a short PvP phase after the boss.
 - The planned architecture is MVVM.
 - Prefer Qt 6 Widgets for the GUI. FLTK is only a fallback if Qt setup blocks
   the schedule.
@@ -19,6 +21,10 @@ project direction, requirements, and local setup details aligned with
 - Keep Windows and Linux/WSL compatibility in mind.
 - Keep the first implementation small enough for the two-week schedule: build a
   complete playable loop before adding extra content or effects.
+- Prefer one arena, time-based enemy scaling, pickups/upgrades, and a clear
+  victory/failure condition over room generation or map editing.
+- Keep multiplayer local/same-screen first. Do not introduce networking unless
+  the team explicitly changes scope.
 - Suggested source layout, when code is added:
 
 ```text
@@ -106,7 +112,8 @@ developer's absolute path into build files.
 - If a change affects Windows/Linux behavior, document the verified platform and
   any unverified platform in the PR notes.
 - For gameplay changes, prefer tests around Model behavior such as movement,
-  collision, damage, room transitions, and upgrade effects.
+  collision, damage, spawning, difficulty scaling, boss/final-phase transitions,
+  PvP transitions, player-vs-player damage, and upgrade effects.
 - For GUI changes, verify that the app opens, renders a non-empty scene, handles
   input, and can be closed cleanly.
 - Before final delivery, Debug and Release builds should be verified, and at
