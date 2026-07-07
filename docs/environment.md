@@ -2,6 +2,8 @@
 
 Notes from `Slides/SJ-26-1.pdf` and `Slides/SJ-26-2.pdf`.
 
+The project topic is now a cross-platform GUI single-arena survival shooter using an MVVM-style architecture, with an expected full demo goal of local two-player survival followed by a boss-after PvP phase. The current recommended stack is CMake + Ninja Multi-Config + vcpkg + Qt 6 Widgets.
+
 ## What Is Committed
 
 - `scripts/vcpkg-vars.sh`: a small helper that loads each developer's local vcpkg/tool paths.
@@ -48,6 +50,34 @@ cmake --build ../CppFactoryDesign-build --config Release
 
 The actual source tree is still empty, so these build commands are a template for later.
 
+## GUI Stack For This Project
+
+The project should align on one GUI stack early because GUI dependency versions are more likely to cause cross-platform build differences than plain command-line code.
+
+Recommended baseline:
+
+- Qt 6 Widgets for the main window, input handling, timers, painting, and optional resource files.
+- C++20 for project code.
+- CMake as the only required build entry point.
+- vcpkg manifest mode for third-party libraries when practical.
+
+Qt install options:
+
+- Preferred first attempt: install Qt through vcpkg and declare the dependency in `vcpkg.json`.
+- Fallback: use Qt's official installer, then document each developer's `CMAKE_PREFIX_PATH` or Qt kit setup locally. Do not commit machine-specific Qt paths.
+- Emergency fallback: if Qt setup blocks the schedule, evaluate FLTK because the course examples already use it, but record the tradeoff in README and PR notes.
+
+Minimum verification after the GUI skeleton exists:
+
+```sh
+. scripts/vcpkg-vars.sh
+cmake -S . -B ../CppFactoryDesign-build -G "Ninja Multi-Config"
+cmake --build ../CppFactoryDesign-build --config Debug
+cmake --build ../CppFactoryDesign-build --config Release
+```
+
+Before final delivery, at least one Windows environment and one Linux/WSL environment should build or run the project, and the result should be recorded in `docs/dev-log.md`.
+
 ## Windows And Linux Coverage
 
 Not every developer needs to fully configure both Windows and Linux at the beginning. The team should still make sure both platforms are covered before delivery:
@@ -74,10 +104,10 @@ Suggested split:
 
 ## Team Decisions
 
-- Program type: command-line, GUI, or network program.
-- GUI library if needed:
-  - Qt: mainstream, powerful, heavier, good for serious GUI work.
-  - FLTK: lighter, simpler, good if the GUI is modest.
+- Program type: GUI game.
+- GUI library:
+  - Qt 6 Widgets is the current recommendation.
+  - FLTK remains the lightweight fallback if Qt setup becomes too costly.
 - Package manager:
   - `vcpkg` is the course default and is already configured locally.
   - Conan is mainly worth considering if the team standardizes on Qt Creator workflows.
@@ -100,4 +130,5 @@ Suggested split:
 
 - `clang` / `clang-tidy` / `clang-format` for extra compiler checks and formatting.
 - Qt Creator or Visual Studio on Windows, depending on the team workflow.
+- Image/audio tools for preparing assets, as long as source files and licenses are tracked.
 - Docker only if the team wants reproducible services or network/database dependencies.
