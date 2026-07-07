@@ -1,10 +1,23 @@
-# C++ 项目管理及工程实践
+# C++ GUI 肉鸽动作游戏课程项目
 
-本仓库用于课程项目协作。当前第一项任务是先确定开发环境，但环境选择最好和项目主题一起考虑：命令行程序、GUI 程序、网络程序对工具链和库的需求不一样，过早安装很重的 GUI/网络组件可能会增加维护成本。
+本仓库用于课程项目协作。项目主题暂定为一个 C++ GUI 游戏：参考《元气骑士》和《以撒的结合》的房间制肉鸽动作打怪游戏，强调局内成长、随机房间、实时移动/射击/碰撞，以及按 MVVM 架构组织代码。
+
+当前阶段的目标不是一次性做完整商业游戏，而是在 2 周内完成一个可验收的课程项目 MVP：中期验收展示基础框架、窗口、角色控制、敌人和碰撞；最终验收展示完整一局的核心循环、局内成长、资源加载和跨平台构建说明。
+
+详细需求、任务拆分和验收标准见 [docs/requirements.md](docs/requirements.md)。实现过程记录见 [docs/dev-log.md](docs/dev-log.md)。
+
+## 当前项目方向
+
+- 程序类型：GUI 桌面程序。
+- 游戏类型：俯视角房间制肉鸽动作游戏。
+- 架构要求：MVVM，View 只处理窗口、输入和绘制；ViewModel 暴露可绘制状态、命令和通知；Model 处理核心游戏规则和状态。
+- 目标平台：Windows 和 Linux/WSL 都要考虑，最终至少完成一次双平台构建/运行记录。
+- 推荐 GUI 技术路线：Qt 6 Widgets + `QPainter`/`QGraphicsView`，使用 CMake 组织工程。Qt 对跨平台 GUI、事件循环、定时器、资源系统和 MVVM 风格绑定更友好；如果团队发现安装成本过高，再评估 FLTK 降级方案。
+- 包管理：优先使用 vcpkg manifest 管理第三方依赖；Qt 可优先尝试 vcpkg，必要时记录 Qt 官方安装器方案。
 
 ## 当前环境准备
 
-根据课件 `Slides/SJ-26-1.pdf` 和 `Slides/SJ-26-2.pdf`，基础环境建议如下：
+根据课件 `Slides/SJ-26-1.pdf` 和 `Slides/SJ-26-2.pdf`，并结合当前 GUI 游戏主题，基础环境建议如下：
 
 - 操作系统：Windows 和 Linux 两个平台都要考虑，当前 Linux 侧使用 WSL Ubuntu。
 - 构建工具：CMake。
@@ -12,6 +25,7 @@
 - 构建生成器：推荐 `Ninja Multi-Config`，方便统一 Debug/Release 构建。
 - 包管理：优先使用 `vcpkg`，后续通过 `vcpkg.json` 固定项目依赖。
 - 版本控制：使用 Git，远程平台可在 GitHub、Gitee、GitLab 中选择。
+- GUI 库：推荐 Qt 6；课程示例中的 FLTK 可作为轻量备选。
 
 uroncha 的 Linux/WSL 环境已经配置了基础工具，详情见 [docs/environment.md](docs/environment.md)。进入开发环境时执行：
 
@@ -26,74 +40,49 @@ uroncha 的 Linux/WSL 环境已经配置了基础工具，详情见 [docs/enviro
 不需要一开始每个组员都完整配置 Windows 和 Linux 两套环境。比较实际的安排是：
 
 - 第一阶段：每个人先有一套稳定可开发的环境即可。例如当前可以先用 WSL Ubuntu 做 CMake/vcpkg/C++ 主逻辑开发。
-- 第二阶段：确定项目主题和程序类型后，再按需要补齐 GUI、网络库、数据库、Docker 等专项环境。
+- 第二阶段：围绕 GUI 游戏补齐 Qt、图像资源加载、测试框架等专项环境。
 - 第三阶段：交付前至少在 Windows 和 Linux 两个平台各构建、运行一次，确认跨平台没有问题。
-
-按项目类型的建议：
-
-- 命令行程序：可以主力在 Linux/WSL 开发，后期安排一位组员在 Windows 上用 Visual Studio 或 MinGW 验证。
-- GUI 程序：建议尽早统一 Windows 和 Linux 的 Qt/FLTK 版本，因为界面库的版本差异更容易导致构建问题。
-- 网络程序：可以先在 Linux/WSL 开发核心逻辑，后续在 Windows 验证；如果使用数据库或 Docker，要提前统一部署方式。
 
 最省力的分工是：小组内有人负责 Linux/WSL 环境，有人负责 Windows 环境，项目通过 CMake 和 vcpkg 保持两边的构建方式一致。
 
-## 按项目类型选择环境
+## 两周里程碑
 
-### 命令行程序
+以下日期按当前日期 2026-07-07 推算；如果老师实际验收时间有调整，以课程通知为准。
 
-偏向环境：
-
-- CMake + Ninja Multi-Config
-- `g++` / Visual Studio MSVC
-- vcpkg 管理第三方库
-- 可选 `fmt`、`spdlog`、`catch2` 或 `gtest`
-
-适合算法、文件处理、数据处理、规则引擎、模拟器等项目。优点是环境轻，跨平台成本最低，适合先把项目主逻辑做扎实。
-
-### GUI 程序
-
-偏向环境：
-
-- Qt + Qt Creator，或 CMake + Visual Studio / VS Code
-- vcpkg 或 Qt 官方安装器管理 Qt
-- 简单界面也可以考虑 FLTK
-
-Qt 是主流选择，适合窗口、表格、图形视图、模型视图结构比较多的项目；FLTK 更轻，适合界面较简单的工具。GUI 项目需要尽早统一库和版本，否则组员之间容易出现构建差异。
-
-### 网络程序
-
-偏向环境：
-
-- CMake + Ninja Multi-Config
-- vcpkg 管理网络库
-- 可选 `asio` / `boost-asio`、`httplib`、`curl`、`openssl`
-- 如涉及服务端和数据库，可再考虑 Docker、MySQL/PostgreSQL/SQLite
-
-网络项目需要先确定通信模式：客户端/服务器、HTTP API、即时通信、文件传输，还是局域网服务。数据库、协议和部署方式会明显影响环境配置。
+| 日期 | 阶段目标 | 可验收结果 |
+| --- | --- | --- |
+| 2026-07-07 | 定题与文档收口 | README、需求清单、实现日志完成；确定 GUI + MVVM + Qt 优先路线 |
+| 2026-07-08 | 工程骨架 | CMake、vcpkg、基础目录、空窗口或最小 Qt 程序；补充实际构建命令 |
+| 2026-07-09 | MVVM 最小闭环 | Model/ViewModel/View/App 分层建立；角色位置、输入命令、状态通知能跑通 |
+| 2026-07-10 | 核心玩法雏形 | 玩家移动/射击、敌人移动、子弹与碰撞、生命值和失败条件 |
+| 2026-07-11 | 中期验收 | 可运行 Demo：一个房间、角色控制、敌人、碰撞、基本 UI；展示 MVVM 目录和依赖方向 |
+| 2026-07-12 至 2026-07-13 | 关卡与资源 | 房间切换、地图/墙体/障碍、资源加载、基础美术替换占位图 |
+| 2026-07-14 至 2026-07-15 | 局内成长 | 掉落、升级/增益选择、武器或属性变化、简单随机性 |
+| 2026-07-16 | 测试与稳定 | Model 层单元测试或烟测；修复崩溃、黑屏、资源缺失、边界碰撞问题 |
+| 2026-07-17 | 打包与演示准备 | Release 构建、演示脚本、截图/录屏、已知限制记录 |
+| 2026-07-18 至 2026-07-19 | 最终验收 | 完成一局可玩流程：开始、战斗、成长、通关/失败、重开；补齐文档和双平台验证记录 |
 
 ## 需要小组一起决定
 
-- 项目主题和程序类型：命令行、GUI、网络，或组合形式。
+- 项目名称和最终美术风格：例如像素风、简化几何风或手绘风。
 - Windows 侧工具链：Visual Studio 还是 MinGW-w64。
-- GUI 库：Qt 还是 FLTK，或者不做 GUI。
+- GUI 库：优先 Qt；若安装/构建成本超出进度，再评估 FLTK 备选方案。
 - Git 平台和协作流程：GitHub、Gitee、GitLab，以及分支/PR 规则。
-- 是否需要数据库、Docker、AI 辅助工具或学校正版软件。
-- 是否统一代码目录结构，例如课件建议的 `code/` 目录。
+- 是否使用音效、背景音乐，以及素材来源和授权记录方式。
+- 是否统一代码目录结构，例如 `code/` 下按 `app`、`common`、`model`、`viewmodel`、`view`、`assets`、`tests` 分组。
 
 ## 可能涉及授权的软件
 
 - Visual Studio Professional/Enterprise：可先查学校是否提供授权；Community 版本在很多学生/开源场景可用。
 - Qt 商业版：开源版有 LGPL/GPL 约束，商业版付费；如果项目要闭源或分发，需要提前确认。
 - JetBrains CLion：通常有学生授权。
-- GitHub Copilot、Cursor、Claude/Codex 等 AI 工具：可能付费或有学校账号。
 - Windows 11 / Windows Server 2022：如果需要完整 Windows 测试环境，可以查看学校授权。
 
 ## 下一步
 
-建议先定项目主题。定题后再补充：
+建议按下面顺序推进：
 
-- `CMakeLists.txt`
-- `vcpkg.json`
-- 项目目录结构
-- Debug/Release 构建命令
-- 各组员 Windows/Linux 环境配置说明
+- 确认 Qt 6 安装方式和 Windows 侧工具链。
+- 建立 `CMakeLists.txt`、`vcpkg.json` 和最小 Qt 窗口。
+- 搭建 MVVM 最小闭环，先跑通玩家位置更新和绘制。
+- 在 [docs/dev-log.md](docs/dev-log.md) 中持续记录每天完成内容、验证方式和风险。
