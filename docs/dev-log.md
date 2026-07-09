@@ -27,6 +27,31 @@
   - 单人 Boss 阶段与胜利判定。
   - 双人 Boss 后 PvP 切换与胜负判定。
 
+### 成员 B：ViewModel 与 GUI 最小闭环
+
+#### 已完成
+
+- 新建 [code/viewmodel/GameViewModel.h](/C:/Users/Administrator/Desktop/project/code/viewmodel/GameViewModel.h) 和 [code/viewmodel/GameViewModel.cpp](/C:/Users/Administrator/Desktop/project/code/viewmodel/GameViewModel.cpp)，完成成员 B 当前阶段可独立推进的 `ViewModel` 最小实现：
+  - 提供按玩家 ID 区分的移动输入与射击输入入口。
+  - 提供暂停、重开和 `tick` 推进接口。
+  - 提供可直接给 `View` 消费的只读快照。
+  - 在缺少真实 `Model` 接口的情况下，先用 `mock snapshot + stub command` 驱动界面流程。
+- 新建 [code/view/GameWidget.h](/C:/Users/Administrator/Desktop/project/code/view/GameWidget.h) 和 [code/view/GameWidget.cpp](/C:/Users/Administrator/Desktop/project/code/view/GameWidget.cpp)，完成最小游戏画布：
+  - 使用 `QPainter` 绘制玩家、敌人、子弹、边界和 HUD。
+  - 根据 `ViewModel` 快照刷新显示。
+- 新建 [code/view/MainWindow.h](/C:/Users/Administrator/Desktop/project/code/view/MainWindow.h) 和 [code/view/MainWindow.cpp](/C:/Users/Administrator/Desktop/project/code/view/MainWindow.cpp)，完成最小窗口与输入映射：
+  - `P1`: `WASD + Space`
+  - `P2`: `方向键 + Enter`
+  - `P`: 暂停
+  - `R`: 重开
+- 新建 [code/app/GameApp.h](/C:/Users/Administrator/Desktop/project/code/app/GameApp.h)、[code/app/GameApp.cpp](/C:/Users/Administrator/Desktop/project/code/app/GameApp.cpp) 和 [code/main.cpp](/C:/Users/Administrator/Desktop/project/code/main.cpp)，完成 GUI 演示程序入口。
+- 新建 [code/tests/ViewModelTests.cpp](/C:/Users/Administrator/Desktop/project/code/tests/ViewModelTests.cpp)，补了成员 B 侧的可重复测试，覆盖：
+  - 输入驱动玩家移动。
+  - 暂停后 `tick` 不推进。
+  - 重开恢复初始状态。
+  - 射击后生成子弹。
+- 为 GUI 演示程序补充 `--smoke` 自动退出模式，便于做无人工干预的启动烟测。
+
 ### 已完成
 
 - 通读 `README.md`、`team_rule.md`、`docs/requirements.md`、`docs/environment.md`、`docs/environment-checklist.md`、`docs/dev-log.md` 和 `docs/SJ-26-notes.md`，重新梳理当前项目约束。
@@ -38,8 +63,11 @@
 ### 当前决策
 
 - 当前成员 A 主线优先保证“无 Qt、无窗口也能完整推进规则和测试”，方便成员 B 先接快照、成员 C 先做工程装配。
+- 当前成员 B 主线先围绕 `ViewModel + View + 输入映射 + GUI 烟测` 搭最小闭环，不等待完整 `Model` 接入。
 - 共享契约先冻结字段名和语义，不急着把升级菜单、Buff 选择、资源路径等后续内容提前塞进 `common/`。
 - 测试先使用自带轻量断言程序，避免当前阶段因为第三方测试框架选择阻塞主线；后续团队如果统一 `doctest`、`catch2` 或 `gtest`，可以再平滑替换。
+- 考虑到本机现有 Qt 安装来自 Anaconda，且是 MSVC 工具链版本，成员 B 的 Windows GUI 构建使用 Visual Studio 2022 Build Tools，而不是 MinGW `g++`。
+- 为了不把项目锁死在当前机器，顶层 CMake 保留 `Qt5/Qt6` 兼容查找写法；如果环境里没有 Qt，则自动跳过 GUI 目标，只保留模型层。
 - 三人分工优先围绕里程碑依赖安排，而不是平均拆功能点。
 - 至少一人负责 Linux/WSL 构建与 Model 测试，至少一人负责 Windows GUI 构建与交互烟测。
 - 文档、资源和最终演示整理由专人持续维护，不放到最后集中补。
@@ -48,8 +76,9 @@
 ### 下一步
 
 - 继续补成员 A 侧的细化规则，例如多种敌人、更多掉落/成长、Boss 行为差异与更明确的 PvP 倒计时展示字段。
-- 等成员 B 开始接入 ViewModel 时，可以直接消费当前快照结构，并围绕字段缺口再做小范围补充。
-- 等成员 C 完成 Qt 程序骨架后，再把当前 `survival_model` 静态库接入 App 层装配。
+- 将当前 `mock snapshot` 替换成成员 A 的真实 `Model` 快照来源，尽量保持现有输入映射和绘制层接口不变。
+- 继续补 HUD、失败/胜利提示、Boss/PvP 状态展示和更细的双人同屏界面。
+- 在至少一台正式 Windows 开发机和一台 Linux/WSL 环境上补充 GUI 构建/运行记录。
 - 由组内先确认最小共享契约，包括命令、快照结构、状态枚举和目录约定。
 - 将 `docs/team-assignment.md` 中的“成员 A/B/C”替换为真实姓名。
 - 按新的并行工作流先推进 `CMake + Qt + MVVM` 最小闭环。
@@ -59,6 +88,12 @@
 - 已执行 `cmake -S . -B build-member-a -G Ninja`。
 - 已执行 `cmake --build build-member-a`。
 - 已执行 `ctest --test-dir build-member-a --output-on-failure`，结果为 `1/1 tests passed`。
+- 已执行 `cmake -S . -B build-member-b-vs-clean -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=D:\anaconda3\Library`。
+- 已执行 `cmake --build build-member-b-vs-clean --config Debug`。
+- 已生成 [build-member-b-vs-clean/code/Debug/survival_view_demo.exe](/C:/Users/Administrator/Desktop/project/build-member-b-vs-clean/code/Debug/survival_view_demo.exe)。
+- 已生成 [build-member-b-vs-clean/code/Debug/survival_viewmodel_tests.exe](/C:/Users/Administrator/Desktop/project/build-member-b-vs-clean/code/Debug/survival_viewmodel_tests.exe)。
+- 已执行 `survival_viewmodel_tests.exe`，程序正常返回。
+- 已执行 `survival_view_demo.exe --smoke`，程序可启动并自动退出，用于最小 GUI 烟测。
 - 相关 Markdown 文件按 UTF-8 流程写入，后续需做编码检查。
 
 ## 2026-07-07

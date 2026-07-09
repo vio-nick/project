@@ -77,11 +77,11 @@ enum class PlayerId {
 
 enum class GamePhase {
     playing,
+    paused,
     boss,
     pvp,
     victory,
     defeat,
-    paused,
 };
 
 enum class EnemyKind {

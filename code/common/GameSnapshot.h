@@ -10,9 +10,9 @@ namespace shooter {
 struct PlayerSnapshot {
     PlayerId id {PlayerId::one};
     Vec2 position {};
-    float radius {0.0F};
-    int health {0};
-    int maxHealth {0};
+    float radius {12.0F};
+    int health {10};
+    int maxHealth {10};
     int level {1};
     int experience {0};
     bool alive {true};
@@ -22,8 +22,8 @@ struct EnemySnapshot {
     int id {0};
     EnemyKind kind {EnemyKind::grunt};
     Vec2 position {};
-    float radius {0.0F};
-    int health {0};
+    float radius {10.0F};
+    int health {2};
     bool alive {true};
 };
 
@@ -32,15 +32,15 @@ struct ProjectileSnapshot {
     PlayerId owner {PlayerId::one};
     Vec2 position {};
     Vec2 velocity {};
-    float radius {0.0F};
-    int damage {0};
+    float radius {4.0F};
+    int damage {1};
 };
 
 struct PickupSnapshot {
     int id {0};
     PickupKind kind {PickupKind::experience};
     Vec2 position {};
-    float radius {0.0F};
+    float radius {8.0F};
     int amount {0};
 };
 
