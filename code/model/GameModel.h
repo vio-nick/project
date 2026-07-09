@@ -152,6 +152,9 @@ private:
     void awardExperience(Player& player, int amount);
     void syncSnapshot();
     float currentSpawnInterval() const;
+    float nextSpawnInterval();
+    float nextBossSpawnTriggerTime();
+    Vec2 randomArenaEdgePosition(float radius);
     int randomInt(int minValue, int maxValue);
     float randomFloat(float minValue, float maxValue);
 
@@ -159,11 +162,11 @@ private:
     GamePhase phase_ {GamePhase::playing};
     float elapsedSeconds_ {0.0F};
     float spawnTimerSeconds_ {0.0F};
+    float bossSpawnTriggerSeconds_ {0.0F};
     bool bossSpawned_ {false};
     int nextEnemyId_ {1};
     int nextProjectileId_ {1};
     int nextPickupId_ {1};
-    int spawnPatternIndex_ {0};
     std::optional<PlayerId> winner_ {};
     std::array<PlayerInput, 2> inputs_ {};
     std::vector<Player> players_ {};

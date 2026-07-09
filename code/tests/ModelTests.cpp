@@ -29,6 +29,14 @@ bool nearlyEqual(float lhs, float rhs, float epsilon = 0.05F)
     return std::fabs(lhs - rhs) <= epsilon;
 }
 
+void disableSpawnRandomness(GameConfig& config)
+{
+    config.spawnIntervalJitterRatio = 0.0F;
+    config.randomizeEnemySpawnPosition = false;
+    config.bossSpawnDelayJitter = 0.0F;
+    config.randomizeBossSpawnPosition = false;
+}
+
 void testPlayerMovementAndClamp()
 {
     GameConfig config {};
@@ -92,6 +100,7 @@ void testEnemyKillCreatesLevelUpPickup()
 void testBossPhaseAndSinglePlayerVictory()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 220.0F;
     config.arenaHeight = 140.0F;
     config.spawnIntervalBase = 999.0F;
@@ -127,6 +136,7 @@ void testBossPhaseAndSinglePlayerVictory()
 void testBossToFinaleTransitionAndSurvivorWin()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.enableSecondPlayer = true;
     config.arenaWidth = 240.0F;
     config.arenaHeight = 160.0F;
@@ -168,7 +178,44 @@ void testBossToFinaleTransitionAndSurvivorWin()
     require(model.snapshot().hud.winner.has_value() && model.snapshot().hud.winner.value() == PlayerId::two, "player two should win the finale after defeating player one");
 }
 
-void testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth()
+void testFinalBossKeepsPlayerSizedRadius()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 160.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossHealth = 1;
+    config.projectileDamage = 10;
+    config.projectileSpeed = 360.0F;
+    config.playerFireCooldown = 0.05F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 90.0F});
+    model.setPlayerPosition(PlayerId::two, {180.0F, 120.0F});
+    model.tick(0.25F);
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+
+    for (int i = 0; i < 10 && model.phase() != GamePhase::finale; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.phase() == GamePhase::finale, "player size test requires the finale phase");
+    require(model.snapshot().players.size() == 2U, "finale should still have two players");
+
+    const auto& finalBoss = model.snapshot().players[0];
+    const auto& survivor = model.snapshot().players[1];
+    require(finalBoss.role == shooter::PlayerRole::finalBoss, "player one should become the finale boss");
+    require(nearlyEqual(finalBoss.radius, survivor.radius), "player one finale boss radius should match player two");
+    require(nearlyEqual(finalBoss.radius, config.playerRadius), "finale boss should keep the normal player radius");
+}
+
+void testSupportPlayerCanLevelBeforeFinale()
 {
     GameConfig config {};
     config.enableSecondPlayer = true;
@@ -183,7 +230,7 @@ void testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth()
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {40.0F, 60.0F});
-    model.setPlayerPosition(PlayerId::two, {120.0F, 60.0F});
+    model.setPlayerPosition(PlayerId::two, {156.0F, 60.0F});
     model.spawnEnemy({92.0F, 60.0F}, EnemyKind::warrior);
 
     const int initialSupportLevel = model.snapshot().players[0].level;
@@ -199,15 +246,33 @@ void testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth()
     }
 
     require(model.snapshot().enemies.empty(), "support auto-fire should be able to defeat a nearby enemy");
+    if (!model.snapshot().pickups.empty()) {
+        model.setPlayerPosition(PlayerId::one, model.snapshot().pickups.front().position);
+    }
     model.tick(0.02F);
 
-    require(model.snapshot().players[0].level == initialSupportLevel, "player one should never level up in the support role");
-    require(model.snapshot().players[1].level > initialSurvivorLevel, "experience collected by player one should still feed player two's growth");
+    require(
+        model.snapshot().players[0].level > initialSupportLevel,
+        "player one should be able to level up before becoming the finale boss, actual level="
+            + std::to_string(model.snapshot().players[0].level)
+            + ", xp="
+            + std::to_string(model.snapshot().players[0].experience)
+            + ", pickups="
+            + std::to_string(model.snapshot().pickups.size())
+            + ", p2 level="
+            + std::to_string(model.snapshot().players[1].level));
+    require(
+        model.snapshot().players[1].level == initialSurvivorLevel,
+        "player one's pickup should no longer grant experience to player two, actual level="
+            + std::to_string(model.snapshot().players[1].level)
+            + ", xp="
+            + std::to_string(model.snapshot().players[1].experience));
 }
 
 void testFinalBossSkillsCanPressureSurvivor()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.enableSecondPlayer = true;
     config.arenaWidth = 240.0F;
     config.arenaHeight = 160.0F;
@@ -255,6 +320,7 @@ void testFinalBossSkillsCanPressureSurvivor()
 void testBossRangedAttackDamagesPlayer()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 260.0F;
     config.arenaHeight = 220.0F;
     config.playerMoveSpeed = 0.0F;
@@ -290,9 +356,49 @@ void testBossRangedAttackDamagesPlayer()
     require(model.snapshot().players.front().health < initialHealth, "boss ranged burst should eventually damage the player");
 }
 
+void testBossCanTargetSupportPlayer()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.arenaWidth = 260.0F;
+    config.arenaHeight = 220.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 0.0F;
+    config.bossContactDamage = 0;
+    config.bossProjectileDamage = 2;
+    config.bossProjectileSpeed = 120.0F;
+    config.bossProjectileCooldown = 0.4F;
+    config.bossRangedAttackDistance = 80.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+    config.playerInvulnerabilitySeconds = 0.01F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {130.0F, 180.0F});
+    model.setPlayerPosition(PlayerId::two, {220.0F, 180.0F});
+    model.tick(0.25F);
+
+    require(model.phase() == GamePhase::boss, "boss phase should start before support targeting test");
+    model.tick(0.45F);
+
+    const int initialSupportHealth = model.snapshot().players.front().health;
+    for (int i = 0; i < 20 && model.snapshot().players.front().health == initialSupportHealth; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.snapshot().players.front().health < initialSupportHealth, "boss should be able to target and damage player one in support role");
+}
+
 void testBossSummonsTwoToThreeMinions()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 180.0F;
     config.playerMoveSpeed = 0.0F;
@@ -352,6 +458,7 @@ void testBossSummonsTwoToThreeMinions()
 void testBossEnrageBoostsSizeSpeedAndDamage()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 240.0F;
     config.playerMoveSpeed = 0.0F;
@@ -401,6 +508,7 @@ void testBossEnrageBoostsSizeSpeedAndDamage()
 void testBossUsesMeleeAtCloseRangeWithoutOverlap()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 180.0F;
     config.playerMoveSpeed = 0.0F;
@@ -508,6 +616,7 @@ void testMageProjectileAppliesStatusAndEffect()
 void testBossMeleeCreatesImpactEffect()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 180.0F;
     config.playerMoveSpeed = 0.0F;
@@ -535,6 +644,7 @@ void testBossMeleeCreatesImpactEffect()
 void testBossIntroInvulnerabilityBlocksOpeningDamage()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 180.0F;
     config.spawnIntervalBase = 999.0F;
@@ -619,6 +729,7 @@ void testBossHealthScalesWithPlayerLevel()
 void testBossShieldBlocksDamageUntilSummonsDie()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 260.0F;
     config.arenaHeight = 220.0F;
     config.spawnIntervalBase = 999.0F;
@@ -686,6 +797,7 @@ void testBossShieldBlocksDamageUntilSummonsDie()
 void testBossStompCreatesAoePressure()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 240.0F;
     config.arenaHeight = 180.0F;
     config.spawnIntervalBase = 999.0F;
@@ -713,6 +825,7 @@ void testBossStompCreatesAoePressure()
 void testBossChargeActivatesAtMidRange()
 {
     GameConfig config {};
+    disableSpawnRandomness(config);
     config.arenaWidth = 260.0F;
     config.arenaHeight = 220.0F;
     config.spawnIntervalBase = 999.0F;
@@ -747,9 +860,11 @@ int main()
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_finale_transition_and_survivor_win", testBossToFinaleTransitionAndSurvivorWin},
-        {"support_player_does_not_level_and_feeds_survivor_growth", testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth},
+        {"final_boss_keeps_player_sized_radius", testFinalBossKeepsPlayerSizedRadius},
+        {"support_player_can_level_before_finale", testSupportPlayerCanLevelBeforeFinale},
         {"final_boss_skills_can_pressure_survivor", testFinalBossSkillsCanPressureSurvivor},
         {"boss_ranged_attack_damages_player", testBossRangedAttackDamagesPlayer},
+        {"boss_can_target_support_player", testBossCanTargetSupportPlayer},
         {"boss_summons_two_to_three_minions", testBossSummonsTwoToThreeMinions},
         {"boss_enrage_boosts_size_speed_and_damage", testBossEnrageBoostsSizeSpeedAndDamage},
         {"boss_uses_melee_at_close_range_without_overlap", testBossUsesMeleeAtCloseRangeWithoutOverlap},

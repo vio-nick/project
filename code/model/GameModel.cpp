@@ -47,15 +47,15 @@ void GameModel::restart()
 {
     phase_ = GamePhase::playing;
     elapsedSeconds_ = 0.0F;
-    spawnTimerSeconds_ = currentSpawnInterval();
+    spawnTimerSeconds_ = 0.0F;
+    bossSpawnTriggerSeconds_ = 0.0F;
     bossSpawned_ = false;
     nextEnemyId_ = 1;
     nextProjectileId_ = 1;
     nextPickupId_ = 1;
-    spawnPatternIndex_ = 0;
     winner_.reset();
     inputs_.fill(PlayerInput {});
-    random_.seed(1337U);
+    random_.seed(std::random_device {}());
     enemies_.clear();
     projectiles_.clear();
     pickups_.clear();
@@ -71,7 +71,7 @@ void GameModel::restart()
         .radius = config_.playerRadius,
         .moveSpeed = config_.playerMoveSpeed,
         .autoAim = true,
-        .canLevel = false,
+        .canLevel = true,
     });
 
     if (config_.enableSecondPlayer) {
@@ -90,6 +90,8 @@ void GameModel::restart()
         players_.front().canLevel = true;
     }
 
+    spawnTimerSeconds_ = nextSpawnInterval();
+    bossSpawnTriggerSeconds_ = nextBossSpawnTriggerTime();
     syncSnapshot();
 }
 
@@ -388,7 +390,7 @@ const GameModel::Player* GameModel::findNearestLivingPlayer(const Vec2& origin, 
     float bestDistance = 0.0F;
 
     for (const Player& player : players_) {
-        if (!player.alive || !player.canLevel) {
+        if (!player.alive) {
             continue;
         }
 
@@ -407,19 +409,7 @@ const GameModel::Player* GameModel::findNearestLivingPlayer(const Vec2& origin, 
         return bestPlayer;
     }
 
-    for (const Player& player : players_) {
-        if (!player.alive) {
-            continue;
-        }
-
-        const float candidateDistance = distanceSquared(origin, player.position);
-        if (bestPlayer == nullptr || candidateDistance < bestDistance) {
-            bestPlayer = &player;
-            bestDistance = candidateDistance;
-        }
-    }
-
-    return bestPlayer;
+    return nullptr;
 }
 
 void GameModel::spawnPlayerProjectile(Player& player)
@@ -458,7 +448,8 @@ void GameModel::spawnPlayerProjectile(Player& player)
         .lifetimeRemaining = config_.projectileLifetime,
     });
 
-    const float baseCooldown = player.autoAim && !player.canLevel ? config_.supportAutoFireCooldown : config_.playerFireCooldown;
+    const bool useSupportCadence = player.role == PlayerRole::support && player.autoAim;
+    const float baseCooldown = useSupportCadence ? config_.supportAutoFireCooldown : config_.playerFireCooldown;
     player.fireCooldownRemaining = baseCooldown / cooldownScale;
 }
 
@@ -659,7 +650,7 @@ void GameModel::enterFinalePhase()
     supportPlayer->role = PlayerRole::finalBoss;
     supportPlayer->maxHealth = config_.finalBossHealth;
     supportPlayer->health = config_.finalBossHealth;
-    supportPlayer->radius = config_.finalBossRadius;
+    supportPlayer->radius = config_.playerRadius;
     supportPlayer->moveSpeed = config_.finalBossMoveSpeed;
     supportPlayer->contactDamage = config_.finalBossContactDamage;
     supportPlayer->autoAim = false;
@@ -1301,38 +1292,24 @@ void GameModel::trySpawnEnemyWave(float deltaSeconds)
 {
     spawnTimerSeconds_ -= deltaSeconds;
     while (spawnTimerSeconds_ <= 0.0F) {
-        const int side = spawnPatternIndex_ % 4;
-        const float lane = 40.0F + static_cast<float>((spawnPatternIndex_ / 4) % 5) * 50.0F;
-        Vec2 spawnPosition {};
-
-        switch (side) {
-        case 0:
-            spawnPosition = {config_.enemyRadius, std::min(config_.arenaHeight - config_.enemyRadius, lane)};
-            break;
-        case 1:
-            spawnPosition = {config_.arenaWidth - config_.enemyRadius, std::min(config_.arenaHeight - config_.enemyRadius, lane)};
-            break;
-        case 2:
-            spawnPosition = {std::min(config_.arenaWidth - config_.enemyRadius, lane), config_.enemyRadius};
-            break;
-        default:
-            spawnPosition = {std::min(config_.arenaWidth - config_.enemyRadius, lane), config_.arenaHeight - config_.enemyRadius};
-            break;
-        }
-
+        const Vec2 spawnPosition = config_.randomizeEnemySpawnPosition
+            ? randomArenaEdgePosition(config_.enemyRadius)
+            : Vec2 {config_.enemyRadius, config_.arenaHeight * 0.5F};
         spawnEnemy(spawnPosition, randomSpecialEnemyKind());
-        ++spawnPatternIndex_;
-        spawnTimerSeconds_ += currentSpawnInterval();
+        spawnTimerSeconds_ += nextSpawnInterval();
     }
 }
 
 void GameModel::tryEnterBossPhase()
 {
-    if (bossSpawned_ || elapsedSeconds_ < config_.survivalDuration) {
+    if (bossSpawned_ || elapsedSeconds_ < bossSpawnTriggerSeconds_) {
         return;
     }
 
-    spawnEnemy({config_.arenaWidth * 0.5F, config_.bossRadius + 16.0F}, EnemyKind::boss);
+    const Vec2 bossSpawnPosition = config_.randomizeBossSpawnPosition
+        ? randomArenaEdgePosition(config_.bossRadius)
+        : Vec2 {config_.arenaWidth * 0.5F, config_.bossRadius + 16.0F};
+    spawnEnemy(bossSpawnPosition, EnemyKind::boss);
 }
 
 void GameModel::handleBossDefeat()
@@ -1471,6 +1448,40 @@ float GameModel::currentSpawnInterval() const
 {
     const float interval = config_.spawnIntervalBase - elapsedSeconds_ * config_.spawnDifficultyRamp;
     return std::max(config_.spawnIntervalFloor, interval);
+}
+
+float GameModel::nextSpawnInterval()
+{
+    const float interval = currentSpawnInterval();
+    if (config_.spawnIntervalJitterRatio <= 0.0F) {
+        return interval;
+    }
+
+    const float jitter = interval * config_.spawnIntervalJitterRatio;
+    return std::max(config_.spawnIntervalFloor, interval + randomFloat(-jitter, jitter));
+}
+
+float GameModel::nextBossSpawnTriggerTime()
+{
+    if (config_.bossSpawnDelayJitter <= 0.0F) {
+        return config_.survivalDuration;
+    }
+
+    return config_.survivalDuration + randomFloat(0.0F, config_.bossSpawnDelayJitter);
+}
+
+Vec2 GameModel::randomArenaEdgePosition(float radius)
+{
+    switch (randomInt(0, 3)) {
+    case 0:
+        return {radius, randomFloat(radius, config_.arenaHeight - radius)};
+    case 1:
+        return {config_.arenaWidth - radius, randomFloat(radius, config_.arenaHeight - radius)};
+    case 2:
+        return {randomFloat(radius, config_.arenaWidth - radius), radius};
+    default:
+        return {randomFloat(radius, config_.arenaWidth - radius), config_.arenaHeight - radius};
+    }
 }
 
 int GameModel::randomInt(int minValue, int maxValue)

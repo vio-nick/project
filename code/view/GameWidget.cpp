@@ -398,7 +398,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
             statusParts << "Auto aim";
         }
         if (player.role == PlayerRole::finalBoss) {
-            statusParts << "Skills: Q / E / F";
+            statusParts << "Skills: F / G / H";
         } else if (player.id == PlayerId::two) {
             statusParts << "Aim: mouse";
         }

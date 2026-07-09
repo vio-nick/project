@@ -12,7 +12,7 @@ MainWindow::MainWindow(QWidget* parent)
     setCentralWidget(gameWidget_);
     resize(980, 620);
     setWindowTitle("Survival Shooter Demo");
-    statusBar()->showMessage("P1: WASD, auto-fire, Q/E/F in finale | P2: Arrows + Mouse | P: Pause | R: Restart");
+    statusBar()->showMessage("P1: WASD, auto-fire, F/G/H in finale | P2: Arrows + Mouse | P: Pause | R: Restart");
 
     timer_.setInterval(16);
     connect(&timer_, &QTimer::timeout, this, [this]() {
@@ -76,13 +76,13 @@ void MainWindow::handleMovementKey(int key, bool pressed)
 void MainWindow::handleActionKey(int key, bool pressed)
 {
     switch (key) {
-    case Qt::Key_Q:
+    case Qt::Key_F:
         viewModel_.setBossSkillPressed(PlayerId::one, 0, pressed);
         break;
-    case Qt::Key_E:
+    case Qt::Key_G:
         viewModel_.setBossSkillPressed(PlayerId::one, 1, pressed);
         break;
-    case Qt::Key_F:
+    case Qt::Key_H:
         viewModel_.setBossSkillPressed(PlayerId::one, 2, pressed);
         break;
     case Qt::Key_P:

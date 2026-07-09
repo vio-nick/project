@@ -87,7 +87,11 @@ struct GameConfig {
     float spawnIntervalBase {1.35F};
     float spawnIntervalFloor {0.45F};
     float spawnDifficultyRamp {0.03F};
+    float spawnIntervalJitterRatio {0.3F};
+    bool randomizeEnemySpawnPosition {true};
     float survivalDuration {18.0F};
+    float bossSpawnDelayJitter {1.0F};
+    bool randomizeBossSpawnPosition {true};
 
     float finalBossRadius {26.0F};
     int finalBossHealth {65};
