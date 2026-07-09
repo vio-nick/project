@@ -2,6 +2,34 @@
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
+## 2026-07-09
+
+### 已完成
+
+- 通读 `README.md`、`team_rule.md`、`docs/requirements.md`、`docs/environment.md`、`docs/environment-checklist.md`、`docs/dev-log.md` 和 `docs/SJ-26-notes.md`，重新梳理当前项目约束。
+- 新增 `docs/team-assignment.md`，为三人小组制定了贴合当前两周计划的分工方案。
+- 分工方案按 `Model`、`ViewModel/View`、`工程集成/文档/资源` 三个主责面拆分，并明确了阶段目标、接口边界和平台验证责任。
+- 审查现有分工中的串行依赖，将 `docs/team-assignment.md` 重构为“共享契约优先 + 三条并行主线 + 显式依赖标记”的版本。
+- 在分工文档中补充了强依赖/中依赖/弱依赖说明，并为 `ViewModel` 接真实 `Model`、双人同屏、Boss 后 PvP 等难拆任务增加了降依赖措施。
+
+### 当前决策
+
+- 三人分工优先围绕里程碑依赖安排，而不是平均拆功能点。
+- 至少一人负责 Linux/WSL 构建与 Model 测试，至少一人负责 Windows GUI 构建与交互烟测。
+- 文档、资源和最终演示整理由专人持续维护，不放到最后集中补。
+- 为了尽量独立开发，优先冻结 `common/` 最小共享契约，再让 `Model`、`ViewModel/View`、`app/工程集成` 三条线并行推进。
+
+### 下一步
+
+- 由组内先确认最小共享契约，包括命令、快照结构、状态枚举和目录约定。
+- 将 `docs/team-assignment.md` 中的“成员 A/B/C”替换为真实姓名。
+- 按新的并行工作流先推进 `CMake + Qt + MVVM` 最小闭环。
+
+### 验证
+
+- 本次为文档变更，未运行 CMake 构建。
+- 相关 Markdown 文件按 UTF-8 流程写入，后续需做编码检查。
+
 ## 2026-07-07
 
 ### 已完成
