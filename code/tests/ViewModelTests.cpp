@@ -7,6 +7,7 @@ class ViewModelTests : public QObject {
 
 private slots:
     void movesPlayersThroughCommands();
+    void oppositeDirectionReleaseKeepsRemainingDirection();
     void pauseStopsTickProgress();
     void restartResetsState();
     void firingCreatesProjectiles();
@@ -22,6 +23,28 @@ void ViewModelTests::movesPlayersThroughCommands()
     viewModel.tick(0.5F);
 
     QVERIFY(viewModel.snapshot().players.front().position.x > startX);
+}
+
+void ViewModelTests::oppositeDirectionReleaseKeepsRemainingDirection()
+{
+    shooter::GameConfig config {};
+    config.enableSecondPlayer = false;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+
+    shooter::GameViewModel viewModel(config);
+    const float startY = viewModel.snapshot().players.front().position.y;
+
+    viewModel.setMovementPressed(shooter::PlayerId::one, 0.0F, -1.0F, true);
+    viewModel.setMovementPressed(shooter::PlayerId::one, 0.0F, 1.0F, true);
+    viewModel.tick(0.1F);
+    QCOMPARE(viewModel.snapshot().players.front().position.y, startY);
+
+    viewModel.setMovementPressed(shooter::PlayerId::one, 0.0F, 1.0F, false);
+    viewModel.tick(0.2F);
+
+    QVERIFY(viewModel.snapshot().players.front().position.y < startY);
 }
 
 void ViewModelTests::pauseStopsTickProgress()

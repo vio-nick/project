@@ -52,16 +52,27 @@ void GameViewModel::tick(float deltaSeconds)
 
 void GameViewModel::setMovementPressed(PlayerId id, float x, float y, bool pressed)
 {
-    PlayerInput& input = inputs_[indexForPlayer(id)];
-    input.moveX = pressed ? x : (input.moveX == x ? 0.0F : input.moveX);
-    input.moveY = pressed ? y : (input.moveY == y ? 0.0F : input.moveY);
+    InputState& inputState = inputStates_[indexForPlayer(id)];
+    if (x < 0.0F) {
+        inputState.moveLeft = pressed;
+    } else if (x > 0.0F) {
+        inputState.moveRight = pressed;
+    }
+
+    if (y < 0.0F) {
+        inputState.moveUp = pressed;
+    } else if (y > 0.0F) {
+        inputState.moveDown = pressed;
+    }
+
+    syncInputState(id);
     pushInput(id);
 }
 
 void GameViewModel::setFiring(PlayerId id, bool firing)
 {
-    PlayerInput& input = inputs_[indexForPlayer(id)];
-    input.firing = firing;
+    inputStates_[indexForPlayer(id)].firing = firing;
+    syncInputState(id);
     pushInput(id);
 }
 
@@ -79,10 +90,20 @@ void GameViewModel::togglePause()
 void GameViewModel::restart()
 {
     paused_ = false;
+    inputStates_.fill(InputState {});
     inputs_.fill(PlayerInput {});
     model_.restart();
     syncSnapshot();
     emit snapshotChanged();
+}
+
+void GameViewModel::syncInputState(PlayerId id)
+{
+    const InputState& inputState = inputStates_[indexForPlayer(id)];
+    PlayerInput& input = inputs_[indexForPlayer(id)];
+    input.moveX = static_cast<float>(static_cast<int>(inputState.moveRight) - static_cast<int>(inputState.moveLeft));
+    input.moveY = static_cast<float>(static_cast<int>(inputState.moveDown) - static_cast<int>(inputState.moveUp));
+    input.firing = inputState.firing;
 }
 
 void GameViewModel::pushInput(PlayerId id)

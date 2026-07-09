@@ -22,6 +22,25 @@
 
 - 当前血条仍是代码绘制的占位样式，后续如果接入正式 UI 资源，需要再统一视觉风格。
 
+### 移动按键偶发失灵修复
+
+#### 原因分析
+
+- 原实现的 `GameViewModel::setMovementPressed()` 只记录 `moveX/moveY` 当前数值，没有分别记录 `W/S/A/D` 或方向键各自是否按下。
+- 当玩家先按住一个方向、再按住相反方向、最后松开后按下的那个键时，旧逻辑会把整条轴直接清零，导致剩下那个仍然按住的键失效，看起来像“移动过程中偶尔按键失灵”。
+
+#### 已完成
+
+- 将输入处理改为“每个方向键分别记录状态，再汇总计算 `moveX/moveY`”。
+- 保留原有 `MainWindow -> GameViewModel -> GameModel` 接口，不影响现有按键映射和战斗逻辑。
+- 新增回归测试 `oppositeDirectionReleaseKeepsRemainingDirection`，覆盖“先按上、再按下、松开下后仍继续向上移动”的场景。
+
+#### 验证
+
+- 已执行 `cmake --build build-dev-vs-merge --config Debug`
+- 已执行 `ctest --test-dir build-dev-vs-merge -C Debug --output-on-failure`
+- 已执行 `build-dev-vs-merge\code\Debug\survival_view_demo.exe --smoke`
+
 ### 成员 A：Model 主线最小闭环
 
 #### 已完成

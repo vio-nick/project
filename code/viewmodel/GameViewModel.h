@@ -26,10 +26,20 @@ signals:
     void snapshotChanged();
 
 private:
+    struct InputState {
+        bool moveUp {false};
+        bool moveDown {false};
+        bool moveLeft {false};
+        bool moveRight {false};
+        bool firing {false};
+    };
+
+    void syncInputState(PlayerId id);
     void pushInput(PlayerId id);
     void syncSnapshot();
 
     GameModel model_;
+    std::array<InputState, 2> inputStates_ {};
     std::array<PlayerInput, 2> inputs_ {};
     GameSnapshot snapshot_ {};
     bool paused_ {false};
