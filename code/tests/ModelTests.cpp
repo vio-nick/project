@@ -130,7 +130,6 @@ void testBossToPvpTransitionAndWinner()
     config.projectileDamage = 10;
     config.projectileSpeed = 360.0F;
     config.playerFireCooldown = 0.05F;
-    config.pvpDuration = 2.0F;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {120.0F, 90.0F});
@@ -158,6 +157,42 @@ void testBossToPvpTransitionAndWinner()
     require(model.snapshot().hud.winner.has_value() && model.snapshot().hud.winner.value() == PlayerId::one, "player one should win the PvP round");
 }
 
+void testPvpDoesNotTimeoutBeforeDeath()
+{
+    GameConfig config {};
+    config.enableSecondPlayer = true;
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 160.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossHealth = 1;
+    config.projectileDamage = 10;
+    config.projectileSpeed = 360.0F;
+    config.playerFireCooldown = 0.05F;
+    config.pvpDuration = 0.5F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 90.0F});
+    model.setPlayerPosition(PlayerId::two, {180.0F, 120.0F});
+    model.tick(0.25F);
+    require(model.phase() == GamePhase::boss, "boss should spawn before PvP can begin");
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+    for (int i = 0; i < 10 && model.phase() != GamePhase::pvp; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.phase() == GamePhase::pvp, "defeating the boss with two living players should start PvP");
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {});
+    for (int i = 0; i < 30; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.phase() == GamePhase::pvp, "PvP should continue until a player dies instead of timing out");
+}
+
 }  // namespace
 
 int main()
@@ -170,6 +205,7 @@ int main()
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_pvp_transition_and_winner", testBossToPvpTransitionAndWinner},
+        {"pvp_does_not_timeout_before_death", testPvpDoesNotTimeoutBeforeDeath},
     };
 
     int passed = 0;

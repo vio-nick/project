@@ -4,6 +4,21 @@
 
 ## 2026-07-09
 
+### 经验球显示与 PvP 规则调整
+
+#### 已完成
+
+- 保留敌人死亡后生成经验拾取物的现有 `Model` 逻辑，并在 `GameWidget` 中补上发光经验球绘制，让掉落物能在怪物死亡位置直接可见。
+- 为 `PlayerSnapshot` 增加 `experienceToNextLevel`，在玩家头顶血条下方新增白色经验条，同时在 HUD 中显示 `XP 当前值/升级所需值`。
+- 将双人 PvP 从限时模式改为“直到一方死亡才结束”，移除了倒计时触发胜负的结算路径，并将界面提示改为持续决斗模式。
+- 新增 `testPvpDoesNotTimeoutBeforeDeath` 模型回归测试，覆盖“PvP 在超过原定时长后仍持续，直到真正击杀”为止的规则。
+
+#### 验证
+
+- 已执行 `cmake --build build-dev-vs-merge --config Debug`
+- 已执行 `ctest --test-dir build-dev-vs-merge -C Debug --output-on-failure`
+- 已执行 `build-dev-vs-merge\code\Debug\survival_view_demo.exe --smoke`
+
 ### 战斗判定与血条修复
 
 #### 已完成

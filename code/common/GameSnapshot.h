@@ -15,6 +15,7 @@ struct PlayerSnapshot {
     int maxHealth {10};
     int level {1};
     int experience {0};
+    int experienceToNextLevel {3};
     bool alive {true};
 };
 

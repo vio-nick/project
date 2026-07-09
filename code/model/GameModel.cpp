@@ -100,8 +100,6 @@ void GameModel::tick(float deltaSeconds)
     if (!anyPlayerAlive) {
         phase_ = GamePhase::defeat;
         winner_.reset();
-    } else if (phase_ == GamePhase::pvp) {
-        updatePvpTimer(deltaSeconds);
     }
 
     syncSnapshot();
@@ -598,6 +596,7 @@ void GameModel::syncSnapshot()
             .maxHealth = player.maxHealth,
             .level = player.level,
             .experience = player.experience,
+            .experienceToNextLevel = config_.experiencePerLevel * player.level,
             .alive = player.alive,
         });
     }
@@ -642,7 +641,7 @@ void GameModel::syncSnapshot()
     snapshot_.hud = HudSnapshot {
         .phase = phase_,
         .elapsedSeconds = elapsedSeconds_,
-        .phaseSecondsRemaining = phase_ == GamePhase::pvp ? pvpSecondsRemaining_ : 0.0F,
+        .phaseSecondsRemaining = 0.0F,
         .aliveEnemyCount = static_cast<int>(std::count_if(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) { return enemy.alive; })),
         .bossActive = bossActive,
         .winner = winner_,

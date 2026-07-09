@@ -2,8 +2,10 @@
 
 #include <algorithm>
 
+#include <QBrush>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QRadialGradient>
 
 namespace shooter {
 
@@ -32,6 +34,31 @@ void drawHealthBar(
     painter.drawRoundedRect(background, 2.0, 2.0);
     painter.setPen(Qt::NoPen);
     painter.setBrush(fillColor);
+    painter.drawRoundedRect(fill, 2.0, 2.0);
+}
+
+void drawExperienceBar(
+    QPainter& painter,
+    const QPointF& center,
+    float entityRadius,
+    int experience,
+    int experienceToNextLevel)
+{
+    if (experienceToNextLevel <= 0) {
+        return;
+    }
+
+    const float width = std::max(24.0F, entityRadius * 2.4F);
+    const float height = 4.0F;
+    const QRectF background(center.x() - width * 0.5F, center.y() - entityRadius - 5.0F, width, height);
+    const float ratio = std::clamp(static_cast<float>(experience) / static_cast<float>(experienceToNextLevel), 0.0F, 1.0F);
+    const QRectF fill(background.x(), background.y(), background.width() * ratio, background.height());
+
+    painter.setPen(QPen(QColor(18, 22, 28), 1));
+    painter.setBrush(QColor(50, 56, 64));
+    painter.drawRoundedRect(background, 2.0, 2.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(245, 247, 250));
     painter.drawRoundedRect(fill, 2.0, 2.0);
 }
 
@@ -79,6 +106,24 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setPen(QPen(QColor(88, 103, 117), 2));
     painter.drawRect(rect().adjusted(8, 8, -8, -8));
 
+    for (const PickupSnapshot& pickup : snapshot.pickups) {
+        QRadialGradient glow(QPointF(pickup.position.x, pickup.position.y), pickup.radius * 1.8F);
+        glow.setColorAt(0.0, QColor(255, 248, 196, 220));
+        glow.setColorAt(0.45, QColor(255, 225, 112, 190));
+        glow.setColorAt(1.0, QColor(255, 225, 112, 0));
+        painter.setBrush(QBrush(glow));
+        painter.setPen(Qt::NoPen);
+        painter.drawEllipse(QPointF(pickup.position.x, pickup.position.y), pickup.radius * 1.8F, pickup.radius * 1.8F);
+
+        painter.setBrush(QColor(255, 238, 149));
+        painter.drawEllipse(QPointF(pickup.position.x, pickup.position.y), pickup.radius * 0.75F, pickup.radius * 0.75F);
+        painter.setBrush(QColor(255, 255, 255, 180));
+        painter.drawEllipse(
+            QPointF(pickup.position.x - pickup.radius * 0.2F, pickup.position.y - pickup.radius * 0.25F),
+            pickup.radius * 0.2F,
+            pickup.radius * 0.2F);
+    }
+
     for (const EnemySnapshot& enemy : snapshot.enemies) {
         painter.setBrush(enemy.kind == EnemyKind::boss ? QColor(196, 68, 57) : QColor(224, 166, 54));
         painter.setPen(Qt::NoPen);
@@ -108,6 +153,12 @@ void GameWidget::paintEvent(QPaintEvent* event)
             player.health,
             player.maxHealth,
             player.id == PlayerId::one ? QColor(88, 225, 128) : QColor(119, 182, 255));
+        drawExperienceBar(
+            painter,
+            QPointF(player.position.x, player.position.y),
+            player.radius,
+            player.experience,
+            player.experienceToNextLevel);
     }
 
     painter.setPen(QColor(240, 244, 247));
@@ -120,17 +171,18 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.drawText(
             24,
             playerLine,
-            QString("%1 HP %2/%3  Lv %4  XP %5")
+            QString("%1 HP %2/%3  Lv %4  XP %5/%6")
                 .arg(playerLabel)
                 .arg(player.health)
                 .arg(player.maxHealth)
                 .arg(player.level)
-                .arg(player.experience));
+                .arg(player.experience)
+                .arg(player.experienceToNextLevel));
         playerLine += 22;
     }
 
     if (snapshot.hud.phase == GamePhase::pvp) {
-        painter.drawText(24, playerLine + 2, QString("PvP Time: %1").arg(snapshot.hud.phaseSecondsRemaining, 0, 'f', 1));
+        painter.drawText(24, playerLine + 2, "PvP: fight until one player falls");
     }
 
     if (snapshot.hud.phase == GamePhase::paused) {
