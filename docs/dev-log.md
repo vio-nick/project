@@ -4,6 +4,33 @@
 
 ## 2026-07-09
 
+### 玩法方案改版与文档同步
+
+#### 已完成
+
+- 将项目主方案从“Boss 后最终 PvP”调整为“`P1` 前期助战、`P2` 主成长，击败 Boss 后 `P1` 背刺并化身终局 Boss”的非对称反转结构。
+- 明确双人输入方案：`P1` 使用 `WASD`，前期子弹自动追踪且不参与升级；`P2` 使用方向键移动并通过鼠标控制射击方向，作为前期唯一主成长角色。
+- 在 [README.md](/C:/Users/Administrator/Desktop/project/README.md)、[docs/requirements.md](/C:/Users/Administrator/Desktop/project/docs/requirements.md)、[docs/environment.md](/C:/Users/Administrator/Desktop/project/docs/environment.md)、[docs/environment-checklist.md](/C:/Users/Administrator/Desktop/project/docs/environment-checklist.md) 和 [docs/team-assignment.md](/C:/Users/Administrator/Desktop/project/docs/team-assignment.md) 中同步更新了玩法定位、控制方案、终局结构和协作分工说明。
+- 为终局阶段补充文档约束：`P1` 的 Boss 形态需要独立技能键，并以弹幕、天降火球、召唤小兵等技能作为目标能力范围。
+
+#### 当前决策
+
+- 终局设计不再追求键位公平，而是主动采用剧情反转式的非对称对抗。
+- 前期成长与经验收益优先集中到 `P2`，`P1` 作为助战者保留存在感，但不进入常规升级循环。
+- 如果开发周期不足，优先保留“双人生存 + Boss 协作 + 角色反转切换”，再补 `P1` Boss 技能数量和表现细节。
+
+#### 待确认
+
+- `P1` 在终局 Boss 形态下的默认技能键位。
+- 转阶段时是否清场、重置双方位置，或为 `P2` 提供回血/补给。
+- `P2` 是否需要纯键盘瞄准的后备方案，以便在没有可用鼠标时仍可演示。
+
+#### 验证
+
+- 已执行 `python C:\Users\Administrator\.codex\skills\utf8-chinese-doc-guard\scripts\check_utf8.py README.md`
+- 已执行 `python C:\Users\Administrator\.codex\skills\utf8-chinese-doc-guard\scripts\check_utf8.py docs\requirements.md`
+- 已执行 `python C:\Users\Administrator\.codex\skills\utf8-chinese-doc-guard\scripts\check_utf8.py docs\dev-log.md`
+
 ### 经验球显示与 PvP 规则调整
 
 #### 已完成

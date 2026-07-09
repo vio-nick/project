@@ -1,6 +1,6 @@
 # 环境配置讨论清单
 
-本文用于发给组员讨论下一步环境配置。项目方向已经定为 **C++ GUI 单场景生存射击游戏**，主方案是 **时间生存 + 终局 Boss + 本地双人最终 PvP**，架构要求是 **MVVM**，构建方式以 **CMake + vcpkg + Ninja Multi-Config** 为主，GUI 框架暂定 **Qt 6 Widgets**。
+本文用于发给组员讨论下一步环境配置。项目方向已经定为 **C++ GUI 单场景生存射击游戏**，主方案是 **时间生存 + 双人协作抗 Boss + 背刺反转终局**，架构要求是 **MVVM**，构建方式以 **CMake + vcpkg + Ninja Multi-Config** 为主，GUI 框架暂定 **Qt 6 Widgets**。
 
 ## 1. 必须统一的核心组件
 
@@ -82,7 +82,7 @@ cmake --build ../CppFactoryDesign-build --config Release
 - 日志库：`fmt` 或 `spdlog`，方便调试。
 - 音频支持：先不急，后期如果做音效再确认 Qt Multimedia 或其他方案。
 - 资源管理：优先 Qt 资源系统或相对路径，不能写死个人路径。
-- 双人输入：优先本地同屏键盘方案，例如 P1 使用 WASD，P2 使用方向键或另一组按键；暂不引入网络依赖。
+- 双人输入：优先本地同屏方案，`P1` 使用 `WASD`，`P2` 使用方向键和鼠标；暂不引入网络依赖。
 
 ## 4. 素材相关工具和要求
 
@@ -95,7 +95,7 @@ cmake --build ../CppFactoryDesign-build --config Release
 - 场景地面 / 边界 / 障碍
 - 掉落物 / 升级项
 - Boss 或最终阶段提示
-- PvP 阶段提示和胜负 UI
+- 背刺反转阶段提示、Boss 技能提示和胜负 UI
 - UI 图标
 
 素材要求：
@@ -119,8 +119,8 @@ cmake --build ../CppFactoryDesign-build --config Release
 3. 是否所有人都使用 `Ninja Multi-Config`？
 4. 测试框架选 `doctest`、`catch2` 还是 `gtest`？
 5. 美术风格是像素风、几何占位风，还是后续统一找素材？
-6. 双人输入方案是否统一为本地键盘同屏？P1/P2 的默认按键如何分配？
-7. Boss 后 PvP 是生命归零获胜，还是倒计时结束按剩余生命判定？
+6. 双人输入方案是否统一为 `P1 = WASD`、`P2 = 方向键 + 鼠标`？是否需要给 `P2` 预留纯键盘瞄准后备方案？
+7. `P1` 在 Boss 后背刺化身终局 Boss 时，默认技能键位和技能组合如何分配？
 8. 是否先建 `dev` 分支，并从现在开始按 feature 分支开发？
 
 ## 7. 建议优先完成的环境目标
