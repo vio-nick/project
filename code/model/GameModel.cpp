@@ -1,6 +1,7 @@
 #include "model/GameModel.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace shooter {
 
@@ -45,6 +46,7 @@ void GameModel::restart()
     spawnPatternIndex_ = 0;
     winner_.reset();
     inputs_.fill(PlayerInput {});
+    random_.seed(1337U);
     enemies_.clear();
     projectiles_.clear();
     pickups_.clear();
@@ -144,19 +146,7 @@ void GameModel::setPlayerHealth(PlayerId id, int health)
 
 void GameModel::spawnEnemy(Vec2 position, EnemyKind kind)
 {
-    Enemy enemy {};
-    enemy.id = nextEnemyId_++;
-    enemy.kind = kind;
-    enemy.position = clampToArena(
-        position,
-        kind == EnemyKind::boss ? config_.bossRadius : config_.enemyRadius,
-        config_.arenaWidth,
-        config_.arenaHeight);
-    enemy.health = kind == EnemyKind::boss ? config_.bossHealth : config_.enemyHealth;
-    enemy.contactDamage = kind == EnemyKind::boss ? config_.bossContactDamage : config_.enemyContactDamage;
-    enemy.radius = kind == EnemyKind::boss ? config_.bossRadius : config_.enemyRadius;
-    enemy.moveSpeed = kind == EnemyKind::boss ? config_.bossMoveSpeed : config_.enemyMoveSpeed;
-    enemies_.push_back(enemy);
+    enemies_.push_back(buildEnemy(position, kind));
 
     if (kind == EnemyKind::boss) {
         bossSpawned_ = true;
@@ -164,6 +154,22 @@ void GameModel::spawnEnemy(Vec2 position, EnemyKind kind)
     }
 
     syncSnapshot();
+}
+
+GameModel::Enemy GameModel::buildEnemy(Vec2 position, EnemyKind kind)
+{
+    Enemy enemy {};
+    enemy.id = nextEnemyId_++;
+    enemy.kind = kind;
+    enemy.radius = kind == EnemyKind::boss ? config_.bossRadius : config_.enemyRadius;
+    enemy.position = clampToArena(position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    enemy.maxHealth = kind == EnemyKind::boss ? config_.bossHealth : config_.enemyHealth;
+    enemy.health = enemy.maxHealth;
+    enemy.contactDamage = kind == EnemyKind::boss ? config_.bossContactDamage : config_.enemyContactDamage;
+    enemy.moveSpeed = kind == EnemyKind::boss ? config_.bossMoveSpeed : config_.enemyMoveSpeed;
+    enemy.projectileCooldownRemaining = kind == EnemyKind::boss ? config_.bossProjectileCooldown : 0.0F;
+    enemy.summonCooldownRemaining = kind == EnemyKind::boss ? config_.bossSummonInterval : 0.0F;
+    return enemy;
 }
 
 void GameModel::clearEnemies()
@@ -273,6 +279,7 @@ void GameModel::spawnPlayerProjectile(Player& player)
     projectiles_.push_back(Projectile {
         .id = nextProjectileId_++,
         .owner = player.id,
+        .hostileToPlayers = false,
         .position = player.position,
         .velocity = direction * config_.projectileSpeed,
         .damage = damage,
@@ -281,6 +288,58 @@ void GameModel::spawnPlayerProjectile(Player& player)
     });
 
     player.fireCooldownRemaining = config_.playerFireCooldown / cooldownScale;
+}
+
+void GameModel::spawnBossProjectile(const Enemy& enemy, const Vec2& direction)
+{
+    Vec2 projectileDirection = direction;
+    if (lengthSquared(projectileDirection) <= kEpsilon) {
+        projectileDirection = {0.0F, 1.0F};
+    }
+
+    const float damageScale = enemy.enraged ? config_.bossEnragedDamageMultiplier : 1.0F;
+    const int projectileDamage = static_cast<int>(std::ceil(static_cast<float>(config_.bossProjectileDamage) * damageScale));
+
+    projectiles_.push_back(Projectile {
+        .id = nextProjectileId_++,
+        .owner = PlayerId::one,
+        .hostileToPlayers = true,
+        .position = enemy.position + projectileDirection * (enemy.radius + config_.bossProjectileRadius + 2.0F),
+        .velocity = projectileDirection * config_.bossProjectileSpeed,
+        .damage = projectileDamage,
+        .radius = config_.bossProjectileRadius,
+        .lifetimeRemaining = config_.bossProjectileLifetime,
+    });
+}
+
+void GameModel::applyBossEnrage(Enemy& enemy)
+{
+    if (enemy.kind != EnemyKind::boss || enemy.enraged || enemy.health * 2 > enemy.maxHealth) {
+        return;
+    }
+
+    enemy.enraged = true;
+    enemy.contactDamage = static_cast<int>(std::ceil(static_cast<float>(config_.bossContactDamage) * config_.bossEnragedDamageMultiplier));
+    enemy.moveSpeed = config_.bossMoveSpeed * config_.bossEnragedSpeedMultiplier;
+    enemy.radius = config_.bossRadius * config_.bossEnragedSizeMultiplier;
+    enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+}
+
+void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPositions)
+{
+    const int summonCount = randomInt(config_.bossSummonMinCount, config_.bossSummonMaxCount);
+    const float minDistance = enemy.radius + config_.enemyRadius + 12.0F;
+    const float maxDistance = enemy.radius + config_.enemyRadius + 42.0F;
+
+    for (int index = 0; index < summonCount; ++index) {
+        const float angle = randomFloat(0.0F, 6.2831853F);
+        const float distanceFromBoss = randomFloat(minDistance, maxDistance);
+        const Vec2 offset {
+            std::cos(angle) * distanceFromBoss,
+            std::sin(angle) * distanceFromBoss,
+        };
+        summonPositions.push_back(clampToArena(enemy.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight));
+    }
 }
 
 void GameModel::updatePlayers(float deltaSeconds)
@@ -307,9 +366,17 @@ void GameModel::updateEnemies(float deltaSeconds)
         return;
     }
 
+    std::vector<Vec2> summonPositions {};
+
     for (Enemy& enemy : enemies_) {
         if (!enemy.alive) {
             continue;
+        }
+
+        if (enemy.kind == EnemyKind::boss) {
+            applyBossEnrage(enemy);
+            enemy.projectileCooldownRemaining = std::max(0.0F, enemy.projectileCooldownRemaining - deltaSeconds);
+            enemy.summonCooldownRemaining = std::max(0.0F, enemy.summonCooldownRemaining - deltaSeconds);
         }
 
         const Player* target = findNearestLivingPlayer(enemy.position);
@@ -318,8 +385,23 @@ void GameModel::updateEnemies(float deltaSeconds)
         }
 
         const Vec2 direction = normalized(target->position - enemy.position);
+
+        if (enemy.kind == EnemyKind::boss && enemy.projectileCooldownRemaining <= 0.0F) {
+            spawnBossProjectile(enemy, direction);
+            enemy.projectileCooldownRemaining += config_.bossProjectileCooldown;
+        }
+
+        if (enemy.kind == EnemyKind::boss && enemy.summonCooldownRemaining <= 0.0F) {
+            queueBossSummons(enemy, summonPositions);
+            enemy.summonCooldownRemaining += config_.bossSummonInterval;
+        }
+
         enemy.position += direction * (enemy.moveSpeed * deltaSeconds);
         enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    }
+
+    for (const Vec2& position : summonPositions) {
+        enemies_.push_back(buildEnemy(position, EnemyKind::grunt));
     }
 }
 
@@ -399,33 +481,52 @@ void GameModel::processProjectileHits()
                 break;
             }
         } else {
-            for (Enemy& enemy : enemies_) {
-                if (!enemy.alive) {
-                    continue;
+            if (projectile.hostileToPlayers) {
+                for (Player& player : players_) {
+                    if (!player.alive || player.invulnerabilityRemaining > 0.0F) {
+                        continue;
+                    }
+
+                    if (!overlaps(projectile.position, projectile.radius, player.position, config_.playerRadius)) {
+                        continue;
+                    }
+
+                    player.health = std::max(0, player.health - projectile.damage);
+                    player.alive = player.health > 0;
+                    player.invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
+                    projectile.alive = false;
+                    consumed = true;
+                    break;
                 }
+            } else {
+                for (Enemy& enemy : enemies_) {
+                    if (!enemy.alive) {
+                        continue;
+                    }
 
-                if (!overlaps(projectile.position, projectile.radius, enemy.position, enemy.radius)) {
-                    continue;
+                    if (!overlaps(projectile.position, projectile.radius, enemy.position, enemy.radius)) {
+                        continue;
+                    }
+
+                    enemy.health = std::max(0, enemy.health - projectile.damage);
+                    enemy.alive = enemy.health > 0;
+                    projectile.alive = false;
+                    consumed = true;
+
+                    if (!enemy.alive && enemy.kind == EnemyKind::boss) {
+                        handleBossDefeat();
+                    } else if (!enemy.alive) {
+                        pickups_.push_back(Pickup {
+                            .id = nextPickupId_++,
+                            .kind = PickupKind::experience,
+                            .position = enemy.position,
+                            .amount = config_.experiencePickupValue,
+                            .radius = config_.pickupRadius,
+                        });
+                    }
+
+                    break;
                 }
-
-                enemy.health = std::max(0, enemy.health - projectile.damage);
-                enemy.alive = enemy.health > 0;
-                projectile.alive = false;
-                consumed = true;
-
-                if (!enemy.alive && enemy.kind == EnemyKind::boss) {
-                    handleBossDefeat();
-                } else if (!enemy.alive) {
-                    pickups_.push_back(Pickup {
-                        .id = nextPickupId_++,
-                        .kind = PickupKind::experience,
-                        .position = enemy.position,
-                        .amount = config_.experiencePickupValue,
-                        .radius = config_.pickupRadius,
-                    });
-                }
-
-                break;
             }
         }
 
@@ -608,7 +709,7 @@ void GameModel::syncSnapshot()
             .position = enemy.position,
             .radius = enemy.radius,
             .health = enemy.health,
-            .maxHealth = enemy.kind == EnemyKind::boss ? config_.bossHealth : config_.enemyHealth,
+            .maxHealth = enemy.maxHealth,
             .alive = enemy.alive,
         });
     }
@@ -617,6 +718,7 @@ void GameModel::syncSnapshot()
         snapshot_.projectiles.push_back(ProjectileSnapshot {
             .id = projectile.id,
             .owner = projectile.owner,
+            .hostileToPlayers = projectile.hostileToPlayers,
             .position = projectile.position,
             .velocity = projectile.velocity,
             .radius = projectile.radius,
@@ -652,6 +754,18 @@ float GameModel::currentSpawnInterval() const
 {
     const float interval = config_.spawnIntervalBase - elapsedSeconds_ * config_.spawnDifficultyRamp;
     return std::max(config_.spawnIntervalFloor, interval);
+}
+
+int GameModel::randomInt(int minValue, int maxValue)
+{
+    std::uniform_int_distribution<int> distribution(minValue, maxValue);
+    return distribution(random_);
+}
+
+float GameModel::randomFloat(float minValue, float maxValue)
+{
+    std::uniform_real_distribution<float> distribution(minValue, maxValue);
+    return distribution(random_);
 }
 
 }  // namespace shooter

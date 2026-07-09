@@ -137,8 +137,8 @@ void GameWidget::paintEvent(QPaintEvent* event)
             enemy.kind == EnemyKind::boss ? QColor(244, 111, 94) : QColor(255, 208, 96));
     }
 
-    painter.setBrush(QColor(148, 189, 255));
     for (const ProjectileSnapshot& projectile : snapshot.projectiles) {
+        painter.setBrush(projectile.hostileToPlayers ? QColor(244, 111, 94) : QColor(148, 189, 255));
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
     }
 

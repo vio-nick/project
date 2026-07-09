@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -193,6 +194,129 @@ void testPvpDoesNotTimeoutBeforeDeath()
     require(model.phase() == GamePhase::pvp, "PvP should continue until a player dies instead of timing out");
 }
 
+void testBossRangedAttackDamagesPlayer()
+{
+    GameConfig config {};
+    config.arenaWidth = 220.0F;
+    config.arenaHeight = 160.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossContactDamage = 0;
+    config.bossProjectileDamage = 2;
+    config.bossProjectileSpeed = 120.0F;
+    config.bossProjectileCooldown = 0.4F;
+    config.playerInvulnerabilitySeconds = 0.01F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {110.0F, 80.0F});
+    model.tick(0.25F);
+
+    require(model.phase() == GamePhase::boss, "boss phase should start before ranged attack test");
+    const int initialHealth = model.snapshot().players.front().health;
+
+    for (int i = 0; i < 10 && model.snapshot().players.front().health == initialHealth; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.snapshot().players.front().health == initialHealth - config.bossProjectileDamage, "boss projectile should damage the player from range");
+}
+
+void testBossSummonsTwoToThreeMinions()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossSummonInterval = 0.4F;
+
+    GameModel model(config);
+    model.tick(0.25F);
+
+    require(model.phase() == GamePhase::boss, "boss phase should start before summon test");
+    model.tick(0.45F);
+
+    int bossCount = 0;
+    int gruntCount = 0;
+    for (const auto& enemy : model.snapshot().enemies) {
+        if (enemy.kind == EnemyKind::boss) {
+            ++bossCount;
+        } else if (enemy.kind == EnemyKind::grunt) {
+            ++gruntCount;
+        }
+    }
+
+    require(bossCount == 1, "boss should remain alive while summoning minions");
+    require(gruntCount >= 2 && gruntCount <= 3, "boss should summon a random 2-3 minions every summon cycle");
+}
+
+void testBossEnrageBoostsSizeSpeedAndDamage()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 240.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossHealth = 10;
+    config.bossMoveSpeed = 40.0F;
+    config.bossContactDamage = 2;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossSummonInterval = 999.0F;
+    config.projectileDamage = 5;
+    config.projectileSpeed = 500.0F;
+    config.playerFireCooldown = 1.0F;
+    config.playerInvulnerabilitySeconds = 0.05F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 170.0F});
+    model.tick(0.25F);
+
+    require(model.phase() == GamePhase::boss, "boss phase should start before enrage test");
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+    model.tick(0.05F);
+    model.setPlayerInput(PlayerId::one, PlayerInput {});
+
+    for (int i = 0; i < 10; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "boss should still exist after taking enrage threshold damage");
+    require(bossIt->health == 5, "boss should drop to half health before enraging");
+    require(nearlyEqual(bossIt->radius, config.bossRadius * config.bossEnragedSizeMultiplier), "boss radius should double after enraging");
+
+    const float bossYBeforeMove = bossIt->position.y;
+    model.tick(0.1F);
+
+    const auto bossAfterMove = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossAfterMove != model.snapshot().enemies.end(), "boss should still exist after enraged movement");
+    require(
+        bossAfterMove->position.y - bossYBeforeMove > config.bossMoveSpeed * 0.1F * 1.8F,
+        "boss should move roughly twice as fast after enraging");
+
+    const int initialHealth = model.snapshot().players.front().health;
+    for (int i = 0; i < 30 && model.snapshot().players.front().health == initialHealth; ++i) {
+        model.tick(0.05F);
+    }
+
+    const int expectedDamage = static_cast<int>(std::ceil(static_cast<float>(config.bossContactDamage) * config.bossEnragedDamageMultiplier));
+    require(model.snapshot().players.front().health == initialHealth - expectedDamage, "boss contact damage should scale to 1.5x after enraging");
+}
+
 }  // namespace
 
 int main()
@@ -206,6 +330,9 @@ int main()
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_pvp_transition_and_winner", testBossToPvpTransitionAndWinner},
         {"pvp_does_not_timeout_before_death", testPvpDoesNotTimeoutBeforeDeath},
+        {"boss_ranged_attack_damages_player", testBossRangedAttackDamagesPlayer},
+        {"boss_summons_two_to_three_minions", testBossSummonsTwoToThreeMinions},
+        {"boss_enrage_boosts_size_speed_and_damage", testBossEnrageBoostsSizeSpeedAndDamage},
     };
 
     int passed = 0;

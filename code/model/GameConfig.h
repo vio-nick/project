@@ -28,6 +28,17 @@ struct GameConfig {
     int bossHealth {12};
     int bossContactDamage {2};
     float bossMoveSpeed {55.0F};
+    float bossProjectileRadius {6.0F};
+    int bossProjectileDamage {2};
+    float bossProjectileSpeed {210.0F};
+    float bossProjectileLifetime {3.0F};
+    float bossProjectileCooldown {1.6F};
+    float bossSummonInterval {5.0F};
+    int bossSummonMinCount {2};
+    int bossSummonMaxCount {3};
+    float bossEnragedDamageMultiplier {1.5F};
+    float bossEnragedSpeedMultiplier {2.0F};
+    float bossEnragedSizeMultiplier {2.0F};
 
     float pickupRadius {8.0F};
     int experiencePickupValue {3};

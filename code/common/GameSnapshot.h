@@ -32,6 +32,7 @@ struct EnemySnapshot {
 struct ProjectileSnapshot {
     int id {0};
     PlayerId owner {PlayerId::one};
+    bool hostileToPlayers {false};
     Vec2 position {};
     Vec2 velocity {};
     float radius {4.0F};

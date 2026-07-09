@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <random>
 #include <vector>
 
 #include "common/GameSnapshot.h"
@@ -45,15 +46,20 @@ private:
         EnemyKind kind {EnemyKind::grunt};
         Vec2 position {};
         int health {0};
+        int maxHealth {0};
         int contactDamage {0};
         float radius {0.0F};
         float moveSpeed {0.0F};
+        float projectileCooldownRemaining {0.0F};
+        float summonCooldownRemaining {0.0F};
+        bool enraged {false};
         bool alive {true};
     };
 
     struct Projectile {
         int id {0};
         PlayerId owner {PlayerId::one};
+        bool hostileToPlayers {false};
         Vec2 position {};
         Vec2 velocity {};
         int damage {0};
@@ -76,7 +82,11 @@ private:
     std::optional<PlayerId> findNearestOpponent(PlayerId id) const;
     const Enemy* findNearestEnemy(const Vec2& origin) const;
     const Player* findNearestLivingPlayer(const Vec2& origin) const;
+    Enemy buildEnemy(Vec2 position, EnemyKind kind);
     void spawnPlayerProjectile(Player& player);
+    void spawnBossProjectile(const Enemy& enemy, const Vec2& direction);
+    void applyBossEnrage(Enemy& enemy);
+    void queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPositions);
     void updatePlayers(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
@@ -91,6 +101,8 @@ private:
     void awardExperience(Player& player, int amount);
     void syncSnapshot();
     float currentSpawnInterval() const;
+    int randomInt(int minValue, int maxValue);
+    float randomFloat(float minValue, float maxValue);
 
     GameConfig config_ {};
     GamePhase phase_ {GamePhase::playing};
@@ -109,6 +121,7 @@ private:
     std::vector<Projectile> projectiles_ {};
     std::vector<Pickup> pickups_ {};
     GameSnapshot snapshot_ {};
+    std::mt19937 random_ {1337U};
 };
 
 }  // namespace shooter
