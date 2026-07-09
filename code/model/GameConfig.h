@@ -25,7 +25,7 @@ struct GameConfig {
     float enemyMoveSpeed {70.0F};
 
     float bossRadius {18.0F};
-    int bossHealth {12};
+    int bossHealth {30};
     int bossContactDamage {2};
     float bossMoveSpeed {55.0F};
     float bossProjectileRadius {6.0F};
@@ -33,6 +33,9 @@ struct GameConfig {
     float bossProjectileSpeed {210.0F};
     float bossProjectileLifetime {3.0F};
     float bossProjectileCooldown {1.6F};
+    float bossRangedAttackDistance {120.0F};
+    int bossBurstProjectileCount {3};
+    float bossBurstSpreadRadians {0.28F};
     float bossSummonInterval {5.0F};
     int bossSummonMinCount {2};
     int bossSummonMaxCount {3};

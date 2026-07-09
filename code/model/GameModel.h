@@ -87,6 +87,7 @@ private:
     void spawnBossProjectile(const Enemy& enemy, const Vec2& direction);
     void applyBossEnrage(Enemy& enemy);
     void queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPositions);
+    void separateEnemyFromPlayer(Enemy& enemy, const Player& player);
     void updatePlayers(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);

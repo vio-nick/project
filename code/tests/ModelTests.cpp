@@ -197,8 +197,8 @@ void testPvpDoesNotTimeoutBeforeDeath()
 void testBossRangedAttackDamagesPlayer()
 {
     GameConfig config {};
-    config.arenaWidth = 220.0F;
-    config.arenaHeight = 160.0F;
+    config.arenaWidth = 260.0F;
+    config.arenaHeight = 220.0F;
     config.playerMoveSpeed = 0.0F;
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
@@ -208,20 +208,24 @@ void testBossRangedAttackDamagesPlayer()
     config.bossProjectileDamage = 2;
     config.bossProjectileSpeed = 120.0F;
     config.bossProjectileCooldown = 0.4F;
+    config.bossRangedAttackDistance = 80.0F;
     config.playerInvulnerabilitySeconds = 0.01F;
 
     GameModel model(config);
-    model.setPlayerPosition(PlayerId::one, {110.0F, 80.0F});
+    model.setPlayerPosition(PlayerId::one, {130.0F, 180.0F});
     model.tick(0.25F);
 
     require(model.phase() == GamePhase::boss, "boss phase should start before ranged attack test");
+    model.tick(0.45F);
+
+    require(model.snapshot().projectiles.size() == 3U, "boss should fire a three-shot burst at long range");
     const int initialHealth = model.snapshot().players.front().health;
 
-    for (int i = 0; i < 10 && model.snapshot().players.front().health == initialHealth; ++i) {
+    for (int i = 0; i < 20 && model.snapshot().players.front().health == initialHealth; ++i) {
         model.tick(0.05F);
     }
 
-    require(model.snapshot().players.front().health == initialHealth - config.bossProjectileDamage, "boss projectile should damage the player from range");
+    require(model.snapshot().players.front().health < initialHealth, "boss ranged burst should eventually damage the player");
 }
 
 void testBossSummonsTwoToThreeMinions()
@@ -317,6 +321,79 @@ void testBossEnrageBoostsSizeSpeedAndDamage()
     require(model.snapshot().players.front().health == initialHealth - expectedDamage, "boss contact damage should scale to 1.5x after enraging");
 }
 
+void testBossUsesMeleeAtCloseRangeWithoutOverlap()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossMoveSpeed = 100.0F;
+    config.bossProjectileCooldown = 0.05F;
+    config.bossRangedAttackDistance = 80.0F;
+    config.playerInvulnerabilitySeconds = 0.2F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 60.0F});
+    model.tick(0.25F);
+
+    require(model.phase() == GamePhase::boss, "boss phase should start before melee test");
+    const int initialHealth = model.snapshot().players.front().health;
+
+    for (int i = 0; i < 10 && model.snapshot().players.front().health == initialHealth; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.snapshot().projectiles.empty(), "boss should not use ranged burst at close range");
+    require(model.snapshot().players.front().health < initialHealth, "boss should deal melee contact damage at close range");
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "boss should still exist after melee contact");
+
+    const auto& player = model.snapshot().players.front();
+    const float minimumDistance = bossIt->radius + player.radius - 0.05F;
+    require(
+        std::sqrt((bossIt->position.x - player.position.x) * (bossIt->position.x - player.position.x)
+            + (bossIt->position.y - player.position.y) * (bossIt->position.y - player.position.y)) >= minimumDistance,
+        "boss should be separated from the player after contact");
+}
+
+void testGruntContactDoesNotLeaveOverlap()
+{
+    GameConfig config {};
+    config.arenaWidth = 180.0F;
+    config.arenaHeight = 120.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.enemyMoveSpeed = 140.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.playerInvulnerabilitySeconds = 0.2F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {90.0F, 60.0F});
+    model.spawnEnemy({120.0F, 60.0F}, EnemyKind::grunt);
+
+    for (int i = 0; i < 10; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(model.snapshot().players.front().health < config.playerMaxHealth, "grunt should damage the player on contact");
+    require(model.snapshot().enemies.size() == 1U, "grunt should still be present after separating from player");
+
+    const auto& grunt = model.snapshot().enemies.front();
+    const auto& player = model.snapshot().players.front();
+    const float minimumDistance = grunt.radius + player.radius - 0.05F;
+    require(
+        std::sqrt((grunt.position.x - player.position.x) * (grunt.position.x - player.position.x)
+            + (grunt.position.y - player.position.y) * (grunt.position.y - player.position.y)) >= minimumDistance,
+        "grunt should not remain overlapped with the player after contact");
+}
+
 }  // namespace
 
 int main()
@@ -333,6 +410,8 @@ int main()
         {"boss_ranged_attack_damages_player", testBossRangedAttackDamagesPlayer},
         {"boss_summons_two_to_three_minions", testBossSummonsTwoToThreeMinions},
         {"boss_enrage_boosts_size_speed_and_damage", testBossEnrageBoostsSizeSpeedAndDamage},
+        {"boss_uses_melee_at_close_range_without_overlap", testBossUsesMeleeAtCloseRangeWithoutOverlap},
+        {"grunt_contact_does_not_leave_overlap", testGruntContactDoesNotLeaveOverlap},
     };
 
     int passed = 0;
