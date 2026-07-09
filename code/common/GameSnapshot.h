@@ -30,6 +30,9 @@ struct EnemySnapshot {
     float radius {10.0F};
     int health {2};
     int maxHealth {2};
+    bool invulnerable {false};
+    bool shielded {false};
+    bool charging {false};
     bool alive {true};
 };
 

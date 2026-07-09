@@ -147,6 +147,12 @@ QColor impactColor(ImpactEffectKind kind)
         return QColor(244, 111, 94, 180);
     case ImpactEffectKind::bossBurst:
         return QColor(255, 134, 117, 175);
+    case ImpactEffectKind::bossShield:
+        return QColor(126, 208, 255, 185);
+    case ImpactEffectKind::bossEntrance:
+        return QColor(255, 214, 138, 175);
+    case ImpactEffectKind::bossStomp:
+        return QColor(255, 126, 116, 185);
     case ImpactEffectKind::warriorMelee:
         return QColor(255, 198, 112, 170);
     case ImpactEffectKind::archerHit:
@@ -274,6 +280,22 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     for (const EnemySnapshot& enemy : snapshot.enemies) {
+        if (enemy.kind == EnemyKind::boss && (enemy.invulnerable || enemy.shielded || enemy.charging)) {
+            QColor auraColor(255, 214, 138, 120);
+            if (enemy.shielded) {
+                auraColor = QColor(126, 208, 255, 125);
+            } else if (enemy.charging) {
+                auraColor = QColor(255, 126, 116, 120);
+            }
+
+            painter.setPen(QPen(auraColor, enemy.shielded ? 3.0 : 2.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(
+                QPointF(enemy.position.x, enemy.position.y),
+                enemy.radius * (enemy.shielded ? 1.7F : 1.45F),
+                enemy.radius * (enemy.shielded ? 1.7F : 1.45F));
+        }
+
         painter.setBrush(enemyBaseColor(enemy.kind));
         painter.setPen(Qt::NoPen);
         drawEnemyShape(painter, enemy);

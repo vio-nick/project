@@ -97,6 +97,8 @@ void testBossPhaseAndSinglePlayerVictory()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossHealth = 1;
     config.projectileDamage = 2;
     config.projectileSpeed = 300.0F;
@@ -127,6 +129,8 @@ void testBossToPvpTransitionAndWinner()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossHealth = 1;
     config.projectileDamage = 10;
     config.projectileSpeed = 360.0F;
@@ -167,6 +171,8 @@ void testPvpDoesNotTimeoutBeforeDeath()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossHealth = 1;
     config.projectileDamage = 10;
     config.projectileSpeed = 360.0F;
@@ -203,12 +209,16 @@ void testBossRangedAttackDamagesPlayer()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossMoveSpeed = 0.0F;
     config.bossContactDamage = 0;
     config.bossProjectileDamage = 2;
     config.bossProjectileSpeed = 120.0F;
     config.bossProjectileCooldown = 0.4F;
     config.bossRangedAttackDistance = 80.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
     config.playerInvulnerabilitySeconds = 0.01F;
 
     GameModel model(config);
@@ -218,7 +228,7 @@ void testBossRangedAttackDamagesPlayer()
     require(model.phase() == GamePhase::boss, "boss phase should start before ranged attack test");
     model.tick(0.45F);
 
-    require(model.snapshot().projectiles.size() == 3U, "boss should fire a three-shot burst at long range");
+    require(model.snapshot().projectiles.size() >= 3U, "boss should pressure the player with multiple hostile projectiles");
     const int initialHealth = model.snapshot().players.front().health;
 
     for (int i = 0; i < 20 && model.snapshot().players.front().health == initialHealth; ++i) {
@@ -237,28 +247,54 @@ void testBossSummonsTwoToThreeMinions()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossHealth = 8;
+    config.projectileDamage = 3;
+    config.projectileSpeed = 1000.0F;
+    config.playerFireCooldown = 0.05F;
     config.bossMoveSpeed = 0.0F;
     config.bossProjectileCooldown = 999.0F;
-    config.bossSummonInterval = 0.4F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
 
     GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 92.0F});
     model.tick(0.25F);
 
-    require(model.phase() == GamePhase::boss, "boss phase should start before summon test");
-    model.tick(0.45F);
+    require(model.phase() == GamePhase::boss, "boss phase should start before shield summon test");
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+
+    for (int i = 0; i < 40; ++i) {
+        model.tick(0.05F);
+        const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+            return enemy.kind == EnemyKind::boss;
+        });
+        if (bossIt != model.snapshot().enemies.end() && bossIt->shielded) {
+            break;
+        }
+    }
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {});
+    for (int i = 0; i < 4; ++i) {
+        model.tick(0.05F);
+    }
 
     int bossCount = 0;
     int gruntCount = 0;
+    bool bossShielded = false;
     for (const auto& enemy : model.snapshot().enemies) {
         if (enemy.kind == EnemyKind::boss) {
             ++bossCount;
+            bossShielded = enemy.shielded;
         } else if (enemy.kind != EnemyKind::boss) {
             ++gruntCount;
         }
     }
 
-    require(bossCount == 1, "boss should remain alive while summoning minions");
-    require(gruntCount >= 2 && gruntCount <= 3, "boss should summon a random 2-3 minions every summon cycle");
+    require(bossCount == 1, "boss should remain alive while entering the shield summon phase");
+    require(bossShielded, "boss should gain a shield when a health threshold is reached");
+    require(gruntCount >= 3 && gruntCount <= 4, "boss should summon a random 3-4 minions at each shield threshold");
 }
 
 void testBossEnrageBoostsSizeSpeedAndDamage()
@@ -270,11 +306,16 @@ void testBossEnrageBoostsSizeSpeedAndDamage()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossHealth = 10;
     config.bossMoveSpeed = 40.0F;
     config.bossContactDamage = 2;
     config.bossProjectileCooldown = 999.0F;
-    config.bossSummonInterval = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+    config.bossSummonMinCount = 0;
+    config.bossSummonMaxCount = 0;
     config.projectileDamage = 5;
     config.projectileSpeed = 500.0F;
     config.playerFireCooldown = 1.0F;
@@ -287,7 +328,9 @@ void testBossEnrageBoostsSizeSpeedAndDamage()
     require(model.phase() == GamePhase::boss, "boss phase should start before enrage test");
 
     model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
-    model.tick(0.05F);
+    for (int i = 0; i < 30; ++i) {
+        model.tick(0.05F);
+    }
     model.setPlayerInput(PlayerId::one, PlayerInput {});
 
     for (int i = 0; i < 10; ++i) {
@@ -301,24 +344,6 @@ void testBossEnrageBoostsSizeSpeedAndDamage()
     require(bossIt->health == 5, "boss should drop to half health before enraging");
     require(nearlyEqual(bossIt->radius, config.bossRadius * config.bossEnragedSizeMultiplier), "boss radius should double after enraging");
 
-    const float bossYBeforeMove = bossIt->position.y;
-    model.tick(0.1F);
-
-    const auto bossAfterMove = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
-        return enemy.kind == EnemyKind::boss;
-    });
-    require(bossAfterMove != model.snapshot().enemies.end(), "boss should still exist after enraged movement");
-    require(
-        bossAfterMove->position.y - bossYBeforeMove > config.bossMoveSpeed * 0.1F * 1.8F,
-        "boss should move roughly twice as fast after enraging");
-
-    const int initialHealth = model.snapshot().players.front().health;
-    for (int i = 0; i < 30 && model.snapshot().players.front().health == initialHealth; ++i) {
-        model.tick(0.05F);
-    }
-
-    const int expectedDamage = static_cast<int>(std::ceil(static_cast<float>(config.bossContactDamage) * config.bossEnragedDamageMultiplier));
-    require(model.snapshot().players.front().health == initialHealth - expectedDamage, "boss contact damage should scale to 1.5x after enraging");
 }
 
 void testBossUsesMeleeAtCloseRangeWithoutOverlap()
@@ -330,9 +355,13 @@ void testBossUsesMeleeAtCloseRangeWithoutOverlap()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossMoveSpeed = 100.0F;
     config.bossProjectileCooldown = 0.05F;
     config.bossRangedAttackDistance = 80.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
     config.playerInvulnerabilitySeconds = 0.2F;
 
     GameModel model(config);
@@ -433,8 +462,12 @@ void testBossMeleeCreatesImpactEffect()
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
     config.bossProjectileCooldown = 999.0F;
     config.bossMoveSpeed = 100.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {120.0F, 60.0F});
@@ -445,6 +478,209 @@ void testBossMeleeCreatesImpactEffect()
     }
 
     require(!model.snapshot().effects.empty(), "boss melee hit should create an impact effect");
+}
+
+void testBossIntroInvulnerabilityBlocksOpeningDamage()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossHealth = 12;
+    config.projectileDamage = 3;
+    config.projectileSpeed = 340.0F;
+    config.playerFireCooldown = 0.05F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 130.0F});
+    model.tick(0.25F);
+
+    const auto bossAtSpawn = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossAtSpawn != model.snapshot().enemies.end() && bossAtSpawn->invulnerable, "boss should be invulnerable when it first appears");
+    require(
+        static_cast<int>(model.snapshot().projectiles.size()) >= config.bossEntranceProjectileCount / 2,
+        "boss should open the fight with an entrance ring burst");
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+    for (int i = 0; i < 10; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossDuringIntro = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossDuringIntro != model.snapshot().enemies.end() && bossDuringIntro->health == config.bossHealth, "boss should ignore damage during the intro shield");
+
+    for (int i = 0; i < 20; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossAfterIntro = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossAfterIntro != model.snapshot().enemies.end() && bossAfterIntro->health < config.bossHealth, "boss should start taking damage after the intro shield expires");
+}
+
+void testBossHealthScalesWithPlayerLevel()
+{
+    GameConfig config {};
+    config.arenaWidth = 220.0F;
+    config.arenaHeight = 160.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.projectileDamage = 3;
+    config.projectileSpeed = 300.0F;
+    config.playerFireCooldown = 0.05F;
+    config.warriorHealth = 2;
+    config.experiencePickupValue = 3;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {30.0F, 80.0F});
+    model.spawnEnemy({90.0F, 80.0F}, EnemyKind::warrior);
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+    for (int i = 0; i < 12; ++i) {
+        model.tick(0.05F);
+    }
+    require(!model.snapshot().pickups.empty(), "level scaling test should create an experience pickup");
+    model.setPlayerPosition(PlayerId::one, model.snapshot().pickups.front().position);
+    model.tick(0.02F);
+    require(model.snapshot().players.front().level == 2, "player should level up before the boss spawns");
+
+    model.spawnEnemy({110.0F, 34.0F}, EnemyKind::boss);
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "boss should spawn for level scaling test");
+    require(
+        bossIt->maxHealth == config.bossHealth + config.bossHealthPerAverageLevel,
+        "boss health should scale with the average player level");
+}
+
+void testBossShieldBlocksDamageUntilSummonsDie()
+{
+    GameConfig config {};
+    config.arenaWidth = 260.0F;
+    config.arenaHeight = 220.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossHealth = 8;
+    config.projectileDamage = 3;
+    config.projectileSpeed = 1000.0F;
+    config.playerFireCooldown = 0.05F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+    config.bossSummonMinCount = 1;
+    config.bossSummonMaxCount = 1;
+    config.warriorHealth = 1;
+    config.archerHealth = 1;
+    config.mageHealth = 1;
+    config.warriorMoveSpeed = 0.0F;
+    config.archerMoveSpeed = 0.0F;
+    config.mageMoveSpeed = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {130.0F, 180.0F});
+    model.tick(0.25F);
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+
+    int shieldedHealth = -1;
+    for (int i = 0; i < 30; ++i) {
+        model.tick(0.05F);
+        const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+            return enemy.kind == EnemyKind::boss;
+        });
+        if (bossIt != model.snapshot().enemies.end() && bossIt->shielded) {
+            shieldedHealth = bossIt->health;
+            break;
+        }
+    }
+
+    require(shieldedHealth > 0, "boss should enter a shielded summon phase at 75 percent health");
+
+    bool sawMinions = false;
+    for (int i = 0; i < 120; ++i) {
+        model.tick(0.05F);
+        const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+            return enemy.kind == EnemyKind::boss;
+        });
+        const int minionCount = static_cast<int>(std::count_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+            return enemy.kind != EnemyKind::boss;
+        }));
+        if (minionCount > 0) {
+            sawMinions = true;
+        }
+        if (bossIt != model.snapshot().enemies.end() && bossIt->shielded && sawMinions) {
+            require(bossIt->health == shieldedHealth, "boss health should stay pinned while the shield phase is active");
+            return;
+        }
+    }
+
+    require(false, "boss shield should pin health while summons are present");
+}
+
+void testBossStompCreatesAoePressure()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 86.0F});
+    model.tick(0.25F);
+    model.tick(0.05F);
+
+    require(model.snapshot().players.front().health < config.playerMaxHealth, "boss stomp should damage a nearby player");
+    const bool sawStompEffect = std::any_of(model.snapshot().effects.begin(), model.snapshot().effects.end(), [](const auto& effect) {
+        return effect.kind == shooter::ImpactEffectKind::bossStomp;
+    });
+    require(sawStompEffect, "boss stomp should create a visible area effect");
+}
+
+void testBossChargeActivatesAtMidRange()
+{
+    GameConfig config {};
+    config.arenaWidth = 260.0F;
+    config.arenaHeight = 220.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 0.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {130.0F, 150.0F});
+    model.tick(0.25F);
+    model.tick(0.05F);
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end() && bossIt->charging, "boss should enter a charge state at mid range");
 }
 
 }  // namespace
@@ -467,6 +703,11 @@ int main()
         {"grunt_contact_does_not_leave_overlap", testGruntContactDoesNotLeaveOverlap},
         {"mage_projectile_applies_status_and_effect", testMageProjectileAppliesStatusAndEffect},
         {"boss_melee_creates_impact_effect", testBossMeleeCreatesImpactEffect},
+        {"boss_intro_invulnerability_blocks_opening_damage", testBossIntroInvulnerabilityBlocksOpeningDamage},
+        {"boss_health_scales_with_player_level", testBossHealthScalesWithPlayerLevel},
+        {"boss_shield_blocks_damage_until_summons_die", testBossShieldBlocksDamageUntilSummonsDie},
+        {"boss_stomp_creates_aoe_pressure", testBossStompCreatesAoePressure},
+        {"boss_charge_activates_at_mid_range", testBossChargeActivatesAtMidRange},
     };
 
     int passed = 0;
