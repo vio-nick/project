@@ -1,10 +1,9 @@
 #pragma once
 
-#include <array>
-
 #include <QObject>
 
 #include "common/GameSnapshot.h"
+#include "model/GameModel.h"
 
 namespace shooter {
 
@@ -13,6 +12,7 @@ class GameViewModel : public QObject {
 
 public:
     explicit GameViewModel(QObject* parent = nullptr);
+    explicit GameViewModel(GameConfig config, QObject* parent = nullptr);
 
     const GameSnapshot& snapshot() const;
     void tick(float deltaSeconds);
@@ -26,27 +26,12 @@ signals:
     void snapshotChanged();
 
 private:
-    struct RuntimePlayer {
-        PlayerSnapshot snapshot {};
-        PlayerInput input {};
-        float fireCooldownRemaining {0.0F};
-    };
-
-    void initializeMockState();
-    RuntimePlayer* runtimePlayer(PlayerId id);
-    const RuntimePlayer* runtimePlayer(PlayerId id) const;
-    void updatePlayers(float deltaSeconds);
-    void updateProjectiles(float deltaSeconds);
-    void updateEnemies(float deltaSeconds);
+    void pushInput(PlayerId id);
     void syncSnapshot();
 
-    std::array<RuntimePlayer, 2> runtimePlayers_ {};
-    int activePlayerCount_ {2};
+    GameModel model_;
+    std::array<PlayerInput, 2> inputs_ {};
     GameSnapshot snapshot_ {};
-    float arenaWidth_ {960.0F};
-    float arenaHeight_ {540.0F};
-    float elapsedSeconds_ {0.0F};
-    int nextProjectileId_ {1};
     bool paused_ {false};
 };
 

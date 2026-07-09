@@ -24,6 +24,7 @@ struct EnemySnapshot {
     Vec2 position {};
     float radius {10.0F};
     int health {2};
+    int maxHealth {2};
     bool alive {true};
 };
 

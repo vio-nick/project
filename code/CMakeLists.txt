@@ -50,12 +50,14 @@ if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets 
         survival_viewmodel
         common/GameSnapshot.h
         common/Types.h
+        model/GameConfig.h
+        model/GameModel.h
         viewmodel/GameViewModel.h
         viewmodel/GameViewModel.cpp
     )
 
     target_include_directories(survival_viewmodel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(survival_viewmodel PUBLIC Qt${QT_VERSION_MAJOR}::Core)
+    target_link_libraries(survival_viewmodel PUBLIC survival_model Qt${QT_VERSION_MAJOR}::Core)
     target_compile_features(survival_viewmodel PUBLIC cxx_std_20)
 
     if(MSVC)

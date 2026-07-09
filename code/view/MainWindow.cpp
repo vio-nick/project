@@ -11,7 +11,7 @@ MainWindow::MainWindow(QWidget* parent)
     gameWidget_ = new GameWidget(&viewModel_, this);
     setCentralWidget(gameWidget_);
     resize(980, 620);
-    setWindowTitle("Survival Shooter Mock GUI");
+    setWindowTitle("Survival Shooter Demo");
     statusBar()->showMessage("P1: WASD + Space | P2: Arrows + Enter | P: Pause | R: Restart");
 
     timer_.setInterval(16);

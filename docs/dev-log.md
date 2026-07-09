@@ -4,6 +4,24 @@
 
 ## 2026-07-09
 
+### 战斗判定与血条修复
+
+#### 已完成
+
+- 将 `GameViewModel` 从 mock 逻辑切换为直接驱动 `GameModel`，GUI demo 现在复用真实的子弹命中、敌我接触伤害、Boss/PvP 切换和拾取规则。
+- 为 `EnemySnapshot` 补充 `maxHealth`，并在 `GameWidget` 中为玩家与敌人绘制血条，同时在 HUD 显示玩家生命、等级和 PvP 倒计时。
+- 补充 `ViewModelTests::contactDamageUpdatesSnapshot` 回归测试，覆盖“敌人接触玩家后生命下降”的快照同步场景。
+
+#### 验证
+
+- 已执行 `cmake --build build-dev-vs-merge --config Debug`
+- 已执行 `ctest --test-dir build-dev-vs-merge -C Debug --output-on-failure`
+- 已执行 `build-dev-vs-merge\code\Debug\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前血条仍是代码绘制的占位样式，后续如果接入正式 UI 资源，需要再统一视觉风格。
+
 ### 成员 A：Model 主线最小闭环
 
 #### 已完成

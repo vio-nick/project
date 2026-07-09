@@ -1,9 +1,61 @@
 #include "view/GameWidget.h"
 
+#include <algorithm>
+
 #include <QPainter>
 #include <QPaintEvent>
 
 namespace shooter {
+
+namespace {
+
+void drawHealthBar(
+    QPainter& painter,
+    const QPointF& center,
+    float entityRadius,
+    int health,
+    int maxHealth,
+    const QColor& fillColor)
+{
+    if (maxHealth <= 0) {
+        return;
+    }
+
+    const float width = std::max(24.0F, entityRadius * 2.4F);
+    const float height = 5.0F;
+    const QRectF background(center.x() - width * 0.5F, center.y() - entityRadius - 12.0F, width, height);
+    const float ratio = std::clamp(static_cast<float>(health) / static_cast<float>(maxHealth), 0.0F, 1.0F);
+    const QRectF fill(background.x(), background.y(), background.width() * ratio, background.height());
+
+    painter.setPen(QPen(QColor(18, 22, 28), 1));
+    painter.setBrush(QColor(50, 56, 64));
+    painter.drawRoundedRect(background, 2.0, 2.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(fillColor);
+    painter.drawRoundedRect(fill, 2.0, 2.0);
+}
+
+QString phaseText(GamePhase phase)
+{
+    switch (phase) {
+    case GamePhase::playing:
+        return "Playing";
+    case GamePhase::paused:
+        return "Paused";
+    case GamePhase::boss:
+        return "Boss";
+    case GamePhase::pvp:
+        return "PvP";
+    case GamePhase::victory:
+        return "Victory";
+    case GamePhase::defeat:
+        return "Defeat";
+    }
+
+    return "Unknown";
+}
+
+}  // namespace
 
 GameWidget::GameWidget(GameViewModel* viewModel, QWidget* parent)
     : QWidget(parent)
@@ -31,6 +83,13 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.setBrush(enemy.kind == EnemyKind::boss ? QColor(196, 68, 57) : QColor(224, 166, 54));
         painter.setPen(Qt::NoPen);
         painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        drawHealthBar(
+            painter,
+            QPointF(enemy.position.x, enemy.position.y),
+            enemy.radius,
+            enemy.health,
+            enemy.maxHealth,
+            enemy.kind == EnemyKind::boss ? QColor(244, 111, 94) : QColor(255, 208, 96));
     }
 
     painter.setBrush(QColor(148, 189, 255));
@@ -42,16 +101,50 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.setBrush(player.id == PlayerId::one ? QColor(68, 191, 110) : QColor(94, 153, 255));
         painter.setPen(Qt::NoPen);
         painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
+        drawHealthBar(
+            painter,
+            QPointF(player.position.x, player.position.y),
+            player.radius,
+            player.health,
+            player.maxHealth,
+            player.id == PlayerId::one ? QColor(88, 225, 128) : QColor(119, 182, 255));
     }
 
     painter.setPen(QColor(240, 244, 247));
-    painter.drawText(24, 32, QString("Phase: %1").arg(static_cast<int>(snapshot.hud.phase)));
+    painter.drawText(24, 32, QString("Phase: %1").arg(phaseText(snapshot.hud.phase)));
     painter.drawText(24, 54, QString("Time: %1").arg(snapshot.hud.elapsedSeconds, 0, 'f', 1));
     painter.drawText(24, 76, QString("Enemies: %1").arg(snapshot.hud.aliveEnemyCount));
+    int playerLine = 98;
+    for (const PlayerSnapshot& player : snapshot.players) {
+        const QString playerLabel = player.id == PlayerId::one ? "P1" : "P2";
+        painter.drawText(
+            24,
+            playerLine,
+            QString("%1 HP %2/%3  Lv %4  XP %5")
+                .arg(playerLabel)
+                .arg(player.health)
+                .arg(player.maxHealth)
+                .arg(player.level)
+                .arg(player.experience));
+        playerLine += 22;
+    }
+
+    if (snapshot.hud.phase == GamePhase::pvp) {
+        painter.drawText(24, playerLine + 2, QString("PvP Time: %1").arg(snapshot.hud.phaseSecondsRemaining, 0, 'f', 1));
+    }
 
     if (snapshot.hud.phase == GamePhase::paused) {
         painter.setPen(QColor(255, 245, 200));
         painter.drawText(rect(), Qt::AlignCenter, "Paused");
+    } else if (snapshot.hud.phase == GamePhase::victory) {
+        painter.setPen(QColor(215, 255, 180));
+        const QString winnerText = snapshot.hud.winner.has_value()
+            ? (snapshot.hud.winner.value() == PlayerId::one ? "Player 1 Wins" : "Player 2 Wins")
+            : QString("Victory");
+        painter.drawText(rect(), Qt::AlignCenter, winnerText);
+    } else if (snapshot.hud.phase == GamePhase::defeat) {
+        painter.setPen(QColor(255, 205, 190));
+        painter.drawText(rect(), Qt::AlignCenter, "Defeat");
     }
 }
 

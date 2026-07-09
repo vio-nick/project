@@ -609,6 +609,7 @@ void GameModel::syncSnapshot()
             .position = enemy.position,
             .radius = enemy.radius,
             .health = enemy.health,
+            .maxHealth = enemy.kind == EnemyKind::boss ? config_.bossHealth : config_.enemyHealth,
             .alive = enemy.alive,
         });
     }
