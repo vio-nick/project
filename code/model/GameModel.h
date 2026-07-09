@@ -25,7 +25,7 @@ public:
 
     void setPlayerPosition(PlayerId id, Vec2 position);
     void setPlayerHealth(PlayerId id, int health);
-    void spawnEnemy(Vec2 position, EnemyKind kind = EnemyKind::grunt);
+    void spawnEnemy(Vec2 position, EnemyKind kind = EnemyKind::warrior);
     void clearEnemies();
 
 private:
@@ -38,18 +38,22 @@ private:
         int experience {0};
         float fireCooldownRemaining {0.0F};
         float invulnerabilityRemaining {0.0F};
+        float slowRemaining {0.0F};
+        float weakenRemaining {0.0F};
+        float silenceRemaining {0.0F};
         bool alive {true};
     };
 
     struct Enemy {
         int id {0};
-        EnemyKind kind {EnemyKind::grunt};
+        EnemyKind kind {EnemyKind::warrior};
         Vec2 position {};
         int health {0};
         int maxHealth {0};
         int contactDamage {0};
         float radius {0.0F};
         float moveSpeed {0.0F};
+        float attackRange {0.0F};
         float projectileCooldownRemaining {0.0F};
         float summonCooldownRemaining {0.0F};
         bool enraged {false};
@@ -60,6 +64,8 @@ private:
         int id {0};
         PlayerId owner {PlayerId::one};
         bool hostileToPlayers {false};
+        EnemyKind sourceKind {EnemyKind::warrior};
+        ProjectileEffectKind effectKind {ProjectileEffectKind::none};
         Vec2 position {};
         Vec2 velocity {};
         int damage {0};
@@ -77,21 +83,33 @@ private:
         bool alive {true};
     };
 
+    struct ImpactEffect {
+        ImpactEffectKind kind {ImpactEffectKind::warriorMelee};
+        Vec2 position {};
+        float radius {0.0F};
+        float remainingSeconds {0.0F};
+    };
+
     Player* findPlayer(PlayerId id);
     const Player* findPlayer(PlayerId id) const;
     std::optional<PlayerId> findNearestOpponent(PlayerId id) const;
     const Enemy* findNearestEnemy(const Vec2& origin) const;
     const Player* findNearestLivingPlayer(const Vec2& origin) const;
     Enemy buildEnemy(Vec2 position, EnemyKind kind);
+    EnemyKind randomSpecialEnemyKind();
     void spawnPlayerProjectile(Player& player);
+    void spawnEnemyProjectile(const Enemy& enemy, const Vec2& direction, float speed, float radius, float lifetime, int damage, ProjectileEffectKind effectKind);
     void spawnBossProjectile(const Enemy& enemy, const Vec2& direction);
     void applyBossEnrage(Enemy& enemy);
-    void queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPositions);
+    void queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons);
     void separateEnemyFromPlayer(Enemy& enemy, const Player& player);
+    void addImpactEffect(ImpactEffectKind kind, Vec2 position, float radius, float duration);
+    void applyHostileProjectileToPlayer(Player& player, const Projectile& projectile);
     void updatePlayers(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
     void updatePickups();
+    void updateEffects(float deltaSeconds);
     void processProjectileHits();
     void processEnemyContacts();
     void removeDeadEntities();
@@ -121,6 +139,7 @@ private:
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
     std::vector<Pickup> pickups_ {};
+    std::vector<ImpactEffect> effects_ {};
     GameSnapshot snapshot_ {};
     std::mt19937 random_ {1337U};
 };

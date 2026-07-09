@@ -85,12 +85,33 @@ enum class GamePhase {
 };
 
 enum class EnemyKind {
-    grunt,
+    warrior,
+    archer,
+    mage,
     boss,
 };
 
 enum class PickupKind {
     experience,
+};
+
+enum class ProjectileEffectKind {
+    none,
+    archerShot,
+    mageSlow,
+    mageWeaken,
+    mageSilence,
+    bossBurst,
+};
+
+enum class ImpactEffectKind {
+    bossMelee,
+    bossBurst,
+    warriorMelee,
+    archerHit,
+    mageSlow,
+    mageWeaken,
+    mageSilence,
 };
 
 struct PlayerInput {

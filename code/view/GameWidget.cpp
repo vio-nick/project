@@ -5,7 +5,9 @@
 #include <QBrush>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QPolygonF>
 #include <QRadialGradient>
+#include <QStringList>
 
 namespace shooter {
 
@@ -82,6 +84,144 @@ QString phaseText(GamePhase phase)
     return "Unknown";
 }
 
+QColor enemyBaseColor(EnemyKind kind)
+{
+    switch (kind) {
+    case EnemyKind::warrior:
+        return QColor(214, 143, 72);
+    case EnemyKind::archer:
+        return QColor(116, 186, 101);
+    case EnemyKind::mage:
+        return QColor(124, 132, 232);
+    case EnemyKind::boss:
+        return QColor(196, 68, 57);
+    }
+
+    return QColor(224, 166, 54);
+}
+
+QColor enemyHealthColor(EnemyKind kind)
+{
+    switch (kind) {
+    case EnemyKind::warrior:
+        return QColor(255, 198, 112);
+    case EnemyKind::archer:
+        return QColor(162, 232, 149);
+    case EnemyKind::mage:
+        return QColor(164, 174, 255);
+    case EnemyKind::boss:
+        return QColor(244, 111, 94);
+    }
+
+    return QColor(255, 208, 96);
+}
+
+QColor projectileColor(const ProjectileSnapshot& projectile)
+{
+    if (!projectile.hostileToPlayers) {
+        return QColor(148, 189, 255);
+    }
+
+    switch (projectile.effectKind) {
+    case ProjectileEffectKind::archerShot:
+        return QColor(142, 230, 158);
+    case ProjectileEffectKind::mageSlow:
+        return QColor(112, 215, 255);
+    case ProjectileEffectKind::mageWeaken:
+        return QColor(255, 168, 104);
+    case ProjectileEffectKind::mageSilence:
+        return QColor(193, 140, 255);
+    case ProjectileEffectKind::bossBurst:
+        return QColor(244, 111, 94);
+    case ProjectileEffectKind::none:
+        return QColor(222, 222, 222);
+    }
+
+    return QColor(222, 222, 222);
+}
+
+QColor impactColor(ImpactEffectKind kind)
+{
+    switch (kind) {
+    case ImpactEffectKind::bossMelee:
+        return QColor(244, 111, 94, 180);
+    case ImpactEffectKind::bossBurst:
+        return QColor(255, 134, 117, 175);
+    case ImpactEffectKind::warriorMelee:
+        return QColor(255, 198, 112, 170);
+    case ImpactEffectKind::archerHit:
+        return QColor(162, 232, 149, 170);
+    case ImpactEffectKind::mageSlow:
+        return QColor(112, 215, 255, 175);
+    case ImpactEffectKind::mageWeaken:
+        return QColor(255, 168, 104, 175);
+    case ImpactEffectKind::mageSilence:
+        return QColor(193, 140, 255, 175);
+    }
+
+    return QColor(255, 255, 255, 160);
+}
+
+QPolygonF regularPolygon(const QPointF& center, float radius, int sides, float rotationRadians = 0.0F)
+{
+    QPolygonF polygon;
+    polygon.reserve(sides);
+    for (int index = 0; index < sides; ++index) {
+        const float angle = rotationRadians + static_cast<float>(index) * 6.2831853F / static_cast<float>(sides);
+        polygon << QPointF(
+            center.x() + std::cos(angle) * radius,
+            center.y() + std::sin(angle) * radius);
+    }
+    return polygon;
+}
+
+void drawEnemyShape(QPainter& painter, const EnemySnapshot& enemy)
+{
+    const QPointF center(enemy.position.x, enemy.position.y);
+
+    switch (enemy.kind) {
+    case EnemyKind::warrior:
+        painter.drawRoundedRect(
+            QRectF(center.x() - enemy.radius, center.y() - enemy.radius, enemy.radius * 2.0F, enemy.radius * 2.0F),
+            4.0,
+            4.0);
+        painter.setBrush(QColor(88, 48, 24, 105));
+        painter.drawRect(QRectF(center.x() - enemy.radius * 0.32F, center.y() - enemy.radius * 0.7F, enemy.radius * 0.64F, enemy.radius * 1.4F));
+        break;
+    case EnemyKind::archer:
+        painter.drawPolygon(regularPolygon(center, enemy.radius, 3, -1.5707963F));
+        painter.setBrush(QColor(230, 247, 220, 130));
+        painter.drawEllipse(center, enemy.radius * 0.28F, enemy.radius * 0.28F);
+        break;
+    case EnemyKind::mage:
+        painter.drawPolygon(regularPolygon(center, enemy.radius, 4, 0.7853981F));
+        painter.setBrush(QColor(245, 240, 255, 135));
+        painter.drawEllipse(center, enemy.radius * 0.33F, enemy.radius * 0.33F);
+        break;
+    case EnemyKind::boss:
+        painter.drawPolygon(regularPolygon(center, enemy.radius, 8, 0.3926991F));
+        painter.setBrush(QColor(255, 214, 207, 105));
+        painter.drawPolygon(regularPolygon(center, enemy.radius * 0.48F, 8, 0.3926991F));
+        break;
+    }
+}
+
+void drawPlayerShape(QPainter& painter, const PlayerSnapshot& player)
+{
+    const QPointF center(player.position.x, player.position.y);
+
+    if (player.id == PlayerId::one) {
+        painter.drawEllipse(center, player.radius, player.radius);
+        painter.setBrush(QColor(235, 255, 241, 135));
+        painter.drawEllipse(center, player.radius * 0.45F, player.radius * 0.45F);
+        return;
+    }
+
+    painter.drawPolygon(regularPolygon(center, player.radius, 6, 0.5235988F));
+    painter.setBrush(QColor(235, 244, 255, 140));
+    painter.drawPolygon(regularPolygon(center, player.radius * 0.45F, 4, 0.7853981F));
+}
+
 }  // namespace
 
 GameWidget::GameWidget(GameViewModel* viewModel, QWidget* parent)
@@ -124,28 +264,54 @@ void GameWidget::paintEvent(QPaintEvent* event)
             pickup.radius * 0.2F);
     }
 
+    for (const ImpactEffectSnapshot& effect : snapshot.effects) {
+        const QColor color = impactColor(effect.kind);
+        painter.setPen(QPen(color, 3));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QPointF(effect.position.x, effect.position.y), effect.radius, effect.radius);
+        painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 90), 1.5));
+        painter.drawEllipse(QPointF(effect.position.x, effect.position.y), effect.radius * 0.65F, effect.radius * 0.65F);
+    }
+
     for (const EnemySnapshot& enemy : snapshot.enemies) {
-        painter.setBrush(enemy.kind == EnemyKind::boss ? QColor(196, 68, 57) : QColor(224, 166, 54));
+        painter.setBrush(enemyBaseColor(enemy.kind));
         painter.setPen(Qt::NoPen);
-        painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        drawEnemyShape(painter, enemy);
         drawHealthBar(
             painter,
             QPointF(enemy.position.x, enemy.position.y),
             enemy.radius,
             enemy.health,
             enemy.maxHealth,
-            enemy.kind == EnemyKind::boss ? QColor(244, 111, 94) : QColor(255, 208, 96));
+            enemyHealthColor(enemy.kind));
     }
 
     for (const ProjectileSnapshot& projectile : snapshot.projectiles) {
-        painter.setBrush(projectile.hostileToPlayers ? QColor(244, 111, 94) : QColor(148, 189, 255));
+        painter.setBrush(projectileColor(projectile));
+        painter.setPen(Qt::NoPen);
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
     }
 
     for (const PlayerSnapshot& player : snapshot.players) {
+        if (player.slowRemaining > 0.0F) {
+            painter.setPen(QPen(QColor(112, 215, 255, 170), 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius * 1.35F, player.radius * 1.35F);
+        }
+        if (player.weakenRemaining > 0.0F) {
+            painter.setPen(QPen(QColor(255, 168, 104, 170), 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius * 1.6F, player.radius * 1.6F);
+        }
+        if (player.silenceRemaining > 0.0F) {
+            painter.setPen(QPen(QColor(193, 140, 255, 170), 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius * 1.9F, player.radius * 1.9F);
+        }
+
         painter.setBrush(player.id == PlayerId::one ? QColor(68, 191, 110) : QColor(94, 153, 255));
         painter.setPen(Qt::NoPen);
-        painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
+        drawPlayerShape(painter, player);
         drawHealthBar(
             painter,
             QPointF(player.position.x, player.position.y),
@@ -178,6 +344,21 @@ void GameWidget::paintEvent(QPaintEvent* event)
                 .arg(player.level)
                 .arg(player.experience)
                 .arg(player.experienceToNextLevel));
+        playerLine += 18;
+        QStringList statusParts {};
+        if (player.slowRemaining > 0.0F) {
+            statusParts << QString("Slow %1s").arg(player.slowRemaining, 0, 'f', 1);
+        }
+        if (player.weakenRemaining > 0.0F) {
+            statusParts << QString("Weaken x%1 %2s").arg(player.damageMultiplier, 0, 'f', 1).arg(player.weakenRemaining, 0, 'f', 1);
+        }
+        if (player.silenceRemaining > 0.0F) {
+            statusParts << QString("Silenced %1s").arg(player.silenceRemaining, 0, 'f', 1);
+        }
+        if (!statusParts.isEmpty()) {
+            painter.setPen(QColor(215, 225, 238));
+            painter.drawText(24, playerLine, statusParts.join("  |  "));
+        }
         playerLine += 22;
     }
 

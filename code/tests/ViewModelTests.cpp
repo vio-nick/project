@@ -94,10 +94,10 @@ void ViewModelTests::contactDamageUpdatesSnapshot()
     config.spawnIntervalBase = 0.01F;
     config.spawnIntervalFloor = 0.01F;
     config.spawnDifficultyRamp = 0.0F;
-    config.enemyMoveSpeed = 220.0F;
+    config.warriorMoveSpeed = 220.0F;
     config.playerMoveSpeed = 0.0F;
     config.survivalDuration = 999.0F;
-    config.enemyContactDamage = 2;
+    config.warriorContactDamage = 2;
     config.playerInvulnerabilitySeconds = 0.1F;
 
     shooter::GameViewModel viewModel(config);

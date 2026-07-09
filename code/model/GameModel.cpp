@@ -60,6 +60,7 @@ void GameModel::restart()
     enemies_.clear();
     projectiles_.clear();
     pickups_.clear();
+    effects_.clear();
     players_.clear();
 
     players_.push_back(Player {
@@ -93,6 +94,9 @@ void GameModel::tick(float deltaSeconds)
     for (Player& player : players_) {
         player.fireCooldownRemaining = std::max(0.0F, player.fireCooldownRemaining - deltaSeconds);
         player.invulnerabilityRemaining = std::max(0.0F, player.invulnerabilityRemaining - deltaSeconds);
+        player.slowRemaining = std::max(0.0F, player.slowRemaining - deltaSeconds);
+        player.weakenRemaining = std::max(0.0F, player.weakenRemaining - deltaSeconds);
+        player.silenceRemaining = std::max(0.0F, player.silenceRemaining - deltaSeconds);
     }
 
     if (phase_ == GamePhase::playing) {
@@ -106,6 +110,7 @@ void GameModel::tick(float deltaSeconds)
     processProjectileHits();
     processEnemyContacts();
     updatePickups();
+    updateEffects(deltaSeconds);
     removeDeadEntities();
 
     const bool anyPlayerAlive = std::any_of(players_.begin(), players_.end(), [](const Player& player) { return player.alive; });
@@ -171,20 +176,62 @@ GameModel::Enemy GameModel::buildEnemy(Vec2 position, EnemyKind kind)
     Enemy enemy {};
     enemy.id = nextEnemyId_++;
     enemy.kind = kind;
-    enemy.radius = kind == EnemyKind::boss ? config_.bossRadius : config_.enemyRadius;
+    switch (kind) {
+    case EnemyKind::warrior:
+        enemy.radius = config_.enemyRadius;
+        enemy.maxHealth = config_.warriorHealth;
+        enemy.contactDamage = config_.warriorContactDamage;
+        enemy.moveSpeed = config_.warriorMoveSpeed;
+        enemy.attackRange = 0.0F;
+        break;
+    case EnemyKind::archer:
+        enemy.radius = config_.enemyRadius;
+        enemy.maxHealth = config_.archerHealth;
+        enemy.contactDamage = config_.enemyContactDamage;
+        enemy.moveSpeed = config_.archerMoveSpeed;
+        enemy.attackRange = config_.archerAttackRange;
+        enemy.projectileCooldownRemaining = 0.0F;
+        break;
+    case EnemyKind::mage:
+        enemy.radius = config_.enemyRadius;
+        enemy.maxHealth = config_.mageHealth;
+        enemy.contactDamage = config_.enemyContactDamage;
+        enemy.moveSpeed = config_.mageMoveSpeed;
+        enemy.attackRange = config_.mageAttackRange;
+        enemy.projectileCooldownRemaining = 0.0F;
+        break;
+    case EnemyKind::boss:
+        enemy.radius = config_.bossRadius;
+        enemy.maxHealth = config_.bossHealth;
+        enemy.contactDamage = config_.bossContactDamage;
+        enemy.moveSpeed = config_.bossMoveSpeed;
+        enemy.attackRange = config_.bossRangedAttackDistance;
+        enemy.projectileCooldownRemaining = config_.bossProjectileCooldown;
+        enemy.summonCooldownRemaining = config_.bossSummonInterval;
+        break;
+    }
+
     enemy.position = clampToArena(position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
-    enemy.maxHealth = kind == EnemyKind::boss ? config_.bossHealth : config_.enemyHealth;
     enemy.health = enemy.maxHealth;
-    enemy.contactDamage = kind == EnemyKind::boss ? config_.bossContactDamage : config_.enemyContactDamage;
-    enemy.moveSpeed = kind == EnemyKind::boss ? config_.bossMoveSpeed : config_.enemyMoveSpeed;
-    enemy.projectileCooldownRemaining = kind == EnemyKind::boss ? config_.bossProjectileCooldown : 0.0F;
-    enemy.summonCooldownRemaining = kind == EnemyKind::boss ? config_.bossSummonInterval : 0.0F;
     return enemy;
+}
+
+EnemyKind GameModel::randomSpecialEnemyKind()
+{
+    switch ((nextEnemyId_ - 1) % 3) {
+    case 0:
+        return EnemyKind::warrior;
+    case 1:
+        return EnemyKind::archer;
+    default:
+        return EnemyKind::mage;
+    }
 }
 
 void GameModel::clearEnemies()
 {
     enemies_.clear();
+    effects_.clear();
     syncSnapshot();
 }
 
@@ -284,12 +331,15 @@ void GameModel::spawnPlayerProjectile(Player& player)
     }
 
     const float cooldownScale = 1.0F + static_cast<float>(player.level - 1) * 0.15F;
-    const int damage = config_.projectileDamage + (player.level - 1);
+    const float weakenScale = player.weakenRemaining > 0.0F ? config_.weakenDamageMultiplier : 1.0F;
+    const int damage = std::max(1, static_cast<int>(std::round(static_cast<float>(config_.projectileDamage + (player.level - 1)) * weakenScale)));
 
     projectiles_.push_back(Projectile {
         .id = nextProjectileId_++,
         .owner = player.id,
         .hostileToPlayers = false,
+        .sourceKind = EnemyKind::warrior,
+        .effectKind = ProjectileEffectKind::none,
         .position = player.position,
         .velocity = direction * config_.projectileSpeed,
         .damage = damage,
@@ -298,6 +348,34 @@ void GameModel::spawnPlayerProjectile(Player& player)
     });
 
     player.fireCooldownRemaining = config_.playerFireCooldown / cooldownScale;
+}
+
+void GameModel::spawnEnemyProjectile(
+    const Enemy& enemy,
+    const Vec2& direction,
+    float speed,
+    float radius,
+    float lifetime,
+    int damage,
+    ProjectileEffectKind effectKind)
+{
+    Vec2 projectileDirection = direction;
+    if (lengthSquared(projectileDirection) <= kEpsilon) {
+        projectileDirection = {0.0F, 1.0F};
+    }
+
+    projectiles_.push_back(Projectile {
+        .id = nextProjectileId_++,
+        .owner = PlayerId::one,
+        .hostileToPlayers = true,
+        .sourceKind = enemy.kind,
+        .effectKind = effectKind,
+        .position = enemy.position + projectileDirection * (enemy.radius + radius + 2.0F),
+        .velocity = projectileDirection * speed,
+        .damage = damage,
+        .radius = radius,
+        .lifetimeRemaining = lifetime,
+    });
 }
 
 void GameModel::spawnBossProjectile(const Enemy& enemy, const Vec2& direction)
@@ -315,16 +393,14 @@ void GameModel::spawnBossProjectile(const Enemy& enemy, const Vec2& direction)
     for (int index = 0; index < projectileCount; ++index) {
         const float angleOffset = static_cast<float>(index - centerIndex) * config_.bossBurstSpreadRadians;
         const Vec2 shotDirection = normalized(rotateVector(projectileDirection, angleOffset));
-        projectiles_.push_back(Projectile {
-            .id = nextProjectileId_++,
-            .owner = PlayerId::one,
-            .hostileToPlayers = true,
-            .position = enemy.position + shotDirection * (enemy.radius + config_.bossProjectileRadius + 2.0F),
-            .velocity = shotDirection * config_.bossProjectileSpeed,
-            .damage = projectileDamage,
-            .radius = config_.bossProjectileRadius,
-            .lifetimeRemaining = config_.bossProjectileLifetime,
-        });
+        spawnEnemyProjectile(
+            enemy,
+            shotDirection,
+            config_.bossProjectileSpeed,
+            config_.bossProjectileRadius,
+            config_.bossProjectileLifetime,
+            projectileDamage,
+            ProjectileEffectKind::bossBurst);
     }
 }
 
@@ -341,7 +417,7 @@ void GameModel::applyBossEnrage(Enemy& enemy)
     enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
 }
 
-void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPositions)
+void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons)
 {
     const int summonCount = randomInt(config_.bossSummonMinCount, config_.bossSummonMaxCount);
     const float minDistance = enemy.radius + config_.enemyRadius + 12.0F;
@@ -354,7 +430,7 @@ void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Vec2>& summonPo
             std::cos(angle) * distanceFromBoss,
             std::sin(angle) * distanceFromBoss,
         };
-        summonPositions.push_back(clampToArena(enemy.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight));
+        summons.push_back(buildEnemy(clampToArena(enemy.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight), randomSpecialEnemyKind()));
     }
 }
 
@@ -394,6 +470,46 @@ void GameModel::separateEnemyFromPlayer(Enemy& enemy, const Player& player)
     }
 }
 
+void GameModel::addImpactEffect(ImpactEffectKind kind, Vec2 position, float radius, float duration)
+{
+    effects_.push_back(ImpactEffect {
+        .kind = kind,
+        .position = position,
+        .radius = radius,
+        .remainingSeconds = duration,
+    });
+}
+
+void GameModel::applyHostileProjectileToPlayer(Player& player, const Projectile& projectile)
+{
+    player.health = std::max(0, player.health - projectile.damage);
+    player.alive = player.health > 0;
+    player.invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
+
+    switch (projectile.effectKind) {
+    case ProjectileEffectKind::archerShot:
+        addImpactEffect(ImpactEffectKind::archerHit, player.position, player.maxHealth > 0 ? config_.playerRadius * 1.8F : config_.playerRadius, 0.3F);
+        break;
+    case ProjectileEffectKind::mageSlow:
+        player.slowRemaining = std::max(player.slowRemaining, config_.slowDuration);
+        addImpactEffect(ImpactEffectKind::mageSlow, player.position, config_.playerRadius * 1.8F, 0.45F);
+        break;
+    case ProjectileEffectKind::mageWeaken:
+        player.weakenRemaining = std::max(player.weakenRemaining, config_.weakenDuration);
+        addImpactEffect(ImpactEffectKind::mageWeaken, player.position, config_.playerRadius * 1.9F, 0.45F);
+        break;
+    case ProjectileEffectKind::mageSilence:
+        player.silenceRemaining = std::max(player.silenceRemaining, config_.silenceDuration);
+        addImpactEffect(ImpactEffectKind::mageSilence, player.position, config_.playerRadius * 2.0F, 0.45F);
+        break;
+    case ProjectileEffectKind::bossBurst:
+        addImpactEffect(ImpactEffectKind::bossBurst, player.position, config_.playerRadius * 1.6F, 0.28F);
+        break;
+    case ProjectileEffectKind::none:
+        break;
+    }
+}
+
 void GameModel::updatePlayers(float deltaSeconds)
 {
     for (Player& player : players_) {
@@ -403,10 +519,11 @@ void GameModel::updatePlayers(float deltaSeconds)
 
         const PlayerInput& input = inputs_[indexForPlayer(player.id)];
         const Vec2 moveDirection = normalized({input.moveX, input.moveY});
-        player.position += moveDirection * (config_.playerMoveSpeed * deltaSeconds);
+        const float moveScale = player.slowRemaining > 0.0F ? config_.slowMoveMultiplier : 1.0F;
+        player.position += moveDirection * (config_.playerMoveSpeed * moveScale * deltaSeconds);
         player.position = clampToArena(player.position, config_.playerRadius, config_.arenaWidth, config_.arenaHeight);
 
-        if (input.firing && player.fireCooldownRemaining <= 0.0F) {
+        if (input.firing && player.silenceRemaining <= 0.0F && player.fireCooldownRemaining <= 0.0F) {
             spawnPlayerProjectile(player);
         }
     }
@@ -418,7 +535,7 @@ void GameModel::updateEnemies(float deltaSeconds)
         return;
     }
 
-    std::vector<Vec2> summonPositions {};
+    std::vector<Enemy> summons {};
 
     for (Enemy& enemy : enemies_) {
         if (!enemy.alive) {
@@ -427,7 +544,13 @@ void GameModel::updateEnemies(float deltaSeconds)
 
         if (enemy.kind == EnemyKind::boss) {
             applyBossEnrage(enemy);
+        }
+
+        if (enemy.kind == EnemyKind::boss || enemy.kind == EnemyKind::archer || enemy.kind == EnemyKind::mage) {
             enemy.projectileCooldownRemaining = std::max(0.0F, enemy.projectileCooldownRemaining - deltaSeconds);
+        }
+
+        if (enemy.kind == EnemyKind::boss) {
             enemy.summonCooldownRemaining = std::max(0.0F, enemy.summonCooldownRemaining - deltaSeconds);
         }
 
@@ -438,26 +561,72 @@ void GameModel::updateEnemies(float deltaSeconds)
 
         const Vec2 direction = normalized(target->position - enemy.position);
         const float targetDistance = distance(enemy.position, target->position);
+        Vec2 movementDirection = direction;
+        bool allowMovement = true;
 
-        if (enemy.kind == EnemyKind::boss
-            && targetDistance > config_.bossRangedAttackDistance
-            && enemy.projectileCooldownRemaining <= 0.0F) {
-            spawnBossProjectile(enemy, direction);
-            enemy.projectileCooldownRemaining += config_.bossProjectileCooldown;
+        switch (enemy.kind) {
+        case EnemyKind::boss:
+            if (targetDistance > config_.bossRangedAttackDistance && enemy.projectileCooldownRemaining <= 0.0F) {
+                spawnBossProjectile(enemy, direction);
+                enemy.projectileCooldownRemaining += config_.bossProjectileCooldown;
+            }
+            break;
+        case EnemyKind::archer:
+            if (targetDistance <= enemy.attackRange && enemy.projectileCooldownRemaining <= 0.0F) {
+                spawnEnemyProjectile(
+                    enemy,
+                    direction,
+                    config_.archerProjectileSpeed,
+                    config_.archerProjectileRadius,
+                    config_.archerProjectileLifetime,
+                    config_.archerProjectileDamage,
+                    ProjectileEffectKind::archerShot);
+                enemy.projectileCooldownRemaining += config_.archerProjectileCooldown;
+            }
+            if (targetDistance < config_.playerRadius + enemy.radius + 36.0F) {
+                movementDirection = normalized(enemy.position - target->position);
+            } else if (targetDistance <= enemy.attackRange * 0.9F) {
+                allowMovement = false;
+            }
+            break;
+        case EnemyKind::mage:
+            if (targetDistance <= enemy.attackRange && enemy.projectileCooldownRemaining <= 0.0F) {
+                const int spellIndex = randomInt(0, 2);
+                const ProjectileEffectKind spellKind = spellIndex == 0
+                    ? ProjectileEffectKind::mageSlow
+                    : (spellIndex == 1 ? ProjectileEffectKind::mageWeaken : ProjectileEffectKind::mageSilence);
+                spawnEnemyProjectile(
+                    enemy,
+                    direction,
+                    config_.mageProjectileSpeed,
+                    config_.mageProjectileRadius,
+                    config_.mageProjectileLifetime,
+                    config_.mageProjectileDamage,
+                    spellKind);
+                enemy.projectileCooldownRemaining += config_.mageProjectileCooldown;
+            }
+            if (targetDistance < config_.playerRadius + enemy.radius + 42.0F) {
+                movementDirection = normalized(enemy.position - target->position);
+            } else if (targetDistance <= enemy.attackRange * 0.88F) {
+                allowMovement = false;
+            }
+            break;
+        case EnemyKind::warrior:
+            break;
         }
 
         if (enemy.kind == EnemyKind::boss && enemy.summonCooldownRemaining <= 0.0F) {
-            queueBossSummons(enemy, summonPositions);
+            queueBossSummons(enemy, summons);
             enemy.summonCooldownRemaining += config_.bossSummonInterval;
         }
 
-        enemy.position += direction * (enemy.moveSpeed * deltaSeconds);
-        enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+        if (allowMovement && lengthSquared(movementDirection) > kEpsilon) {
+            enemy.position += movementDirection * (enemy.moveSpeed * deltaSeconds);
+            enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+        }
     }
 
-    for (const Vec2& position : summonPositions) {
-        enemies_.push_back(buildEnemy(position, EnemyKind::grunt));
-    }
+    enemies_.insert(enemies_.end(), summons.begin(), summons.end());
 }
 
 void GameModel::updateProjectiles(float deltaSeconds)
@@ -504,6 +673,13 @@ void GameModel::updatePickups()
     }
 }
 
+void GameModel::updateEffects(float deltaSeconds)
+{
+    for (ImpactEffect& effect : effects_) {
+        effect.remainingSeconds = std::max(0.0F, effect.remainingSeconds - deltaSeconds);
+    }
+}
+
 void GameModel::processProjectileHits()
 {
     for (Projectile& projectile : projectiles_) {
@@ -546,9 +722,7 @@ void GameModel::processProjectileHits()
                         continue;
                     }
 
-                    player.health = std::max(0, player.health - projectile.damage);
-                    player.alive = player.health > 0;
-                    player.invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
+                    applyHostileProjectileToPlayer(player, projectile);
                     projectile.alive = false;
                     consumed = true;
                     break;
@@ -615,6 +789,11 @@ void GameModel::processEnemyContacts()
                 player.health = std::max(0, player.health - enemy.contactDamage);
                 player.alive = player.health > 0;
                 player.invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
+                addImpactEffect(
+                    enemy.kind == EnemyKind::boss ? ImpactEffectKind::bossMelee : ImpactEffectKind::warriorMelee,
+                    player.position,
+                    enemy.kind == EnemyKind::boss ? enemy.radius * 1.2F : enemy.radius * 1.05F,
+                    enemy.kind == EnemyKind::boss ? 0.35F : 0.25F);
             }
 
             separateEnemyFromPlayer(enemy, player);
@@ -635,6 +814,10 @@ void GameModel::removeDeadEntities()
     pickups_.erase(
         std::remove_if(pickups_.begin(), pickups_.end(), [](const Pickup& pickup) { return !pickup.alive; }),
         pickups_.end());
+
+    effects_.erase(
+        std::remove_if(effects_.begin(), effects_.end(), [](const ImpactEffect& effect) { return effect.remainingSeconds <= 0.0F; }),
+        effects_.end());
 }
 
 void GameModel::trySpawnEnemyWave(float deltaSeconds)
@@ -660,7 +843,7 @@ void GameModel::trySpawnEnemyWave(float deltaSeconds)
             break;
         }
 
-        spawnEnemy(spawnPosition, EnemyKind::grunt);
+        spawnEnemy(spawnPosition, randomSpecialEnemyKind());
         ++spawnPatternIndex_;
         spawnTimerSeconds_ += currentSpawnInterval();
     }
@@ -672,8 +855,6 @@ void GameModel::tryEnterBossPhase()
         return;
     }
 
-    enemies_.clear();
-    projectiles_.clear();
     spawnEnemy({config_.arenaWidth * 0.5F, config_.bossRadius + 16.0F}, EnemyKind::boss);
 }
 
@@ -682,6 +863,7 @@ void GameModel::handleBossDefeat()
     enemies_.clear();
     projectiles_.clear();
     pickups_.clear();
+    effects_.clear();
 
     if (config_.enableSecondPlayer) {
         const int livingPlayers = static_cast<int>(std::count_if(players_.begin(), players_.end(), [](const Player& player) { return player.alive; }));
@@ -746,6 +928,7 @@ void GameModel::syncSnapshot()
     snapshot_.enemies.clear();
     snapshot_.projectiles.clear();
     snapshot_.pickups.clear();
+    snapshot_.effects.clear();
 
     for (const Player& player : players_) {
         snapshot_.players.push_back(PlayerSnapshot {
@@ -757,6 +940,10 @@ void GameModel::syncSnapshot()
             .level = player.level,
             .experience = player.experience,
             .experienceToNextLevel = config_.experiencePerLevel * player.level,
+            .slowRemaining = player.slowRemaining,
+            .weakenRemaining = player.weakenRemaining,
+            .silenceRemaining = player.silenceRemaining,
+            .damageMultiplier = player.weakenRemaining > 0.0F ? config_.weakenDamageMultiplier : 1.0F,
             .alive = player.alive,
         });
     }
@@ -778,6 +965,8 @@ void GameModel::syncSnapshot()
             .id = projectile.id,
             .owner = projectile.owner,
             .hostileToPlayers = projectile.hostileToPlayers,
+            .sourceKind = projectile.sourceKind,
+            .effectKind = projectile.effectKind,
             .position = projectile.position,
             .velocity = projectile.velocity,
             .radius = projectile.radius,
@@ -792,6 +981,15 @@ void GameModel::syncSnapshot()
             .position = pickup.position,
             .radius = pickup.radius,
             .amount = pickup.amount,
+        });
+    }
+
+    for (const ImpactEffect& effect : effects_) {
+        snapshot_.effects.push_back(ImpactEffectSnapshot {
+            .kind = effect.kind,
+            .position = effect.position,
+            .radius = effect.radius,
+            .remainingSeconds = effect.remainingSeconds,
         });
     }
 

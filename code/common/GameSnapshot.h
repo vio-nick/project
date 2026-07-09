@@ -16,12 +16,16 @@ struct PlayerSnapshot {
     int level {1};
     int experience {0};
     int experienceToNextLevel {3};
+    float slowRemaining {0.0F};
+    float weakenRemaining {0.0F};
+    float silenceRemaining {0.0F};
+    float damageMultiplier {1.0F};
     bool alive {true};
 };
 
 struct EnemySnapshot {
     int id {0};
-    EnemyKind kind {EnemyKind::grunt};
+    EnemyKind kind {EnemyKind::warrior};
     Vec2 position {};
     float radius {10.0F};
     int health {2};
@@ -33,10 +37,19 @@ struct ProjectileSnapshot {
     int id {0};
     PlayerId owner {PlayerId::one};
     bool hostileToPlayers {false};
+    EnemyKind sourceKind {EnemyKind::warrior};
+    ProjectileEffectKind effectKind {ProjectileEffectKind::none};
     Vec2 position {};
     Vec2 velocity {};
     float radius {4.0F};
     int damage {1};
+};
+
+struct ImpactEffectSnapshot {
+    ImpactEffectKind kind {ImpactEffectKind::warriorMelee};
+    Vec2 position {};
+    float radius {12.0F};
+    float remainingSeconds {0.0F};
 };
 
 struct PickupSnapshot {
@@ -61,6 +74,7 @@ struct GameSnapshot {
     std::vector<EnemySnapshot> enemies {};
     std::vector<ProjectileSnapshot> projectiles {};
     std::vector<PickupSnapshot> pickups {};
+    std::vector<ImpactEffectSnapshot> effects {};
     HudSnapshot hud {};
 };
 

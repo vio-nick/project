@@ -62,7 +62,7 @@ void testEnemyKillCreatesLevelUpPickup()
     config.arenaHeight = 100.0F;
     config.projectileSpeed = 240.0F;
     config.projectileDamage = 2;
-    config.enemyHealth = 2;
+    config.warriorHealth = 2;
     config.playerFireCooldown = 0.05F;
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
@@ -71,7 +71,7 @@ void testEnemyKillCreatesLevelUpPickup()
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {30.0F, 50.0F});
-    model.spawnEnemy({90.0F, 50.0F}, EnemyKind::grunt);
+    model.spawnEnemy({90.0F, 50.0F}, EnemyKind::warrior);
     model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
 
     for (int i = 0; i < 10; ++i) {
@@ -252,7 +252,7 @@ void testBossSummonsTwoToThreeMinions()
     for (const auto& enemy : model.snapshot().enemies) {
         if (enemy.kind == EnemyKind::boss) {
             ++bossCount;
-        } else if (enemy.kind == EnemyKind::grunt) {
+        } else if (enemy.kind != EnemyKind::boss) {
             ++gruntCount;
         }
     }
@@ -368,7 +368,7 @@ void testGruntContactDoesNotLeaveOverlap()
     config.arenaWidth = 180.0F;
     config.arenaHeight = 120.0F;
     config.playerMoveSpeed = 0.0F;
-    config.enemyMoveSpeed = 140.0F;
+    config.warriorMoveSpeed = 140.0F;
     config.spawnIntervalBase = 999.0F;
     config.spawnIntervalFloor = 999.0F;
     config.survivalDuration = 999.0F;
@@ -376,7 +376,7 @@ void testGruntContactDoesNotLeaveOverlap()
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {90.0F, 60.0F});
-    model.spawnEnemy({120.0F, 60.0F}, EnemyKind::grunt);
+    model.spawnEnemy({120.0F, 60.0F}, EnemyKind::warrior);
 
     for (int i = 0; i < 10; ++i) {
         model.tick(0.05F);
@@ -392,6 +392,59 @@ void testGruntContactDoesNotLeaveOverlap()
         std::sqrt((grunt.position.x - player.position.x) * (grunt.position.x - player.position.x)
             + (grunt.position.y - player.position.y) * (grunt.position.y - player.position.y)) >= minimumDistance,
         "grunt should not remain overlapped with the player after contact");
+}
+
+void testMageProjectileAppliesStatusAndEffect()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.mageProjectileCooldown = 0.0F;
+    config.mageAttackRange = 220.0F;
+    config.mageMoveSpeed = 0.0F;
+    config.mageProjectileSpeed = 280.0F;
+    config.playerInvulnerabilitySeconds = 0.01F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 120.0F});
+    model.spawnEnemy({120.0F, 40.0F}, EnemyKind::mage);
+
+    bool sawStatus = false;
+    for (int i = 0; i < 20 && !sawStatus; ++i) {
+        model.tick(0.05F);
+        const auto& player = model.snapshot().players.front();
+        sawStatus = player.slowRemaining > 0.0F || player.weakenRemaining > 0.0F || player.silenceRemaining > 0.0F;
+    }
+
+    require(sawStatus, "mage projectile should apply at least one status effect to the player");
+    require(!model.snapshot().effects.empty(), "mage projectile hit should create a visible impact effect");
+}
+
+void testBossMeleeCreatesImpactEffect()
+{
+    GameConfig config {};
+    config.arenaWidth = 240.0F;
+    config.arenaHeight = 180.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 0.2F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossMoveSpeed = 100.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 60.0F});
+    model.tick(0.25F);
+
+    for (int i = 0; i < 10 && model.snapshot().effects.empty(); ++i) {
+        model.tick(0.05F);
+    }
+
+    require(!model.snapshot().effects.empty(), "boss melee hit should create an impact effect");
 }
 
 }  // namespace
@@ -412,6 +465,8 @@ int main()
         {"boss_enrage_boosts_size_speed_and_damage", testBossEnrageBoostsSizeSpeedAndDamage},
         {"boss_uses_melee_at_close_range_without_overlap", testBossUsesMeleeAtCloseRangeWithoutOverlap},
         {"grunt_contact_does_not_leave_overlap", testGruntContactDoesNotLeaveOverlap},
+        {"mage_projectile_applies_status_and_effect", testMageProjectileAppliesStatusAndEffect},
+        {"boss_melee_creates_impact_effect", testBossMeleeCreatesImpactEffect},
     };
 
     int passed = 0;
