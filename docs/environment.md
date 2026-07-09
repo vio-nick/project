@@ -2,7 +2,7 @@
 
 Notes from `Slides/SJ-26-1.pdf` and `Slides/SJ-26-2.pdf`.
 
-The project topic is now a cross-platform GUI single-arena survival shooter using an MVVM-style architecture, with an expected full demo goal of local two-player survival followed by a boss-after PvP phase. The current recommended stack is CMake + Ninja Multi-Config + vcpkg + Qt 6 Widgets.
+The project topic is now a cross-platform GUI single-arena survival shooter using an MVVM-style architecture, with an expected full demo goal of local two-player co-op, `P2` mouse-aimed shooting, and a boss-after betrayal finale where `P1` transforms into the final boss. The current recommended stack is CMake + Ninja Multi-Config + vcpkg + Qt 6 Widgets.
 
 ## What Is Committed
 
