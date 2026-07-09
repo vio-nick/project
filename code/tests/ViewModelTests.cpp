@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <QtTest/QtTest>
 
 #include "viewmodel/GameViewModel.h"
@@ -10,7 +12,7 @@ private slots:
     void oppositeDirectionReleaseKeepsRemainingDirection();
     void pauseStopsTickProgress();
     void restartResetsState();
-    void firingCreatesProjectiles();
+    void mouseAimControlsSurvivorProjectileDirection();
     void contactDamageUpdatesSnapshot();
 };
 
@@ -74,15 +76,22 @@ void ViewModelTests::restartResetsState()
     QCOMPARE(viewModel.snapshot().hud.elapsedSeconds, 0.0F);
 }
 
-void ViewModelTests::firingCreatesProjectiles()
+void ViewModelTests::mouseAimControlsSurvivorProjectileDirection()
 {
     shooter::GameViewModel viewModel {};
     QVERIFY(viewModel.snapshot().projectiles.empty());
 
-    viewModel.setFiring(shooter::PlayerId::one, true);
+    viewModel.setAimTarget(shooter::PlayerId::two, {viewModel.snapshot().players[1].position.x, 0.0F});
+    viewModel.setFiring(shooter::PlayerId::two, true);
     viewModel.tick(0.1F);
 
     QVERIFY(!viewModel.snapshot().projectiles.empty());
+    const auto projectileIt = std::find_if(
+        viewModel.snapshot().projectiles.begin(),
+        viewModel.snapshot().projectiles.end(),
+        [](const shooter::ProjectileSnapshot& projectile) { return projectile.owner == shooter::PlayerId::two; });
+    QVERIFY(projectileIt != viewModel.snapshot().projectiles.end());
+    QVERIFY(projectileIt->velocity.y < 0.0F);
 }
 
 void ViewModelTests::contactDamageUpdatesSnapshot()

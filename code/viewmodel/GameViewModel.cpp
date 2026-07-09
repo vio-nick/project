@@ -76,6 +76,41 @@ void GameViewModel::setFiring(PlayerId id, bool firing)
     pushInput(id);
 }
 
+void GameViewModel::setAimTarget(PlayerId id, Vec2 worldPosition)
+{
+    const auto playerIt = std::find_if(snapshot_.players.begin(), snapshot_.players.end(), [id](const PlayerSnapshot& player) {
+        return player.id == id;
+    });
+    if (playerIt == snapshot_.players.end()) {
+        return;
+    }
+
+    inputStates_[indexForPlayer(id)].aimDirection = normalized(worldPosition - playerIt->position);
+    syncInputState(id);
+    pushInput(id);
+}
+
+void GameViewModel::setBossSkillPressed(PlayerId id, int skillIndex, bool pressed)
+{
+    InputState& inputState = inputStates_[indexForPlayer(id)];
+    switch (skillIndex) {
+    case 0:
+        inputState.primarySkill = pressed;
+        break;
+    case 1:
+        inputState.secondarySkill = pressed;
+        break;
+    case 2:
+        inputState.tertiarySkill = pressed;
+        break;
+    default:
+        return;
+    }
+
+    syncInputState(id);
+    pushInput(id);
+}
+
 void GameViewModel::togglePause()
 {
     if (snapshot_.hud.phase == GamePhase::victory || snapshot_.hud.phase == GamePhase::defeat) {
@@ -104,6 +139,10 @@ void GameViewModel::syncInputState(PlayerId id)
     input.moveX = static_cast<float>(static_cast<int>(inputState.moveRight) - static_cast<int>(inputState.moveLeft));
     input.moveY = static_cast<float>(static_cast<int>(inputState.moveDown) - static_cast<int>(inputState.moveUp));
     input.firing = inputState.firing;
+    input.aimDirection = inputState.aimDirection;
+    input.primarySkill = inputState.primarySkill;
+    input.secondarySkill = inputState.secondarySkill;
+    input.tertiarySkill = inputState.tertiarySkill;
 }
 
 void GameViewModel::pushInput(PlayerId id)

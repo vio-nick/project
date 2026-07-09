@@ -31,16 +31,26 @@ public:
 private:
     struct Player {
         PlayerId id {PlayerId::one};
+        PlayerRole role {PlayerRole::support};
         Vec2 position {};
+        Vec2 aimDirection {1.0F, 0.0F};
         int health {0};
         int maxHealth {0};
         int level {1};
         int experience {0};
+        float radius {0.0F};
+        float moveSpeed {0.0F};
+        int contactDamage {0};
         float fireCooldownRemaining {0.0F};
         float invulnerabilityRemaining {0.0F};
         float slowRemaining {0.0F};
         float weakenRemaining {0.0F};
         float silenceRemaining {0.0F};
+        float primarySkillCooldownRemaining {0.0F};
+        float secondarySkillCooldownRemaining {0.0F};
+        float tertiarySkillCooldownRemaining {0.0F};
+        bool autoAim {false};
+        bool canLevel {true};
         bool alive {true};
     };
 
@@ -100,16 +110,24 @@ private:
 
     Player* findPlayer(PlayerId id);
     const Player* findPlayer(PlayerId id) const;
-    std::optional<PlayerId> findNearestOpponent(PlayerId id) const;
     const Enemy* findNearestEnemy(const Vec2& origin) const;
-    const Player* findNearestLivingPlayer(const Vec2& origin) const;
+    const Player* findNearestLivingPlayer(const Vec2& origin, bool preferNonBossTargets = false) const;
+    Player* findFinalBossPlayer();
+    const Player* findFinalBossPlayer() const;
+    Player* findSurvivorPlayer();
+    const Player* findSurvivorPlayer() const;
     Enemy buildEnemy(Vec2 position, EnemyKind kind);
     EnemyKind randomSpecialEnemyKind();
     int averagePlayerLevel() const;
     void spawnPlayerProjectile(Player& player);
     void spawnEnemyProjectile(const Enemy& enemy, const Vec2& direction, float speed, float radius, float lifetime, int damage, ProjectileEffectKind effectKind);
+    void spawnPlayerBossProjectile(const Player& player, const Vec2& direction, int damage);
     void spawnBossProjectile(const Enemy& enemy, const Vec2& direction);
     void spawnBossRingBurst(const Enemy& enemy);
+    void triggerPlayerBossBarrage(Player& player);
+    void triggerPlayerBossMeteor(Player& player);
+    void triggerPlayerBossSummon(Player& player);
+    void enterFinalePhase();
     void applyBossEnrage(Enemy& enemy);
     void triggerBossShieldPhase(Enemy& enemy);
     void queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons);
@@ -126,11 +144,11 @@ private:
     void updateEffects(float deltaSeconds);
     void processProjectileHits();
     void processEnemyContacts();
+    void processFinaleContacts();
     void removeDeadEntities();
     void trySpawnEnemyWave(float deltaSeconds);
     void tryEnterBossPhase();
     void handleBossDefeat();
-    void updatePvpTimer(float deltaSeconds);
     void awardExperience(Player& player, int amount);
     void syncSnapshot();
     float currentSpawnInterval() const;
@@ -141,7 +159,6 @@ private:
     GamePhase phase_ {GamePhase::playing};
     float elapsedSeconds_ {0.0F};
     float spawnTimerSeconds_ {0.0F};
-    float pvpSecondsRemaining_ {0.0F};
     bool bossSpawned_ {false};
     int nextEnemyId_ {1};
     int nextProjectileId_ {1};

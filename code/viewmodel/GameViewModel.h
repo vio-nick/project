@@ -19,6 +19,8 @@ public:
 
     void setMovementPressed(PlayerId id, float x, float y, bool pressed);
     void setFiring(PlayerId id, bool firing);
+    void setAimTarget(PlayerId id, Vec2 worldPosition);
+    void setBossSkillPressed(PlayerId id, int skillIndex, bool pressed);
     void togglePause();
     void restart();
 
@@ -32,6 +34,10 @@ private:
         bool moveLeft {false};
         bool moveRight {false};
         bool firing {false};
+        bool primarySkill {false};
+        bool secondarySkill {false};
+        bool tertiarySkill {false};
+        Vec2 aimDirection {1.0F, 0.0F};
     };
 
     void syncInputState(PlayerId id);

@@ -9,13 +9,16 @@ namespace shooter {
 
 struct PlayerSnapshot {
     PlayerId id {PlayerId::one};
+    PlayerRole role {PlayerRole::support};
     Vec2 position {};
+    Vec2 aimDirection {1.0F, 0.0F};
     float radius {12.0F};
     int health {10};
     int maxHealth {10};
     int level {1};
     int experience {0};
     int experienceToNextLevel {3};
+    bool autoAim {false};
     float slowRemaining {0.0F};
     float weakenRemaining {0.0F};
     float silenceRemaining {0.0F};

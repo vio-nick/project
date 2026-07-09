@@ -103,6 +103,10 @@ void testBossPhaseAndSinglePlayerVictory()
     config.projectileDamage = 2;
     config.projectileSpeed = 300.0F;
     config.playerFireCooldown = 0.05F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {110.0F, 80.0F});
@@ -112,7 +116,7 @@ void testBossPhaseAndSinglePlayerVictory()
     require(model.snapshot().hud.bossActive, "boss should appear in snapshot");
 
     model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
-    for (int i = 0; i < 10 && model.phase() != GamePhase::victory; ++i) {
+    for (int i = 0; i < 30 && model.phase() != GamePhase::victory; ++i) {
         model.tick(0.05F);
     }
 
@@ -120,7 +124,7 @@ void testBossPhaseAndSinglePlayerVictory()
     require(model.snapshot().hud.winner.has_value() && model.snapshot().hud.winner.value() == PlayerId::one, "player one should be recorded as winner");
 }
 
-void testBossToPvpTransitionAndWinner()
+void testBossToFinaleTransitionAndSurvivorWin()
 {
     GameConfig config {};
     config.enableSecondPlayer = true;
@@ -135,34 +139,73 @@ void testBossToPvpTransitionAndWinner()
     config.projectileDamage = 10;
     config.projectileSpeed = 360.0F;
     config.playerFireCooldown = 0.05F;
+    config.finalBossHealth = 4;
+    config.finalBossInvulnerabilitySeconds = 0.0F;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {120.0F, 90.0F});
     model.setPlayerPosition(PlayerId::two, {180.0F, 120.0F});
     model.tick(0.25F);
-    require(model.phase() == GamePhase::boss, "boss should spawn before PvP can begin");
+    require(model.phase() == GamePhase::boss, "boss should spawn before the finale can begin");
 
-    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
-    for (int i = 0; i < 10 && model.phase() != GamePhase::pvp; ++i) {
+    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    for (int i = 0; i < 10 && model.phase() != GamePhase::finale; ++i) {
         model.tick(0.05F);
     }
 
-    require(model.phase() == GamePhase::pvp, "defeating the boss with two living players should start PvP");
+    require(model.phase() == GamePhase::finale, "defeating the boss with two living players should start the betrayal finale");
 
     model.setPlayerPosition(PlayerId::one, {120.0F, 80.0F});
     model.setPlayerPosition(PlayerId::two, {170.0F, 80.0F});
-    model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
-    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    model.setPlayerInput(PlayerId::one, PlayerInput {});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {-1.0F, 0.0F}});
 
     for (int i = 0; i < 20 && model.phase() != GamePhase::victory; ++i) {
         model.tick(0.05F);
     }
 
-    require(model.phase() == GamePhase::victory, "PvP should end once one player is defeated");
-    require(model.snapshot().hud.winner.has_value() && model.snapshot().hud.winner.value() == PlayerId::one, "player one should win the PvP round");
+    require(model.phase() == GamePhase::victory, "the finale should end once the survivor defeats the betrayal boss");
+    require(model.snapshot().hud.winner.has_value() && model.snapshot().hud.winner.value() == PlayerId::two, "player two should win the finale after defeating player one");
 }
 
-void testPvpDoesNotTimeoutBeforeDeath()
+void testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth()
+{
+    GameConfig config {};
+    config.enableSecondPlayer = true;
+    config.arenaWidth = 180.0F;
+    config.arenaHeight = 120.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.experiencePickupValue = 3;
+    config.warriorHealth = 1;
+    config.projectileDamage = 2;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {40.0F, 60.0F});
+    model.setPlayerPosition(PlayerId::two, {120.0F, 60.0F});
+    model.spawnEnemy({92.0F, 60.0F}, EnemyKind::warrior);
+
+    const int initialSupportLevel = model.snapshot().players[0].level;
+    const int initialSurvivorLevel = model.snapshot().players[1].level;
+
+    {
+        const auto enemyBefore = model.snapshot().enemies.front();
+        model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
+        for (int i = 0; i < 12; ++i) {
+            model.tick(0.05F);
+        }
+        require(enemyBefore.id != 0, "support test should start with a live enemy");
+    }
+
+    require(model.snapshot().enemies.empty(), "support auto-fire should be able to defeat a nearby enemy");
+    model.tick(0.02F);
+
+    require(model.snapshot().players[0].level == initialSupportLevel, "player one should never level up in the support role");
+    require(model.snapshot().players[1].level > initialSurvivorLevel, "experience collected by player one should still feed player two's growth");
+}
+
+void testFinalBossSkillsCanPressureSurvivor()
 {
     GameConfig config {};
     config.enableSecondPlayer = true;
@@ -177,27 +220,36 @@ void testPvpDoesNotTimeoutBeforeDeath()
     config.projectileDamage = 10;
     config.projectileSpeed = 360.0F;
     config.playerFireCooldown = 0.05F;
-    config.pvpDuration = 0.5F;
+    config.finalBossHealth = 20;
+    config.finalBossInvulnerabilitySeconds = 0.0F;
+    config.playerInvulnerabilitySeconds = 0.0F;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {120.0F, 90.0F});
     model.setPlayerPosition(PlayerId::two, {180.0F, 120.0F});
     model.tick(0.25F);
-    require(model.phase() == GamePhase::boss, "boss should spawn before PvP can begin");
-
     model.setPlayerInput(PlayerId::one, PlayerInput {.firing = true});
-    for (int i = 0; i < 10 && model.phase() != GamePhase::pvp; ++i) {
+    for (int i = 0; i < 10 && model.phase() != GamePhase::finale; ++i) {
         model.tick(0.05F);
     }
 
-    require(model.phase() == GamePhase::pvp, "defeating the boss with two living players should start PvP");
+    require(model.phase() == GamePhase::finale, "final boss skill test requires the finale phase");
+    model.setPlayerPosition(PlayerId::one, {80.0F, 80.0F});
+    model.setPlayerPosition(PlayerId::two, {160.0F, 80.0F});
+    model.tick(0.05F);
+    const int initialHealth = model.snapshot().players[1].health;
 
+    model.setPlayerInput(PlayerId::one, PlayerInput {.primarySkill = true});
+    model.tick(0.05F);
     model.setPlayerInput(PlayerId::one, PlayerInput {});
-    for (int i = 0; i < 30; ++i) {
+
+    bool tookDamage = false;
+    for (int i = 0; i < 30 && !tookDamage; ++i) {
         model.tick(0.05F);
+        tookDamage = model.snapshot().players[1].health < initialHealth;
     }
 
-    require(model.phase() == GamePhase::pvp, "PvP should continue until a player dies instead of timing out");
+    require(tookDamage, "player one's boss skills should be able to damage player two during the finale");
 }
 
 void testBossRangedAttackDamagesPlayer()
@@ -694,8 +746,9 @@ int main()
         {"movement_and_clamp", testPlayerMovementAndClamp},
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
-        {"boss_to_pvp_transition_and_winner", testBossToPvpTransitionAndWinner},
-        {"pvp_does_not_timeout_before_death", testPvpDoesNotTimeoutBeforeDeath},
+        {"boss_to_finale_transition_and_survivor_win", testBossToFinaleTransitionAndSurvivorWin},
+        {"support_player_does_not_level_and_feeds_survivor_growth", testSupportPlayerDoesNotLevelAndFeedsSurvivorGrowth},
+        {"final_boss_skills_can_pressure_survivor", testFinalBossSkillsCanPressureSurvivor},
         {"boss_ranged_attack_damages_player", testBossRangedAttackDamagesPlayer},
         {"boss_summons_two_to_three_minions", testBossSummonsTwoToThreeMinions},
         {"boss_enrage_boosts_size_speed_and_damage", testBossEnrageBoostsSizeSpeedAndDamage},

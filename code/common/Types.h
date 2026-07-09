@@ -79,9 +79,15 @@ enum class GamePhase {
     playing,
     paused,
     boss,
-    pvp,
+    finale,
     victory,
     defeat,
+};
+
+enum class PlayerRole {
+    support,
+    survivor,
+    finalBoss,
 };
 
 enum class EnemyKind {
@@ -121,6 +127,10 @@ struct PlayerInput {
     float moveX {0.0F};
     float moveY {0.0F};
     bool firing {false};
+    Vec2 aimDirection {1.0F, 0.0F};
+    bool primarySkill {false};
+    bool secondarySkill {false};
+    bool tertiarySkill {false};
 };
 
 }  // namespace shooter

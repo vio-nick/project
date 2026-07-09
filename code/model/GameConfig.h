@@ -12,6 +12,7 @@ struct GameConfig {
     int playerMaxHealth {10};
     float playerMoveSpeed {180.0F};
     float playerFireCooldown {0.35F};
+    float supportAutoFireCooldown {0.45F};
     float playerInvulnerabilitySeconds {0.5F};
 
     float projectileRadius {4.0F};
@@ -87,7 +88,26 @@ struct GameConfig {
     float spawnIntervalFloor {0.45F};
     float spawnDifficultyRamp {0.03F};
     float survivalDuration {18.0F};
-    float pvpDuration {8.0F};
+
+    float finalBossRadius {26.0F};
+    int finalBossHealth {65};
+    float finalBossMoveSpeed {150.0F};
+    int finalBossContactDamage {3};
+    float finalBossInvulnerabilitySeconds {0.4F};
+    float finalBossBarrageCooldown {1.25F};
+    int finalBossBarrageProjectileCount {7};
+    float finalBossBarrageSpreadRadians {0.18F};
+    int finalBossProjectileDamage {2};
+    float finalBossProjectileSpeed {280.0F};
+    float finalBossProjectileLifetime {3.2F};
+    float finalBossMeteorCooldown {3.5F};
+    int finalBossMeteorCount {5};
+    int finalBossMeteorDamage {2};
+    float finalBossMeteorRadius {7.0F};
+    float finalBossMeteorSpeed {220.0F};
+    float finalBossSummonCooldown {5.5F};
+    int finalBossSummonMinCount {2};
+    int finalBossSummonMaxCount {3};
 };
 
 }  // namespace shooter

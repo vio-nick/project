@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <QBrush>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPolygonF>
@@ -73,12 +74,26 @@ QString phaseText(GamePhase phase)
         return "Paused";
     case GamePhase::boss:
         return "Boss";
-    case GamePhase::pvp:
-        return "PvP";
+    case GamePhase::finale:
+        return "Finale";
     case GamePhase::victory:
         return "Victory";
     case GamePhase::defeat:
         return "Defeat";
+    }
+
+    return "Unknown";
+}
+
+QString roleText(const PlayerSnapshot& player)
+{
+    switch (player.role) {
+    case PlayerRole::support:
+        return player.id == PlayerId::one ? "Support" : "Ally";
+    case PlayerRole::survivor:
+        return "Survivor";
+    case PlayerRole::finalBoss:
+        return "Betrayer Boss";
     }
 
     return "Unknown";
@@ -235,6 +250,7 @@ GameWidget::GameWidget(GameViewModel* viewModel, QWidget* parent)
     , viewModel_(viewModel)
 {
     setMinimumSize(960, 540);
+    setMouseTracking(true);
 
     connect(viewModel_, &GameViewModel::snapshotChanged, this, qOverload<>(&GameWidget::update));
 }
@@ -332,15 +348,24 @@ void GameWidget::paintEvent(QPaintEvent* event)
         }
 
         painter.setBrush(player.id == PlayerId::one ? QColor(68, 191, 110) : QColor(94, 153, 255));
+        if (player.role == PlayerRole::finalBoss) {
+            painter.setBrush(QColor(210, 82, 70));
+        }
         painter.setPen(Qt::NoPen);
         drawPlayerShape(painter, player);
+        if (player.id == PlayerId::two && player.role == PlayerRole::survivor) {
+            painter.setPen(QPen(QColor(180, 220, 255, 190), 2));
+            const QPointF start(player.position.x, player.position.y);
+            const QPointF end(player.position.x + player.aimDirection.x * 36.0F, player.position.y + player.aimDirection.y * 36.0F);
+            painter.drawLine(start, end);
+        }
         drawHealthBar(
             painter,
             QPointF(player.position.x, player.position.y),
             player.radius,
             player.health,
             player.maxHealth,
-            player.id == PlayerId::one ? QColor(88, 225, 128) : QColor(119, 182, 255));
+            player.role == PlayerRole::finalBoss ? QColor(255, 133, 121) : (player.id == PlayerId::one ? QColor(88, 225, 128) : QColor(119, 182, 255)));
         drawExperienceBar(
             painter,
             QPointF(player.position.x, player.position.y),
@@ -359,8 +384,9 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.drawText(
             24,
             playerLine,
-            QString("%1 HP %2/%3  Lv %4  XP %5/%6")
+            QString("%1 %2  HP %3/%4  Lv %5  XP %6/%7")
                 .arg(playerLabel)
+                .arg(roleText(player))
                 .arg(player.health)
                 .arg(player.maxHealth)
                 .arg(player.level)
@@ -368,6 +394,14 @@ void GameWidget::paintEvent(QPaintEvent* event)
                 .arg(player.experienceToNextLevel));
         playerLine += 18;
         QStringList statusParts {};
+        if (player.autoAim && player.role != PlayerRole::finalBoss) {
+            statusParts << "Auto aim";
+        }
+        if (player.role == PlayerRole::finalBoss) {
+            statusParts << "Skills: Q / E / F";
+        } else if (player.id == PlayerId::two) {
+            statusParts << "Aim: mouse";
+        }
         if (player.slowRemaining > 0.0F) {
             statusParts << QString("Slow %1s").arg(player.slowRemaining, 0, 'f', 1);
         }
@@ -384,8 +418,8 @@ void GameWidget::paintEvent(QPaintEvent* event)
         playerLine += 22;
     }
 
-    if (snapshot.hud.phase == GamePhase::pvp) {
-        painter.drawText(24, playerLine + 2, "PvP: fight until one player falls");
+    if (snapshot.hud.phase == GamePhase::finale) {
+        painter.drawText(24, playerLine + 2, "Finale: P2 survives the betrayal, P1 controls the boss");
     }
 
     if (snapshot.hud.phase == GamePhase::paused) {
@@ -394,13 +428,41 @@ void GameWidget::paintEvent(QPaintEvent* event)
     } else if (snapshot.hud.phase == GamePhase::victory) {
         painter.setPen(QColor(215, 255, 180));
         const QString winnerText = snapshot.hud.winner.has_value()
-            ? (snapshot.hud.winner.value() == PlayerId::one ? "Player 1 Wins" : "Player 2 Wins")
+            ? (snapshot.hud.winner.value() == PlayerId::one ? "Player 1 Wins" : "Player 2 Survived")
             : QString("Victory");
         painter.drawText(rect(), Qt::AlignCenter, winnerText);
     } else if (snapshot.hud.phase == GamePhase::defeat) {
         painter.setPen(QColor(255, 205, 190));
         painter.drawText(rect(), Qt::AlignCenter, "Defeat");
     }
+}
+
+void GameWidget::mouseMoveEvent(QMouseEvent* event)
+{
+    if (viewModel_ != nullptr) {
+        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(event->localPos().x()), static_cast<float>(event->localPos().y())});
+    }
+
+    QWidget::mouseMoveEvent(event);
+}
+
+void GameWidget::mousePressEvent(QMouseEvent* event)
+{
+    if (viewModel_ != nullptr && event->button() == Qt::LeftButton) {
+        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(event->localPos().x()), static_cast<float>(event->localPos().y())});
+        viewModel_->setFiring(PlayerId::two, true);
+    }
+
+    QWidget::mousePressEvent(event);
+}
+
+void GameWidget::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (viewModel_ != nullptr && event->button() == Qt::LeftButton) {
+        viewModel_->setFiring(PlayerId::two, false);
+    }
+
+    QWidget::mouseReleaseEvent(event);
 }
 
 }  // namespace shooter
