@@ -109,6 +109,7 @@ void GameModel::tick(float deltaSeconds)
     updateProjectiles(deltaSeconds);
     processProjectileHits();
     processEnemyContacts();
+    updateBossShieldState();
     updatePickups();
     updateEffects(deltaSeconds);
     removeDeadEntities();
@@ -202,12 +203,16 @@ GameModel::Enemy GameModel::buildEnemy(Vec2 position, EnemyKind kind)
         break;
     case EnemyKind::boss:
         enemy.radius = config_.bossRadius;
-        enemy.maxHealth = config_.bossHealth;
+        enemy.maxHealth = config_.bossHealth + std::max(0, averagePlayerLevel() - 1) * config_.bossHealthPerAverageLevel;
         enemy.contactDamage = config_.bossContactDamage;
         enemy.moveSpeed = config_.bossMoveSpeed;
         enemy.attackRange = config_.bossRangedAttackDistance;
-        enemy.projectileCooldownRemaining = config_.bossProjectileCooldown;
+        enemy.invulnerabilityRemaining = config_.bossIntroInvulnerability;
+        enemy.projectileCooldownRemaining = 0.0F;
         enemy.summonCooldownRemaining = config_.bossSummonInterval;
+        enemy.chargeCooldownRemaining = config_.bossChargeCooldown * 0.45F;
+        enemy.stompCooldownRemaining = config_.bossStompCooldown * 0.5F;
+        enemy.entranceBurstPending = true;
         break;
     }
 
@@ -226,6 +231,27 @@ EnemyKind GameModel::randomSpecialEnemyKind()
     default:
         return EnemyKind::mage;
     }
+}
+
+int GameModel::averagePlayerLevel() const
+{
+    int totalLevel = 0;
+    int playerCount = 0;
+
+    for (const Player& player : players_) {
+        if (!player.alive) {
+            continue;
+        }
+
+        totalLevel += player.level;
+        ++playerCount;
+    }
+
+    if (playerCount == 0) {
+        return 1;
+    }
+
+    return std::max(1, static_cast<int>(std::round(static_cast<float>(totalLevel) / static_cast<float>(playerCount))));
 }
 
 void GameModel::clearEnemies()
@@ -275,21 +301,37 @@ std::optional<PlayerId> GameModel::findNearestOpponent(PlayerId id) const
 const GameModel::Enemy* GameModel::findNearestEnemy(const Vec2& origin) const
 {
     const Enemy* bestEnemy = nullptr;
-    float bestDistance = 0.0F;
 
-    for (const Enemy& enemy : enemies_) {
-        if (!enemy.alive) {
-            continue;
+    const auto findBestMatch = [&](bool allowProtectedBoss) {
+        const Enemy* candidateEnemy = nullptr;
+        float candidateDistance = 0.0F;
+
+        for (const Enemy& enemy : enemies_) {
+            if (!enemy.alive) {
+                continue;
+            }
+
+            const bool protectedBoss = enemy.kind == EnemyKind::boss && (enemy.invulnerabilityRemaining > 0.0F || enemy.summonShieldActive);
+            if (!allowProtectedBoss && protectedBoss) {
+                continue;
+            }
+
+            const float distanceToEnemy = distanceSquared(origin, enemy.position);
+            if (candidateEnemy == nullptr || distanceToEnemy < candidateDistance) {
+                candidateEnemy = &enemy;
+                candidateDistance = distanceToEnemy;
+            }
         }
 
-        const float candidateDistance = distanceSquared(origin, enemy.position);
-        if (bestEnemy == nullptr || candidateDistance < bestDistance) {
-            bestEnemy = &enemy;
-            bestDistance = candidateDistance;
-        }
+        return candidateEnemy;
+    };
+
+    bestEnemy = findBestMatch(false);
+    if (bestEnemy != nullptr) {
+        return bestEnemy;
     }
 
-    return bestEnemy;
+    return findBestMatch(true);
 }
 
 const GameModel::Player* GameModel::findNearestLivingPlayer(const Vec2& origin) const
@@ -404,6 +446,27 @@ void GameModel::spawnBossProjectile(const Enemy& enemy, const Vec2& direction)
     }
 }
 
+void GameModel::spawnBossRingBurst(const Enemy& enemy)
+{
+    const int projectileCount = config_.bossEntranceProjectileCount;
+    if (projectileCount <= 0) {
+        return;
+    }
+
+    for (int index = 0; index < projectileCount; ++index) {
+        const float angle = static_cast<float>(index) * 6.2831853F / static_cast<float>(projectileCount);
+        const Vec2 direction {std::cos(angle), std::sin(angle)};
+        spawnEnemyProjectile(
+            enemy,
+            direction,
+            config_.bossProjectileSpeed * 0.9F,
+            config_.bossProjectileRadius,
+            config_.bossProjectileLifetime,
+            config_.bossProjectileDamage,
+            ProjectileEffectKind::bossBurst);
+    }
+}
+
 void GameModel::applyBossEnrage(Enemy& enemy)
 {
     if (enemy.kind != EnemyKind::boss || enemy.enraged || enemy.health * 2 > enemy.maxHealth) {
@@ -415,6 +478,16 @@ void GameModel::applyBossEnrage(Enemy& enemy)
     enemy.moveSpeed = config_.bossMoveSpeed * config_.bossEnragedSpeedMultiplier;
     enemy.radius = config_.bossRadius * config_.bossEnragedSizeMultiplier;
     enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+}
+
+void GameModel::triggerBossShieldPhase(Enemy& enemy)
+{
+    enemy.summonShieldActive = true;
+    enemy.summonCooldownRemaining = -1.0F;
+    enemy.projectileCooldownRemaining = std::min(enemy.projectileCooldownRemaining, 0.4F);
+    enemy.chargeCooldownRemaining = std::min(enemy.chargeCooldownRemaining, 0.8F);
+    enemy.stompCooldownRemaining = std::min(enemy.stompCooldownRemaining, 0.8F);
+    addImpactEffect(ImpactEffectKind::bossShield, enemy.position, enemy.radius * 2.2F, 0.5F);
 }
 
 void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons)
@@ -431,6 +504,67 @@ void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons
             std::sin(angle) * distanceFromBoss,
         };
         summons.push_back(buildEnemy(clampToArena(enemy.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight), randomSpecialEnemyKind()));
+    }
+}
+
+void GameModel::executeBossStomp(Enemy& enemy)
+{
+    const float damageScale = enemy.enraged ? config_.bossEnragedDamageMultiplier : 1.0F;
+    const int stompDamage = static_cast<int>(std::ceil(static_cast<float>(config_.bossStompDamage) * damageScale));
+    addImpactEffect(ImpactEffectKind::bossStomp, enemy.position, config_.bossStompRadius, 0.45F);
+
+    for (Player& player : players_) {
+        if (!player.alive || player.invulnerabilityRemaining > 0.0F) {
+            continue;
+        }
+
+        if (distance(enemy.position, player.position) > config_.bossStompRadius + config_.playerRadius) {
+            continue;
+        }
+
+        player.health = std::max(0, player.health - stompDamage);
+        player.alive = player.health > 0;
+        player.invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
+
+        Vec2 knockbackDirection = normalized(player.position - enemy.position);
+        if (lengthSquared(knockbackDirection) <= kEpsilon) {
+            knockbackDirection = {0.0F, 1.0F};
+        }
+
+        player.position = clampToArena(
+            player.position + knockbackDirection * (config_.bossStompRadius * 0.35F),
+            config_.playerRadius,
+            config_.arenaWidth,
+            config_.arenaHeight);
+    }
+}
+
+void GameModel::startBossCharge(Enemy& enemy, const Vec2& direction)
+{
+    enemy.chargeRemaining = config_.bossChargeDuration;
+    enemy.chargeDirection = lengthSquared(direction) <= kEpsilon ? Vec2 {0.0F, 1.0F} : direction;
+    enemy.chargeCooldownRemaining = config_.bossChargeCooldown;
+    addImpactEffect(ImpactEffectKind::bossEntrance, enemy.position, enemy.radius * 1.5F, 0.22F);
+}
+
+void GameModel::updateBossShieldState()
+{
+    for (Enemy& enemy : enemies_) {
+        if (!enemy.alive || enemy.kind != EnemyKind::boss || !enemy.summonShieldActive || enemy.summonCooldownRemaining < 0.0F) {
+            continue;
+        }
+
+        const bool minionsRemain = std::any_of(enemies_.begin(), enemies_.end(), [&enemy](const Enemy& other) {
+            return other.alive && other.kind != EnemyKind::boss && other.id != enemy.id;
+        });
+
+        if (minionsRemain) {
+            continue;
+        }
+
+        enemy.summonShieldActive = false;
+        enemy.summonCooldownRemaining = config_.bossSummonInterval;
+        addImpactEffect(ImpactEffectKind::bossShield, enemy.position, enemy.radius * 2.6F, 0.3F);
     }
 }
 
@@ -544,6 +678,10 @@ void GameModel::updateEnemies(float deltaSeconds)
 
         if (enemy.kind == EnemyKind::boss) {
             applyBossEnrage(enemy);
+            enemy.invulnerabilityRemaining = std::max(0.0F, enemy.invulnerabilityRemaining - deltaSeconds);
+            enemy.chargeCooldownRemaining = std::max(0.0F, enemy.chargeCooldownRemaining - deltaSeconds);
+            enemy.stompCooldownRemaining = std::max(0.0F, enemy.stompCooldownRemaining - deltaSeconds);
+            enemy.chargeRemaining = std::max(0.0F, enemy.chargeRemaining - deltaSeconds);
         }
 
         if (enemy.kind == EnemyKind::boss || enemy.kind == EnemyKind::archer || enemy.kind == EnemyKind::mage) {
@@ -551,7 +689,9 @@ void GameModel::updateEnemies(float deltaSeconds)
         }
 
         if (enemy.kind == EnemyKind::boss) {
-            enemy.summonCooldownRemaining = std::max(0.0F, enemy.summonCooldownRemaining - deltaSeconds);
+            if (enemy.summonCooldownRemaining >= 0.0F) {
+                enemy.summonCooldownRemaining = std::max(0.0F, enemy.summonCooldownRemaining - deltaSeconds);
+            }
         }
 
         const Player* target = findNearestLivingPlayer(enemy.position);
@@ -566,9 +706,51 @@ void GameModel::updateEnemies(float deltaSeconds)
 
         switch (enemy.kind) {
         case EnemyKind::boss:
+            if (enemy.entranceBurstPending) {
+                addImpactEffect(ImpactEffectKind::bossEntrance, enemy.position, enemy.radius * 2.8F, 0.6F);
+                spawnBossRingBurst(enemy);
+                enemy.entranceBurstPending = false;
+                enemy.projectileCooldownRemaining = config_.bossProjectileCooldown;
+                allowMovement = false;
+                break;
+            }
+
+            if (enemy.summonShieldActive && enemy.summonCooldownRemaining < 0.0F) {
+                queueBossSummons(enemy, summons);
+                enemy.summonCooldownRemaining = 9999.0F;
+                allowMovement = false;
+                break;
+            }
+
+            if (enemy.chargeRemaining > 0.0F) {
+                movementDirection = enemy.chargeDirection;
+                enemy.position += movementDirection * (config_.bossChargeSpeed * deltaSeconds);
+                enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+                allowMovement = false;
+                break;
+            }
+
+            if (targetDistance <= config_.bossStompTriggerDistance && enemy.stompCooldownRemaining <= 0.0F) {
+                executeBossStomp(enemy);
+                enemy.stompCooldownRemaining = config_.bossStompCooldown;
+                allowMovement = false;
+                break;
+            }
+
+            if (targetDistance >= config_.bossChargeMinDistance
+                && targetDistance <= config_.bossRangedAttackDistance * 1.8F
+                && enemy.chargeCooldownRemaining <= 0.0F) {
+                startBossCharge(enemy, direction);
+                allowMovement = false;
+                break;
+            }
+
             if (targetDistance > config_.bossRangedAttackDistance && enemy.projectileCooldownRemaining <= 0.0F) {
                 spawnBossProjectile(enemy, direction);
                 enemy.projectileCooldownRemaining += config_.bossProjectileCooldown;
+            } else if (enemy.summonShieldActive && enemy.projectileCooldownRemaining <= 0.0F) {
+                spawnBossProjectile(enemy, direction);
+                enemy.projectileCooldownRemaining += config_.bossProjectileCooldown * 0.85F;
             }
             break;
         case EnemyKind::archer:
@@ -613,11 +795,6 @@ void GameModel::updateEnemies(float deltaSeconds)
             break;
         case EnemyKind::warrior:
             break;
-        }
-
-        if (enemy.kind == EnemyKind::boss && enemy.summonCooldownRemaining <= 0.0F) {
-            queueBossSummons(enemy, summons);
-            enemy.summonCooldownRemaining += config_.bossSummonInterval;
         }
 
         if (allowMovement && lengthSquared(movementDirection) > kEpsilon) {
@@ -737,21 +914,47 @@ void GameModel::processProjectileHits()
                         continue;
                     }
 
-                    enemy.health = std::max(0, enemy.health - projectile.damage);
-                    enemy.alive = enemy.health > 0;
                     projectile.alive = false;
                     consumed = true;
+                    if (enemy.kind == EnemyKind::boss) {
+                        if (enemy.invulnerabilityRemaining > 0.0F || enemy.summonShieldActive) {
+                            addImpactEffect(
+                                enemy.invulnerabilityRemaining > 0.0F ? ImpactEffectKind::bossEntrance : ImpactEffectKind::bossShield,
+                                projectile.position,
+                                enemy.radius * 1.25F,
+                                config_.bossShieldBlockEffectDuration);
+                            break;
+                        }
 
-                    if (!enemy.alive && enemy.kind == EnemyKind::boss) {
-                        handleBossDefeat();
-                    } else if (!enemy.alive) {
-                        pickups_.push_back(Pickup {
-                            .id = nextPickupId_++,
-                            .kind = PickupKind::experience,
-                            .position = enemy.position,
-                            .amount = config_.experiencePickupValue,
-                            .radius = config_.pickupRadius,
-                        });
+                        const std::array<float, 3> phaseThresholds {0.75F, 0.5F, 0.25F};
+                        enemy.health = std::max(0, enemy.health - projectile.damage);
+
+                        if (enemy.bossThresholdsTriggered < static_cast<int>(phaseThresholds.size())) {
+                            const int thresholdHealth = static_cast<int>(std::ceil(static_cast<float>(enemy.maxHealth) * phaseThresholds[enemy.bossThresholdsTriggered]));
+                            if (enemy.health <= thresholdHealth && enemy.health > 0) {
+                                enemy.health = thresholdHealth;
+                                ++enemy.bossThresholdsTriggered;
+                                triggerBossShieldPhase(enemy);
+                            }
+                        }
+
+                        enemy.alive = enemy.health > 0;
+                        if (!enemy.alive) {
+                            handleBossDefeat();
+                        }
+                    } else {
+                        enemy.health = std::max(0, enemy.health - projectile.damage);
+                        enemy.alive = enemy.health > 0;
+
+                        if (!enemy.alive) {
+                            pickups_.push_back(Pickup {
+                                .id = nextPickupId_++,
+                                .kind = PickupKind::experience,
+                                .position = enemy.position,
+                                .amount = config_.experiencePickupValue,
+                                .radius = config_.pickupRadius,
+                            });
+                        }
                     }
 
                     break;
@@ -956,6 +1159,9 @@ void GameModel::syncSnapshot()
             .radius = enemy.radius,
             .health = enemy.health,
             .maxHealth = enemy.maxHealth,
+            .invulnerable = enemy.invulnerabilityRemaining > 0.0F,
+            .shielded = enemy.summonShieldActive,
+            .charging = enemy.chargeRemaining > 0.0F,
             .alive = enemy.alive,
         });
     }

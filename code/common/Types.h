@@ -107,6 +107,9 @@ enum class ProjectileEffectKind {
 enum class ImpactEffectKind {
     bossMelee,
     bossBurst,
+    bossShield,
+    bossEntrance,
+    bossStomp,
     warriorMelee,
     archerHit,
     mageSlow,
