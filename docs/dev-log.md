@@ -4,6 +4,29 @@
 
 ## 2026-07-09
 
+### 成员 A：Model 主线最小闭环
+
+#### 已完成
+
+- 新建顶层 [CMakeLists.txt](/C:/Users/Administrator/Desktop/project/CMakeLists.txt) 和 [code/CMakeLists.txt](/C:/Users/Administrator/Desktop/project/code/CMakeLists.txt)，把当前项目源码入口切到正式的 `code/` 目录。
+- 新建 [code/common/Types.h](/C:/Users/Administrator/Desktop/project/code/common/Types.h) 和 [code/common/GameSnapshot.h](/C:/Users/Administrator/Desktop/project/code/common/GameSnapshot.h)，先冻结成员 A/B/C 共用的最小共享契约：
+  - 基础向量、玩家 ID、游戏阶段、敌人类型、拾取物类型、玩家输入结构。
+  - 玩家、敌人、子弹、拾取物、HUD、整局快照结构。
+- 新建 [code/model/GameConfig.h](/C:/Users/Administrator/Desktop/project/code/model/GameConfig.h)、[code/model/GameModel.h](/C:/Users/Administrator/Desktop/project/code/model/GameModel.h) 和 [code/model/GameModel.cpp](/C:/Users/Administrator/Desktop/project/code/model/GameModel.cpp)，完成成员 A 当前阶段的纯 C++ 规则层最小实现：
+  - 玩家移动与边界限制。
+  - 按时间推进的 tick。
+  - 自动瞄准射击与子弹生命周期。
+  - 敌人追踪、接触伤害与无敌帧。
+  - 经验掉落、拾取与升级。
+  - 生存计时后切入 Boss 阶段。
+  - 双人生存下 Boss 击败后切入 PvP。
+  - PvP 胜负判定与只读快照同步。
+- 新建 [code/tests/ModelTests.cpp](/C:/Users/Administrator/Desktop/project/code/tests/ModelTests.cpp)，补了 4 个可重复执行的模型测试，覆盖：
+  - 玩家移动与边界限制。
+  - 击杀敌人后掉落经验并升级。
+  - 单人 Boss 阶段与胜利判定。
+  - 双人 Boss 后 PvP 切换与胜负判定。
+
 ### 已完成
 
 - 通读 `README.md`、`team_rule.md`、`docs/requirements.md`、`docs/environment.md`、`docs/environment-checklist.md`、`docs/dev-log.md` 和 `docs/SJ-26-notes.md`，重新梳理当前项目约束。
@@ -14,6 +37,9 @@
 
 ### 当前决策
 
+- 当前成员 A 主线优先保证“无 Qt、无窗口也能完整推进规则和测试”，方便成员 B 先接快照、成员 C 先做工程装配。
+- 共享契约先冻结字段名和语义，不急着把升级菜单、Buff 选择、资源路径等后续内容提前塞进 `common/`。
+- 测试先使用自带轻量断言程序，避免当前阶段因为第三方测试框架选择阻塞主线；后续团队如果统一 `doctest`、`catch2` 或 `gtest`，可以再平滑替换。
 - 三人分工优先围绕里程碑依赖安排，而不是平均拆功能点。
 - 至少一人负责 Linux/WSL 构建与 Model 测试，至少一人负责 Windows GUI 构建与交互烟测。
 - 文档、资源和最终演示整理由专人持续维护，不放到最后集中补。
@@ -21,13 +47,18 @@
 
 ### 下一步
 
+- 继续补成员 A 侧的细化规则，例如多种敌人、更多掉落/成长、Boss 行为差异与更明确的 PvP 倒计时展示字段。
+- 等成员 B 开始接入 ViewModel 时，可以直接消费当前快照结构，并围绕字段缺口再做小范围补充。
+- 等成员 C 完成 Qt 程序骨架后，再把当前 `survival_model` 静态库接入 App 层装配。
 - 由组内先确认最小共享契约，包括命令、快照结构、状态枚举和目录约定。
 - 将 `docs/team-assignment.md` 中的“成员 A/B/C”替换为真实姓名。
 - 按新的并行工作流先推进 `CMake + Qt + MVVM` 最小闭环。
 
 ### 验证
 
-- 本次为文档变更，未运行 CMake 构建。
+- 已执行 `cmake -S . -B build-member-a -G Ninja`。
+- 已执行 `cmake --build build-member-a`。
+- 已执行 `ctest --test-dir build-member-a --output-on-failure`，结果为 `1/1 tests passed`。
 - 相关 Markdown 文件按 UTF-8 流程写入，后续需做编码检查。
 
 ## 2026-07-07

@@ -1,0 +1,114 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <vector>
+
+#include "common/GameSnapshot.h"
+#include "model/GameConfig.h"
+
+namespace shooter {
+
+class GameModel {
+public:
+    GameModel();
+    explicit GameModel(GameConfig config);
+
+    void restart();
+    void tick(float deltaSeconds);
+    void setPlayerInput(PlayerId id, const PlayerInput& input);
+
+    const GameConfig& config() const;
+    GamePhase phase() const;
+    const GameSnapshot& snapshot() const;
+
+    void setPlayerPosition(PlayerId id, Vec2 position);
+    void setPlayerHealth(PlayerId id, int health);
+    void spawnEnemy(Vec2 position, EnemyKind kind = EnemyKind::grunt);
+    void clearEnemies();
+
+private:
+    struct Player {
+        PlayerId id {PlayerId::one};
+        Vec2 position {};
+        int health {0};
+        int maxHealth {0};
+        int level {1};
+        int experience {0};
+        float fireCooldownRemaining {0.0F};
+        float invulnerabilityRemaining {0.0F};
+        bool alive {true};
+    };
+
+    struct Enemy {
+        int id {0};
+        EnemyKind kind {EnemyKind::grunt};
+        Vec2 position {};
+        int health {0};
+        int contactDamage {0};
+        float radius {0.0F};
+        float moveSpeed {0.0F};
+        bool alive {true};
+    };
+
+    struct Projectile {
+        int id {0};
+        PlayerId owner {PlayerId::one};
+        Vec2 position {};
+        Vec2 velocity {};
+        int damage {0};
+        float radius {0.0F};
+        float lifetimeRemaining {0.0F};
+        bool alive {true};
+    };
+
+    struct Pickup {
+        int id {0};
+        PickupKind kind {PickupKind::experience};
+        Vec2 position {};
+        int amount {0};
+        float radius {0.0F};
+        bool alive {true};
+    };
+
+    Player* findPlayer(PlayerId id);
+    const Player* findPlayer(PlayerId id) const;
+    std::optional<PlayerId> findNearestOpponent(PlayerId id) const;
+    const Enemy* findNearestEnemy(const Vec2& origin) const;
+    const Player* findNearestLivingPlayer(const Vec2& origin) const;
+    void spawnPlayerProjectile(Player& player);
+    void updatePlayers(float deltaSeconds);
+    void updateEnemies(float deltaSeconds);
+    void updateProjectiles(float deltaSeconds);
+    void updatePickups();
+    void processProjectileHits();
+    void processEnemyContacts();
+    void removeDeadEntities();
+    void trySpawnEnemyWave(float deltaSeconds);
+    void tryEnterBossPhase();
+    void handleBossDefeat();
+    void updatePvpTimer(float deltaSeconds);
+    void awardExperience(Player& player, int amount);
+    void syncSnapshot();
+    float currentSpawnInterval() const;
+
+    GameConfig config_ {};
+    GamePhase phase_ {GamePhase::playing};
+    float elapsedSeconds_ {0.0F};
+    float spawnTimerSeconds_ {0.0F};
+    float pvpSecondsRemaining_ {0.0F};
+    bool bossSpawned_ {false};
+    int nextEnemyId_ {1};
+    int nextProjectileId_ {1};
+    int nextPickupId_ {1};
+    int spawnPatternIndex_ {0};
+    std::optional<PlayerId> winner_ {};
+    std::array<PlayerInput, 2> inputs_ {};
+    std::vector<Player> players_ {};
+    std::vector<Enemy> enemies_ {};
+    std::vector<Projectile> projectiles_ {};
+    std::vector<Pickup> pickups_ {};
+    GameSnapshot snapshot_ {};
+};
+
+}  // namespace shooter
