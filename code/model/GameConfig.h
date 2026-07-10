@@ -8,6 +8,9 @@ struct GameConfig {
     bool enableDefaultObstacleLayout {true};
     float obstacleLayoutMinWidth {520.0F};
     float obstacleLayoutMinHeight {300.0F};
+    int obstacleMaxHealth {12};
+    int projectileObstacleDamage {1};
+    int bossChargeObstacleDamage {4};
 
     bool enableSecondPlayer {false};
 
@@ -75,6 +78,8 @@ struct GameConfig {
     float bossChargeSpeed {250.0F};
     float bossChargeDuration {0.55F};
     float bossChargeMinDistance {90.0F};
+    float bossBlindChargeChance {0.45F};
+    float bossBlindChargeDelay {0.6F};
     float bossStompCooldown {2.1F};
     float bossStompTriggerDistance {82.0F};
     float bossStompRadius {72.0F};

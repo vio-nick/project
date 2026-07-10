@@ -370,6 +370,8 @@ void GameModel::initializeDefaultObstacles()
         obstacles_.push_back(Obstacle {
             .id = nextObstacleId_++,
             .bounds = ObstacleRect {.center = center, .halfSize = halfSize},
+            .health = config_.obstacleMaxHealth,
+            .maxHealth = config_.obstacleMaxHealth,
         });
     };
 
@@ -388,6 +390,10 @@ Vec2 GameModel::resolveObstacleCollisions(Vec2 position, float radius) const
         bool moved = false;
 
         for (const Obstacle& obstacle : obstacles_) {
+            if (!obstacle.alive) {
+                continue;
+            }
+
             if (!overlapsRect(position, radius, obstacle.bounds)) {
                 continue;
             }
@@ -450,7 +456,7 @@ Vec2 GameModel::moveWithObstacleCollisions(Vec2 position, Vec2 delta, float radi
 bool GameModel::overlapsAnyObstacle(const Vec2& position, float radius) const
 {
     return std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& obstacle) {
-        return overlapsRect(position, radius, obstacle.bounds);
+        return obstacle.alive && overlapsRect(position, radius, obstacle.bounds);
     });
 }
 
@@ -905,7 +911,7 @@ void GameModel::startBossCharge(Enemy& enemy, const Vec2& direction)
 bool GameModel::hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding) const
 {
     return std::none_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& obstacle) {
-        return lineIntersectsExpandedRect(from, to, obstacle.bounds, padding);
+        return obstacle.alive && lineIntersectsExpandedRect(from, to, obstacle.bounds, padding);
     });
 }
 
@@ -915,6 +921,34 @@ const GameModel::Obstacle* GameModel::findPrimaryBlockingObstacle(Vec2 from, Vec
     float bestDistanceSquared = 0.0F;
 
     for (const Obstacle& obstacle : obstacles_) {
+        if (!obstacle.alive) {
+            continue;
+        }
+
+        if (!lineIntersectsExpandedRect(from, to, obstacle.bounds, padding)) {
+            continue;
+        }
+
+        const float candidateDistanceSquared = distanceSquared(from, closestPointInRect(from, obstacle.bounds));
+        if (bestObstacle == nullptr || candidateDistanceSquared < bestDistanceSquared) {
+            bestObstacle = &obstacle;
+            bestDistanceSquared = candidateDistanceSquared;
+        }
+    }
+
+    return bestObstacle;
+}
+
+GameModel::Obstacle* GameModel::findPrimaryBlockingObstacleMutable(Vec2 from, Vec2 to, float padding)
+{
+    Obstacle* bestObstacle = nullptr;
+    float bestDistanceSquared = 0.0F;
+
+    for (Obstacle& obstacle : obstacles_) {
+        if (!obstacle.alive) {
+            continue;
+        }
+
         if (!lineIntersectsExpandedRect(from, to, obstacle.bounds, padding)) {
             continue;
         }
@@ -1176,6 +1210,20 @@ void GameModel::applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 tar
     }
 }
 
+void GameModel::damageObstacle(Obstacle& obstacle, int damage, Vec2 impactPosition, float effectRadius, ImpactEffectKind effectKind)
+{
+    if (!obstacle.alive || damage <= 0) {
+        return;
+    }
+
+    obstacle.health = std::max(0, obstacle.health - damage);
+    addImpactEffect(effectKind, impactPosition, effectRadius, obstacle.health > 0 ? 0.14F : 0.24F);
+    if (obstacle.health <= 0) {
+        obstacle.alive = false;
+        addImpactEffect(ImpactEffectKind::bossBurst, obstacle.bounds.center, std::max(obstacle.bounds.halfSize.x, obstacle.bounds.halfSize.y) * 1.1F, 0.28F);
+    }
+}
+
 void GameModel::updateBossShieldState()
 {
     for (Enemy& enemy : enemies_) {
@@ -1355,16 +1403,28 @@ void GameModel::updateEnemies(float deltaSeconds)
 
         Vec2 targetPosition = target->position;
         bool canSeeTarget = true;
+        const Obstacle* blockingObstacle = nullptr;
+        bool shouldBlindCharge = false;
         if (enemy.kind == EnemyKind::boss) {
             canSeeTarget = hasObstacleLineOfSight(enemy.position, target->position, 2.0F);
             if (canSeeTarget) {
+                enemy.hiddenSightLossSeconds = 0.0F;
                 enemy.trackedTargetPosition = target->position;
                 enemy.targetMemoryRemaining = 0.85F;
             } else {
+                enemy.hiddenSightLossSeconds += deltaSeconds;
+                blockingObstacle = findPrimaryBlockingObstacle(enemy.position, target->position, 2.0F);
                 const bool reachedTrackedPoint = distance(enemy.position, enemy.trackedTargetPosition) <= std::max(24.0F, enemy.radius * 0.8F);
                 const bool shouldRefreshHiddenTarget = enemy.targetMemoryRemaining <= 0.0F
                     || reachedTrackedPoint
                     || (enemy.stuckSeconds > 0.65F && enemy.targetMemoryRemaining <= 0.12F);
+                if (blockingObstacle != nullptr
+                    && enemy.hiddenSightLossSeconds >= config_.bossBlindChargeDelay
+                    && enemy.chargeCooldownRemaining <= 0.0F
+                    && distance(enemy.position, target->position) >= config_.bossChargeMinDistance * 0.75F
+                    && randomFloat(0.0F, 1.0F) <= config_.bossBlindChargeChance) {
+                    shouldBlindCharge = true;
+                }
                 if (shouldRefreshHiddenTarget) {
                     enemy.trackedTargetPosition = chooseBossSearchTarget(enemy, target->position);
                     enemy.targetMemoryRemaining = 0.7F;
@@ -1398,15 +1458,49 @@ void GameModel::updateEnemies(float deltaSeconds)
 
             if (enemy.chargeRemaining > 0.0F) {
                 const Vec2 previousPosition = enemy.position;
+                const float attemptedDistance = config_.bossChargeSpeed * deltaSeconds;
                 enemy.position = moveWithObstacleCollisions(
                     enemy.position,
-                    enemy.chargeDirection * (config_.bossChargeSpeed * deltaSeconds),
+                    enemy.chargeDirection * attemptedDistance,
                     enemy.radius);
                 const float movedDistance = distance(previousPosition, enemy.position);
-                if (movedDistance < config_.bossChargeSpeed * deltaSeconds * 0.45F) {
+                if (movedDistance < attemptedDistance * 0.45F) {
+                    Obstacle* blockingChargeObstacle = findPrimaryBlockingObstacleMutable(
+                        previousPosition,
+                        previousPosition + enemy.chargeDirection * attemptedDistance,
+                        enemy.radius);
+                    if (blockingChargeObstacle == nullptr) {
+                        float bestDistanceSquared = (enemy.radius + 14.0F) * (enemy.radius + 14.0F);
+                        for (Obstacle& obstacle : obstacles_) {
+                            if (!obstacle.alive) {
+                                continue;
+                            }
+
+                            const float candidateDistanceSquared = distanceSquared(enemy.position, closestPointInRect(enemy.position, obstacle.bounds));
+                            if (candidateDistanceSquared <= bestDistanceSquared) {
+                                bestDistanceSquared = candidateDistanceSquared;
+                                blockingChargeObstacle = &obstacle;
+                            }
+                        }
+                    }
+
+                    if (blockingChargeObstacle != nullptr) {
+                        damageObstacle(
+                            *blockingChargeObstacle,
+                            config_.bossChargeObstacleDamage,
+                            closestPointInRect(enemy.position + enemy.chargeDirection * enemy.radius, blockingChargeObstacle->bounds),
+                            enemy.radius * 1.1F,
+                            ImpactEffectKind::bossBurst);
+                    }
                     enemy.chargeRemaining = 0.0F;
                     enemy.navigationBias *= -1.0F;
                 }
+                allowMovement = false;
+                break;
+            }
+
+            if (!canSeeTarget && shouldBlindCharge) {
+                startBossCharge(enemy, normalized(target->position - enemy.position));
                 allowMovement = false;
                 break;
             }
@@ -1502,8 +1596,24 @@ void GameModel::updateProjectiles(float deltaSeconds)
             && projectile.position.y >= 0.0F
             && projectile.position.y <= config_.arenaHeight;
 
-        if (!insideArena || projectile.lifetimeRemaining <= 0.0F || overlapsAnyObstacle(projectile.position, projectile.radius)) {
+        if (!insideArena || projectile.lifetimeRemaining <= 0.0F) {
             projectile.alive = false;
+            continue;
+        }
+
+        for (Obstacle& obstacle : obstacles_) {
+            if (!obstacle.alive || !overlapsRect(projectile.position, projectile.radius, obstacle.bounds)) {
+                continue;
+            }
+
+            damageObstacle(
+                obstacle,
+                config_.projectileObstacleDamage,
+                projectile.position,
+                projectile.radius * 2.0F,
+                projectile.hostileToPlayers && projectile.sourceKind == EnemyKind::boss ? ImpactEffectKind::bossBurst : ImpactEffectKind::archerHit);
+            projectile.alive = false;
+            break;
         }
     }
 }
@@ -1721,6 +1831,10 @@ void GameModel::processFinaleContacts()
 
 void GameModel::removeDeadEntities()
 {
+    obstacles_.erase(
+        std::remove_if(obstacles_.begin(), obstacles_.end(), [](const Obstacle& obstacle) { return !obstacle.alive; }),
+        obstacles_.end());
+
     enemies_.erase(
         std::remove_if(enemies_.begin(), enemies_.end(), [](const Enemy& enemy) { return !enemy.alive; }),
         enemies_.end());
@@ -1861,10 +1975,16 @@ void GameModel::syncSnapshot()
     }
 
     for (const Obstacle& obstacle : obstacles_) {
+        if (!obstacle.alive) {
+            continue;
+        }
+
         snapshot_.obstacles.push_back(ObstacleSnapshot {
             .id = obstacle.id,
             .center = obstacle.bounds.center,
             .halfSize = obstacle.bounds.halfSize,
+            .health = obstacle.health,
+            .maxHealth = obstacle.maxHealth,
         });
     }
 

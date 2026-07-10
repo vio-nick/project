@@ -275,15 +275,25 @@ void GameWidget::paintEvent(QPaintEvent* event)
             obstacle.halfSize.x * 2.0F,
             obstacle.halfSize.y * 2.0F);
         const QRectF shadowRect = obstacleRect.translated(6.0, 6.0);
+        const float durability = obstacle.maxHealth > 0
+            ? std::clamp(static_cast<float>(obstacle.health) / static_cast<float>(obstacle.maxHealth), 0.0F, 1.0F)
+            : 1.0F;
 
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(10, 14, 18, 95));
         painter.drawRoundedRect(shadowRect, 10.0, 10.0);
 
-        painter.setBrush(QColor(86, 96, 104));
+        painter.setBrush(QColor(
+            static_cast<int>(64 + durability * 32.0F),
+            static_cast<int>(72 + durability * 24.0F),
+            static_cast<int>(78 + durability * 26.0F)));
         painter.drawRoundedRect(obstacleRect, 10.0, 10.0);
 
-        painter.setBrush(QColor(125, 136, 145, 190));
+        painter.setBrush(QColor(
+            static_cast<int>(98 + durability * 30.0F),
+            static_cast<int>(108 + durability * 28.0F),
+            static_cast<int>(116 + durability * 29.0F),
+            190));
         painter.drawRoundedRect(
             QRectF(obstacleRect.x() + 6.0, obstacleRect.y() + 6.0, obstacleRect.width() - 12.0, std::max(10.0, obstacleRect.height() * 0.32)),
             7.0,
@@ -291,6 +301,25 @@ void GameWidget::paintEvent(QPaintEvent* event)
 
         painter.setPen(QPen(QColor(148, 161, 172, 140), 1.5));
         painter.drawRoundedRect(obstacleRect.adjusted(1.0, 1.0, -1.0, -1.0), 10.0, 10.0);
+
+        if (durability < 0.8F) {
+            painter.setPen(QPen(QColor(34, 40, 48, 170), 2.0));
+            painter.drawLine(
+                QPointF(obstacleRect.center().x() - obstacleRect.width() * 0.18, obstacleRect.y() + obstacleRect.height() * 0.22),
+                QPointF(obstacleRect.center().x() + obstacleRect.width() * 0.08, obstacleRect.y() + obstacleRect.height() * 0.6));
+        }
+        if (durability < 0.55F) {
+            painter.setPen(QPen(QColor(22, 28, 34, 190), 2.0));
+            painter.drawLine(
+                QPointF(obstacleRect.x() + obstacleRect.width() * 0.68, obstacleRect.y() + obstacleRect.height() * 0.18),
+                QPointF(obstacleRect.x() + obstacleRect.width() * 0.52, obstacleRect.y() + obstacleRect.height() * 0.75));
+        }
+        if (durability < 0.35F) {
+            painter.setPen(QPen(QColor(18, 22, 28, 210), 2.2));
+            painter.drawLine(
+                QPointF(obstacleRect.x() + obstacleRect.width() * 0.28, obstacleRect.y() + obstacleRect.height() * 0.72),
+                QPointF(obstacleRect.x() + obstacleRect.width() * 0.74, obstacleRect.y() + obstacleRect.height() * 0.4));
+        }
     }
 
     for (const PickupSnapshot& pickup : snapshot.pickups) {

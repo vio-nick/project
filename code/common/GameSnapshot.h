@@ -55,6 +55,8 @@ struct ObstacleSnapshot {
     int id {0};
     Vec2 center {};
     Vec2 halfSize {};
+    int health {0};
+    int maxHealth {0};
 };
 
 struct ImpactEffectSnapshot {

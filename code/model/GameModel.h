@@ -75,6 +75,7 @@ private:
         float targetMemoryRemaining {0.0F};
         float navigationBias {1.0F};
         float stuckSeconds {0.0F};
+        float hiddenSightLossSeconds {0.0F};
         int bossThresholdsTriggered {0};
         bool entranceBurstPending {false};
         bool summonShieldActive {false};
@@ -99,6 +100,9 @@ private:
     struct Obstacle {
         int id {0};
         ObstacleRect bounds {};
+        int health {0};
+        int maxHealth {0};
+        bool alive {true};
     };
 
     struct Pickup {
@@ -149,9 +153,11 @@ private:
     void updateBossShieldState();
     bool hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding = 0.0F) const;
     const Obstacle* findPrimaryBlockingObstacle(Vec2 from, Vec2 to, float padding = 0.0F) const;
+    Obstacle* findPrimaryBlockingObstacleMutable(Vec2 from, Vec2 to, float padding = 0.0F);
     Vec2 chooseBossSearchTarget(const Enemy& enemy, Vec2 targetPosition) const;
     Vec2 chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance) const;
     void applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance, float deltaSeconds);
+    void damageObstacle(Obstacle& obstacle, int damage, Vec2 impactPosition, float effectRadius, ImpactEffectKind effectKind);
     void updatePlayers(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);

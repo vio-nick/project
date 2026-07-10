@@ -129,6 +129,46 @@ void testObstacleBlocksProjectilesBeforeTheyReachEnemies()
     require(model.snapshot().projectiles.empty(), "projectile should be consumed by the obstacle instead of lingering");
 }
 
+void testRepeatedProjectilesCanBreakObstacle()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.obstacleMaxHealth = 7;
+    config.projectileObstacleDamage = 1;
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.playerFireCooldown = 0.05F;
+    config.projectileSpeed = 320.0F;
+    config.projectileLifetime = 2.4F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.warriorMoveSpeed = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {60.0F, 80.0F});
+    model.spawnEnemy({240.0F, 80.0F}, EnemyKind::warrior);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}});
+
+    for (int i = 0; i < 150; ++i) {
+        model.tick(0.05F);
+    }
+
+    const int remainingObstacleHealth = model.snapshot().obstacles.empty() ? -1 : model.snapshot().obstacles.front().health;
+    require(
+        model.snapshot().obstacles.size() < 4U,
+        "repeated projectile pressure should eventually break at least the blocking cover, obstacle count="
+            + std::to_string(model.snapshot().obstacles.size())
+            + ", first obstacle health="
+            + std::to_string(remainingObstacleHealth)
+            + ", enemy count="
+            + std::to_string(model.snapshot().enemies.size())
+            + ", projectile count="
+            + std::to_string(model.snapshot().projectiles.size()));
+    require(model.snapshot().enemies.empty(), "once the wall breaks, later shots should be able to kill the enemy behind it");
+}
+
 void testBossDoesNotFireThroughCoverWithoutLineOfSight()
 {
     GameConfig config {};
@@ -201,6 +241,49 @@ void testBossDoesNotChargeThroughCoverWithoutLineOfSight()
     });
     require(bossIt != model.snapshot().enemies.end(), "boss should exist for charge line-of-sight test");
     require(!bossIt->charging, "boss should not start a charge through cover without line of sight");
+}
+
+void testBossChargeCanBreakObstacle()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.obstacleMaxHealth = 8;
+    config.bossChargeObstacleDamage = 4;
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 0.8F;
+    config.bossChargeDuration = 0.22F;
+    config.bossBlindChargeChance = 1.0F;
+    config.bossBlindChargeDelay = 0.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {240.0F, 80.0F});
+    model.spawnEnemy({60.0F, 80.0F}, EnemyKind::boss);
+
+    for (int i = 0; i < 160; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(
+        model.snapshot().obstacles.size() < 4U,
+        "repeated boss charges should be able to break a blocking wall, obstacle count="
+            + std::to_string(model.snapshot().obstacles.size())
+            + ", boss x="
+            + std::to_string(bossIt != model.snapshot().enemies.end() ? bossIt->position.x : -1.0F)
+            + ", boss charging="
+            + std::to_string(bossIt != model.snapshot().enemies.end() ? static_cast<int>(bossIt->charging) : -1));
 }
 
 void testWarriorNavigatesAroundCoverTowardPlayer()
@@ -416,6 +499,59 @@ void testBossSearchesWhenPlayerWaitsOnOppositeWallFace()
             + std::to_string(bossIt->position.y)
             + ")");
     require(finalDistance < initialDistance - 20.0F, "boss should reduce distance even if the hidden player stays still");
+}
+
+void testBossBlindChargeBreaksWallAndResumesPressure()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.obstacleMaxHealth = 8;
+    config.bossChargeObstacleDamage = 4;
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 52.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 0.8F;
+    config.bossChargeDuration = 0.22F;
+    config.bossBlindChargeChance = 1.0F;
+    config.bossBlindChargeDelay = 0.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {240.0F, 80.0F});
+    model.spawnEnemy({60.0F, 80.0F}, EnemyKind::boss);
+
+    const auto bossBefore = model.snapshot().enemies.front();
+    const auto survivorIt = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorIt != model.snapshot().players.end(), "blind-charge pressure test expects player two to exist");
+    const float initialDistance = shooter::distance(bossBefore.position, survivorIt->position);
+
+    for (int i = 0; i < 180; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "blind-charge pressure test expects the boss to remain alive");
+    const auto survivorAfter = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorAfter != model.snapshot().players.end(), "blind-charge pressure test expects player two to remain available");
+    const float finalDistance = shooter::distance(bossIt->position, survivorAfter->position);
+    require(
+        model.snapshot().obstacles.size() < 4U,
+        "boss should break at least the blocking wall after losing line of sight for long enough, obstacle count="
+            + std::to_string(model.snapshot().obstacles.size()));
+    require(finalDistance < initialDistance - 55.0F, "after breaking the wall, boss should resume applying pursuit pressure");
 }
 
 void testEnemyKillCreatesLevelUpPickup()
@@ -1225,12 +1361,15 @@ int main()
         {"default_arena_layout_creates_obstacles", testDefaultArenaLayoutCreatesObstacles},
         {"player_movement_stops_at_obstacle", testPlayerMovementStopsAtObstacle},
         {"obstacle_blocks_projectiles_before_they_reach_enemies", testObstacleBlocksProjectilesBeforeTheyReachEnemies},
+        {"repeated_projectiles_can_break_obstacle", testRepeatedProjectilesCanBreakObstacle},
         {"boss_does_not_fire_through_cover_without_line_of_sight", testBossDoesNotFireThroughCoverWithoutLineOfSight},
         {"boss_does_not_charge_through_cover_without_line_of_sight", testBossDoesNotChargeThroughCoverWithoutLineOfSight},
+        {"boss_charge_can_break_obstacle", testBossChargeCanBreakObstacle},
         {"warrior_navigates_around_cover_toward_player", testWarriorNavigatesAroundCoverTowardPlayer},
         {"boss_navigates_around_cover_without_stalling", testBossNavigatesAroundCoverWithoutStalling},
         {"boss_keeps_searching_around_obstacle_corner", testBossKeepsSearchingAroundObstacleCorner},
         {"boss_searches_when_player_waits_on_opposite_wall_face", testBossSearchesWhenPlayerWaitsOnOppositeWallFace},
+        {"boss_blind_charge_breaks_wall_and_resumes_pressure", testBossBlindChargeBreaksWallAndResumesPressure},
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_finale_transition_and_survivor_win", testBossToFinaleTransitionAndSurvivorWin},

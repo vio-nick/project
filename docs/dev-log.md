@@ -135,6 +135,46 @@
 
 - 当前方案仍属于局部避障增强，不是完整寻路；在现有四角掩体地图下应更稳定，但如果后续重新引入更复杂、连续的窄通道结构，仍建议补充 waypoint 或 navmesh 级别的导航层。
 
+### 可破坏障碍与 Boss 拆墙追击
+
+#### 已完成
+
+- 将默认地图中的障碍物改为可破坏对象，在 `Model / Snapshot / View` 中补充了障碍生命值数据，并在视图层加入了随耐久下降而增强的受损裂纹绘制。
+- 实现了子弹破坏墙体的基础规则：普通子弹会持续削减障碍耐久，默认约需 `7` 发左右才能打掉一块掩体。
+- 实现了 Boss 冲撞破墙：当冲撞被墙体拦停时，会对最近阻挡障碍结算更高的破坏伤害，默认约 `2` 次即可撞碎一块墙。
+- 调整了 Boss 丢失视野后的行为：当玩家被墙遮挡一段时间且冲撞冷却完毕时，Boss 会以一定概率主动发起“盲冲”拆墙，而不只是继续在墙边绕行或横移。
+- 补充了 `3` 个模型回归测试，覆盖“持续射击可拆墙”“Boss 冲撞可拆墙”“Boss 丢失视野后拆墙并恢复追击压力”三类场景。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 32 model tests.`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已执行 `cmake --build build-direct-run --target survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前障碍物仍是整块瞬时销毁，不包含分阶段碎块碰撞、掉落残骸或专门的碎墙音效；如果后续要继续强化反馈，可以再补局部破损贴图、碎片特效和更明确的音画提示。
+
+### 默认墙体耐久上调
+
+#### 已完成
+
+- 将默认墙体耐久从 `7` 提高到 `12`，让四块掩体在普通流程里不至于过早被玩家火力清空，更容易撑到 Boss 战阶段。
+- 保留了此前的拆墙思路：普通子弹仍然能慢慢磨掉墙体，但明显比之前更慢；Boss 冲撞依旧能在大约 `2` 到 `3` 次内撞开一块墙。
+- 将拆墙相关模型测试改为显式设置测试专用耐久值，避免真实默认平衡调整后把回归测试误伤成失败。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 32 model tests.`
+
+#### 已知限制
+
+- 当前只提高了默认墙体血量，没有针对不同墙体单独区分材质和耐久；如果后续想做更丰富的地图层次，可以再拆成“薄墙 / 厚墙 / Boss 专用可破坏墙”等不同档位。
+
 ## 2026-07-09
 
 ### Boss 战阶段重构
