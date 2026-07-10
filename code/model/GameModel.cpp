@@ -74,6 +74,11 @@ Vec2 rotateVector(const Vec2& value, float radians)
     };
 }
 
+float crossZ(const Vec2& lhs, const Vec2& rhs)
+{
+    return lhs.x * rhs.y - lhs.y * rhs.x;
+}
+
 }  // namespace
 
 GameModel::GameModel()
@@ -904,6 +909,181 @@ bool GameModel::hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding) const
     });
 }
 
+const GameModel::Obstacle* GameModel::findPrimaryBlockingObstacle(Vec2 from, Vec2 to, float padding) const
+{
+    const Obstacle* bestObstacle = nullptr;
+    float bestDistanceSquared = 0.0F;
+
+    for (const Obstacle& obstacle : obstacles_) {
+        if (!lineIntersectsExpandedRect(from, to, obstacle.bounds, padding)) {
+            continue;
+        }
+
+        const float candidateDistanceSquared = distanceSquared(from, closestPointInRect(from, obstacle.bounds));
+        if (bestObstacle == nullptr || candidateDistanceSquared < bestDistanceSquared) {
+            bestObstacle = &obstacle;
+            bestDistanceSquared = candidateDistanceSquared;
+        }
+    }
+
+    return bestObstacle;
+}
+
+Vec2 GameModel::chooseBossSearchTarget(const Enemy& enemy, Vec2 targetPosition) const
+{
+    const Vec2 toEnemy = normalized(enemy.position - targetPosition);
+    const Vec2 fallbackDirection = lengthSquared(toEnemy) <= kEpsilon ? Vec2 {-1.0F, 0.0F} : toEnemy;
+    const float preferredSign = enemy.navigationBias >= 0.0F ? 1.0F : -1.0F;
+    const float baseRadius = std::max(enemy.radius * 2.0F, 64.0F);
+    const Vec2 pursuitDirection = normalized(targetPosition - enemy.position);
+    const float angleOffsets[] {
+        1.5707963F * preferredSign,
+        1.0471976F * preferredSign,
+        2.0943951F * preferredSign,
+        -1.5707963F * preferredSign,
+        -1.0471976F * preferredSign,
+        -2.0943951F * preferredSign,
+        0.0F,
+        3.1415926F,
+    };
+
+    float bestScore = -1000000.0F;
+    Vec2 bestPosition = clampToArena(targetPosition, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    const auto tryStableCornerCandidate = [&](Vec2 candidate) -> std::optional<Vec2> {
+        candidate = clampToArena(candidate, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+        const Vec2 resolvedCandidate = resolveObstacleCollisions(candidate, enemy.radius);
+        if (distance(candidate, resolvedCandidate) > enemy.radius * 0.8F) {
+            return std::nullopt;
+        }
+
+        if (!hasObstacleLineOfSight(enemy.position, resolvedCandidate, 2.0F)) {
+            return std::nullopt;
+        }
+
+        const Vec2 candidateDirection = normalized(resolvedCandidate - enemy.position);
+        if (dot(candidateDirection, pursuitDirection) < 0.15F) {
+            return std::nullopt;
+        }
+
+        return resolvedCandidate;
+    };
+
+    const auto considerCandidate = [&](Vec2 candidate, float structuralBonus, bool requireVisibleFromEnemy) {
+        candidate = clampToArena(candidate, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+        const Vec2 resolvedCandidate = resolveObstacleCollisions(candidate, enemy.radius);
+        const float repositionDistance = distance(candidate, resolvedCandidate);
+        if (repositionDistance > enemy.radius * 0.8F) {
+            return;
+        }
+
+        const bool candidateSeesTarget = hasObstacleLineOfSight(resolvedCandidate, targetPosition, 2.0F);
+        const bool enemySeesCandidate = hasObstacleLineOfSight(enemy.position, resolvedCandidate, 2.0F);
+        if (requireVisibleFromEnemy && !enemySeesCandidate) {
+            return;
+        }
+
+        const float candidateDistance = distance(enemy.position, resolvedCandidate);
+        const float targetDistance = distance(resolvedCandidate, targetPosition);
+        const float continuityBonus = std::max(0.0F, baseRadius - distance(resolvedCandidate, enemy.trackedTargetPosition)) * 0.35F;
+        const Vec2 candidateDirection = normalized(resolvedCandidate - enemy.position);
+        const float pursuitAlignment = dot(candidateDirection, pursuitDirection);
+        if (requireVisibleFromEnemy && pursuitAlignment < 0.15F) {
+            return;
+        }
+
+        const float sidePreferenceBonus = requireVisibleFromEnemy
+            ? 0.0F
+            : (crossZ(pursuitDirection, candidateDirection) * preferredSign >= -0.02F ? 18.0F : -10.0F);
+        const float score = (candidateSeesTarget ? 220.0F : 0.0F)
+            + (enemySeesCandidate ? 35.0F : 0.0F)
+            + continuityBonus
+            + sidePreferenceBonus
+            + structuralBonus
+            + pursuitAlignment * 26.0F
+            - candidateDistance * 0.9F
+            - targetDistance * 0.45F;
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestPosition = resolvedCandidate;
+        }
+    };
+
+    if (const Obstacle* blockingObstacle = findPrimaryBlockingObstacle(enemy.position, targetPosition, 2.0F);
+        blockingObstacle != nullptr) {
+        const float clearance = enemy.radius + 14.0F;
+        const float minX = blockingObstacle->bounds.center.x - blockingObstacle->bounds.halfSize.x;
+        const float maxX = blockingObstacle->bounds.center.x + blockingObstacle->bounds.halfSize.x;
+        const float minY = blockingObstacle->bounds.center.y - blockingObstacle->bounds.halfSize.y;
+        const float maxY = blockingObstacle->bounds.center.y + blockingObstacle->bounds.halfSize.y;
+        const bool enemyOnLeft = enemy.position.x <= blockingObstacle->bounds.center.x;
+        const bool enemyOnTop = enemy.position.y <= blockingObstacle->bounds.center.y;
+        const bool targetOnLeft = targetPosition.x <= blockingObstacle->bounds.center.x;
+        const bool targetOnTop = targetPosition.y <= blockingObstacle->bounds.center.y;
+        const float targetSideX = (targetPosition.x - blockingObstacle->bounds.center.x) * preferredSign;
+        const float targetSideY = (targetPosition.y - blockingObstacle->bounds.center.y) * preferredSign;
+        const auto cornerPosition = [&](bool useLeftSide, bool useTopSide) {
+            return Vec2 {
+                useLeftSide ? minX - clearance : maxX + clearance,
+                useTopSide ? minY - clearance : maxY + clearance,
+            };
+        };
+
+        const std::array<Vec2, 4> preferredCorners {
+            cornerPosition(enemyOnLeft, targetOnTop),
+            cornerPosition(targetOnLeft, enemyOnTop),
+            cornerPosition(enemyOnLeft, enemyOnTop),
+            cornerPosition(targetOnLeft, targetOnTop),
+        };
+
+        for (const Vec2& candidate : preferredCorners) {
+            if (const std::optional<Vec2> stableCorner = tryStableCornerCandidate(candidate); stableCorner.has_value()) {
+                return *stableCorner;
+            }
+        }
+
+        considerCandidate({minX - clearance, minY - clearance},
+            (targetPosition.x < blockingObstacle->bounds.center.x ? 22.0F : 0.0F)
+                + (targetPosition.y < blockingObstacle->bounds.center.y ? 22.0F : 0.0F)
+                + (targetSideX <= 0.0F ? 6.0F : 0.0F)
+                + (targetSideY <= 0.0F ? 6.0F : 0.0F),
+            true);
+        considerCandidate({maxX + clearance, minY - clearance},
+            (targetPosition.x > blockingObstacle->bounds.center.x ? 22.0F : 0.0F)
+                + (targetPosition.y < blockingObstacle->bounds.center.y ? 22.0F : 0.0F)
+                + (targetSideX >= 0.0F ? 6.0F : 0.0F)
+                + (targetSideY <= 0.0F ? 6.0F : 0.0F),
+            true);
+        considerCandidate({minX - clearance, maxY + clearance},
+            (targetPosition.x < blockingObstacle->bounds.center.x ? 22.0F : 0.0F)
+                + (targetPosition.y > blockingObstacle->bounds.center.y ? 22.0F : 0.0F)
+                + (targetSideX <= 0.0F ? 6.0F : 0.0F)
+                + (targetSideY >= 0.0F ? 6.0F : 0.0F),
+            true);
+        considerCandidate({maxX + clearance, maxY + clearance},
+            (targetPosition.x > blockingObstacle->bounds.center.x ? 22.0F : 0.0F)
+                + (targetPosition.y > blockingObstacle->bounds.center.y ? 22.0F : 0.0F)
+                + (targetSideX >= 0.0F ? 6.0F : 0.0F)
+                + (targetSideY >= 0.0F ? 6.0F : 0.0F),
+            true);
+
+        if (bestScore > -1000000.0F / 2.0F) {
+            return bestPosition;
+        }
+    }
+
+    for (float angleOffset : angleOffsets) {
+        const Vec2 candidateDirection = normalized(rotateVector(fallbackDirection, angleOffset));
+        if (lengthSquared(candidateDirection) <= kEpsilon) {
+            continue;
+        }
+
+        considerCandidate(targetPosition + candidateDirection * baseRadius, -std::abs(angleOffset) * 6.0F, false);
+    }
+
+    return bestPosition;
+}
+
 Vec2 GameModel::chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance) const
 {
     if (lengthSquared(desiredDirection) <= kEpsilon || moveDistance <= 0.0F) {
@@ -950,7 +1130,13 @@ Vec2 GameModel::chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDir
         const float directionalAlignment = dot(actualDirection, desiredDirection);
         const float targetProgress = distance(enemy.position, targetPosition) - distance(candidatePosition, targetPosition);
         const float moveRatio = movedDistance / moveDistance;
-        const float score = targetProgress + directionalAlignment * moveDistance * 0.35F + moveRatio * moveDistance * 0.2F - std::abs(angleOffset) * 3.0F;
+        const float lateralTurn = crossZ(desiredDirection, actualDirection);
+        const float sidePreferenceBonus = lateralTurn * preferredSign >= -0.02F ? moveDistance * 0.18F : -moveDistance * 0.12F;
+        const float score = targetProgress
+            + directionalAlignment * moveDistance * 0.35F
+            + moveRatio * moveDistance * 0.2F
+            + sidePreferenceBonus
+            - std::abs(angleOffset) * 3.0F;
 
         if (score > bestScore) {
             bestScore = score;
@@ -977,10 +1163,13 @@ void GameModel::applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 tar
         enemy.stuckSeconds += deltaSeconds;
     } else {
         enemy.stuckSeconds = 0.0F;
-        enemy.navigationBias = movementDirection.y >= 0.0F ? 1.0F : -1.0F;
+        const float lateralTurn = crossZ(normalized(desiredDirection), normalized(movementDirection));
+        if (std::abs(lateralTurn) >= 0.12F) {
+            enemy.navigationBias = lateralTurn >= 0.0F ? 1.0F : -1.0F;
+        }
     }
 
-    const float stuckFlipThreshold = enemy.kind == EnemyKind::boss ? 0.2F : 0.35F;
+    const float stuckFlipThreshold = enemy.kind == EnemyKind::boss ? 0.45F : 0.35F;
     if (enemy.stuckSeconds >= stuckFlipThreshold) {
         enemy.navigationBias *= -1.0F;
         enemy.stuckSeconds = 0.0F;
@@ -1173,21 +1362,12 @@ void GameModel::updateEnemies(float deltaSeconds)
                 enemy.targetMemoryRemaining = 0.85F;
             } else {
                 const bool reachedTrackedPoint = distance(enemy.position, enemy.trackedTargetPosition) <= std::max(24.0F, enemy.radius * 0.8F);
-                const bool shouldRefreshHiddenTarget = enemy.targetMemoryRemaining <= 0.0F || reachedTrackedPoint || enemy.stuckSeconds > 0.15F;
+                const bool shouldRefreshHiddenTarget = enemy.targetMemoryRemaining <= 0.0F
+                    || reachedTrackedPoint
+                    || (enemy.stuckSeconds > 0.65F && enemy.targetMemoryRemaining <= 0.12F);
                 if (shouldRefreshHiddenTarget) {
-                    const Vec2 hiddenDirection = normalized(target->position - enemy.position);
-                    Vec2 sideDirection {-hiddenDirection.y, hiddenDirection.x};
-                    if (lengthSquared(sideDirection) <= kEpsilon) {
-                        sideDirection = {0.0F, 1.0F};
-                    }
-
-                    const float sideOffset = std::min(56.0F, std::max(enemy.radius * 0.9F, distance(enemy.position, target->position) * 0.18F));
-                    enemy.trackedTargetPosition = clampToArena(
-                        target->position + sideDirection * (enemy.navigationBias * sideOffset),
-                        enemy.radius,
-                        config_.arenaWidth,
-                        config_.arenaHeight);
-                    enemy.targetMemoryRemaining = 0.25F;
+                    enemy.trackedTargetPosition = chooseBossSearchTarget(enemy, target->position);
+                    enemy.targetMemoryRemaining = 0.7F;
                 }
                 targetPosition = enemy.trackedTargetPosition;
             }

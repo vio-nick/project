@@ -90,6 +90,51 @@
 
 - 当前 Boss 在失去视线后仍然会根据搜索目标选择一侧尝试包抄，因此压迫感还在；如果后续仍觉得过强，可以继续缩短隐藏状态下的目标记忆时间，或进一步减小侧向偏移幅度。
 
+### Boss 丢失视野后的主动搜索增强
+
+#### 已完成
+
+- 调整了 Boss 在掩体遮挡状态下的搜索目标生成方式，不再只依赖单一短距离记忆点。
+- 新增围绕玩家周边的多个候选搜索点采样，并结合当前绕行偏好选择更适合的搜索目标，使 Boss 在玩家静止躲在墙另一面时也会继续主动搜寻。
+- 保留了此前的限制：Boss 在丢失视线时仍不会直接透视开火、透视冲锋或实时锁定玩家当前位置。
+- 新增“玩家静止在墙体另一面时 Boss 仍继续搜索”的模型回归测试。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已重新构建 `survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前 Boss 的搜索仍然属于局部策略，不是完整寻路；如果后续地图继续增加复杂墙体结构，建议补充更明确的导航层而不是继续堆局部规则。
+
+### Boss 墙角抖动与卡角修正
+
+#### 已完成
+
+- 修正了 Boss 绕障偏好的更新方式，不再根据世界坐标中的上下方向切换偏好，而是改为依据“相对当前追击方向的左绕/右绕”来保持同一侧绕行。
+- 调整了隐藏目标搜索的稳定性：Boss 在失去视野后会更久地保持当前搜索点，避免在墙角附近因为轻微碰撞就连续换边、来回抖动。
+- 强化了搜索点选择的连续性，给与当前搜索路线更接近的候选点更高权重，降低 Boss 在同一障碍物角落反复折返的概率。
+- 适度放宽了 Boss 触发“卡住后翻边”的阈值，减少刚碰墙就立即反向，导致原地抖动的问题。
+- 在此基础上继续将隐藏追踪改为“先识别实际挡住 Boss 与玩家之间的那块墙，再优先选择稳定的外角作为绕行点”，避免 Boss 在墙另一侧左右横移。
+- 进一步把首段绕墙改为固定优先级的稳定角点，而不是每帧重新做局部竞争打分，降低了 Boss 与玩家同时静止、或 Boss 贴着墙面来回挪动的概率。
+- 补强了两类模型回归场景：Boss 在掩体拐角持续推进，以及玩家静止躲在墙另一侧时 Boss 仍会主动完成绕行搜索。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 29 model tests.`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前方案仍属于局部避障增强，不是完整寻路；在现有四角掩体地图下应更稳定，但如果后续重新引入更复杂、连续的窄通道结构，仍建议补充 waypoint 或 navmesh 级别的导航层。
+
 ## 2026-07-09
 
 ### Boss 战阶段重构

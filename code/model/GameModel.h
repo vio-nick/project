@@ -148,6 +148,8 @@ private:
     void startBossCharge(Enemy& enemy, const Vec2& direction);
     void updateBossShieldState();
     bool hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding = 0.0F) const;
+    const Obstacle* findPrimaryBlockingObstacle(Vec2 from, Vec2 to, float padding = 0.0F) const;
+    Vec2 chooseBossSearchTarget(const Enemy& enemy, Vec2 targetPosition) const;
     Vec2 chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance) const;
     void applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance, float deltaSeconds);
     void updatePlayers(float deltaSeconds);

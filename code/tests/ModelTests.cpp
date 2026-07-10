@@ -356,9 +356,66 @@ void testBossKeepsSearchingAroundObstacleCorner()
     });
     require(survivorAfter != model.snapshot().players.end(), "corner search test expects player two to remain available");
     const float finalDistance = shooter::distance(bossIt->position, survivorAfter->position);
-    require(bossIt->position.x > 105.0F, "boss should keep moving around the obstacle corner instead of freezing, actual x=" + std::to_string(bossIt->position.x));
-    require(bossIt->position.y > 60.0F, "boss should descend past the corner while searching, actual y=" + std::to_string(bossIt->position.y));
+    require(
+        bossIt->position.y > 118.0F,
+        "boss should commit to a real corner wrap instead of lingering near the obstacle face, actual position=("
+            + std::to_string(bossIt->position.x)
+            + ", "
+            + std::to_string(bossIt->position.y)
+            + ")");
     require(finalDistance < initialDistance - 45.0F, "boss should still make pursuit progress around the hidden corner");
+}
+
+void testBossSearchesWhenPlayerWaitsOnOppositeWallFace()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 88.0F;
+    config.bossRadius = 30.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {140.0F, 160.0F});
+    model.spawnEnemy({60.0F, 70.0F}, EnemyKind::boss);
+
+    const auto bossBefore = model.snapshot().enemies.front();
+    const auto survivorIt = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorIt != model.snapshot().players.end(), "opposite-face search test expects player two to exist");
+    const float initialDistance = shooter::distance(bossBefore.position, survivorIt->position);
+
+    for (int i = 0; i < 120; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "opposite-face search test expects the boss to remain alive");
+    const auto survivorAfter = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorAfter != model.snapshot().players.end(), "opposite-face search test expects player two to remain available");
+    const float finalDistance = shooter::distance(bossIt->position, survivorAfter->position);
+    require(
+        bossIt->position.y > 112.0F,
+        "boss should push around the obstacle corner instead of only sliding along the wall face, actual position=("
+            + std::to_string(bossIt->position.x)
+            + ", "
+            + std::to_string(bossIt->position.y)
+            + ")");
+    require(finalDistance < initialDistance - 20.0F, "boss should reduce distance even if the hidden player stays still");
 }
 
 void testEnemyKillCreatesLevelUpPickup()
@@ -1173,6 +1230,7 @@ int main()
         {"warrior_navigates_around_cover_toward_player", testWarriorNavigatesAroundCoverTowardPlayer},
         {"boss_navigates_around_cover_without_stalling", testBossNavigatesAroundCoverWithoutStalling},
         {"boss_keeps_searching_around_obstacle_corner", testBossKeepsSearchingAroundObstacleCorner},
+        {"boss_searches_when_player_waits_on_opposite_wall_face", testBossSearchesWhenPlayerWaitsOnOppositeWallFace},
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_finale_transition_and_survivor_win", testBossToFinaleTransitionAndSurvivorWin},
