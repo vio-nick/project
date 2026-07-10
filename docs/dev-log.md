@@ -47,6 +47,49 @@
 
 - 当前 Boss 在失去视线后仍会按较低频率推进到搜索点，因此仍保留一定压迫感；如果后续希望进一步降低难度，可以继续缩短记忆时间，或让搜索点带更大的随机偏移。
 
+### 默认地图简化为四角掩体
+
+#### 已完成
+
+- 将默认地图从中部多块掩体布局调整为“四角各一块掩体”的简化方案，移除了中路和中部区域容易形成 Boss 卡位的狭窄缝隙。
+- 保留中央开阔战斗区，减少玩家利用双墙夹缝无风险消耗 Boss 的情况，同时继续保留四角绕掩体和躲弹幕的基础战术空间。
+- 将依赖旧中部掩体坐标的模型测试统一迁移到新的四角布局，包括玩家撞墙、子弹拦截、Boss 视线判定以及普通敌人与 Boss 的绕障推进测试。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 27 model tests.`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已重新构建 `survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前四角掩体布局更适合 Boss 战稳定性，但地图的局部变化会比之前少一些；如果后续想增加地形层次，建议优先加大块掩体或危险区，而不是重新引入中路窄缝。
+
+### Boss 隔角搜索修正
+
+#### 已完成
+
+- 调整了 Boss 在失去视线后的搜索目标刷新策略，不再只朝当前朝向前方推进一个很短的搜索点。
+- 改为在隔墙状态下按较低频率刷新“带侧向偏移的搜索目标”，让 Boss 能在墙角和掩体拐角附近继续尝试绕行，而不是必须等玩家重新进入视野才恢复移动。
+- 保留了此前对 Boss 视线的限制：隔墙时仍不会直接远程开火、直接冲锋或依靠实时透视逐帧锁定玩家当前位置。
+- 新增“Boss 在障碍物拐角附近保持搜索推进”的模型回归测试。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 28 model tests.`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已重新构建 `survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前 Boss 在失去视线后仍然会根据搜索目标选择一侧尝试包抄，因此压迫感还在；如果后续仍觉得过强，可以继续缩短隐藏状态下的目标记忆时间，或进一步减小侧向偏移幅度。
+
 ## 2026-07-09
 
 ### Boss 战阶段重构

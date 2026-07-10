@@ -368,12 +368,11 @@ void GameModel::initializeDefaultObstacles()
         });
     };
 
-    addObstacle({config_.arenaWidth * 0.32F, config_.arenaHeight * 0.40F}, {config_.arenaWidth * 0.07F, config_.arenaHeight * 0.035F});
-    addObstacle({config_.arenaWidth * 0.68F, config_.arenaHeight * 0.60F}, {config_.arenaWidth * 0.07F, config_.arenaHeight * 0.035F});
-    addObstacle({config_.arenaWidth * 0.50F, config_.arenaHeight * 0.26F}, {config_.arenaWidth * 0.045F, config_.arenaHeight * 0.09F});
-    addObstacle({config_.arenaWidth * 0.50F, config_.arenaHeight * 0.74F}, {config_.arenaWidth * 0.045F, config_.arenaHeight * 0.09F});
-    addObstacle({config_.arenaWidth * 0.22F, config_.arenaHeight * 0.74F}, {config_.arenaWidth * 0.035F, config_.arenaHeight * 0.055F});
-    addObstacle({config_.arenaWidth * 0.78F, config_.arenaHeight * 0.26F}, {config_.arenaWidth * 0.035F, config_.arenaHeight * 0.055F});
+    const Vec2 obstacleHalfSize {config_.arenaWidth * 0.05F, config_.arenaHeight * 0.09F};
+    addObstacle({config_.arenaWidth * 0.22F, config_.arenaHeight * 0.22F}, obstacleHalfSize);
+    addObstacle({config_.arenaWidth * 0.78F, config_.arenaHeight * 0.22F}, obstacleHalfSize);
+    addObstacle({config_.arenaWidth * 0.22F, config_.arenaHeight * 0.78F}, obstacleHalfSize);
+    addObstacle({config_.arenaWidth * 0.78F, config_.arenaHeight * 0.78F}, obstacleHalfSize);
 }
 
 Vec2 GameModel::resolveObstacleCollisions(Vec2 position, float radius) const
@@ -1172,13 +1171,24 @@ void GameModel::updateEnemies(float deltaSeconds)
             if (canSeeTarget) {
                 enemy.trackedTargetPosition = target->position;
                 enemy.targetMemoryRemaining = 0.85F;
-            } else if (enemy.targetMemoryRemaining > 0.0F) {
-                targetPosition = enemy.trackedTargetPosition;
             } else {
-                const Vec2 searchDirection = normalized(target->position - enemy.position);
-                const float searchDistance = std::min(72.0F, distance(enemy.position, target->position));
-                enemy.trackedTargetPosition = enemy.position + searchDirection * searchDistance;
-                enemy.targetMemoryRemaining = 0.45F;
+                const bool reachedTrackedPoint = distance(enemy.position, enemy.trackedTargetPosition) <= std::max(24.0F, enemy.radius * 0.8F);
+                const bool shouldRefreshHiddenTarget = enemy.targetMemoryRemaining <= 0.0F || reachedTrackedPoint || enemy.stuckSeconds > 0.15F;
+                if (shouldRefreshHiddenTarget) {
+                    const Vec2 hiddenDirection = normalized(target->position - enemy.position);
+                    Vec2 sideDirection {-hiddenDirection.y, hiddenDirection.x};
+                    if (lengthSquared(sideDirection) <= kEpsilon) {
+                        sideDirection = {0.0F, 1.0F};
+                    }
+
+                    const float sideOffset = std::min(56.0F, std::max(enemy.radius * 0.9F, distance(enemy.position, target->position) * 0.18F));
+                    enemy.trackedTargetPosition = clampToArena(
+                        target->position + sideDirection * (enemy.navigationBias * sideOffset),
+                        enemy.radius,
+                        config_.arenaWidth,
+                        config_.arenaHeight);
+                    enemy.targetMemoryRemaining = 0.25F;
+                }
                 targetPosition = enemy.trackedTargetPosition;
             }
         }
