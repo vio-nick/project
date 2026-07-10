@@ -63,6 +63,242 @@ void testPlayerMovementAndClamp()
         "player must remain inside arena, actual x=" + std::to_string(afterClamp.position.x));
 }
 
+void testDefaultArenaLayoutCreatesObstacles()
+{
+    GameConfig config {};
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+
+    GameModel model(config);
+    require(model.snapshot().obstacles.size() == 6U, "default arena should expose six obstacle snapshots");
+
+    const auto& firstObstacle = model.snapshot().obstacles.front();
+    require(nearlyEqual(firstObstacle.center.x, config.arenaWidth * 0.32F), "west cover x position should match the default layout");
+    require(nearlyEqual(firstObstacle.center.y, config.arenaHeight * 0.40F), "west cover y position should match the default layout");
+}
+
+void testPlayerMovementStopsAtObstacle()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.playerMoveSpeed = 140.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {120.0F, 144.0F});
+    model.setPlayerInput(PlayerId::one, PlayerInput {.moveX = 1.0F});
+    model.tick(1.0F);
+
+    const auto& player = model.snapshot().players.front();
+    require(
+        player.position.x <= 148.1F,
+        "player should be blocked by the west cover instead of walking through it, actual x=" + std::to_string(player.position.x));
+    require(nearlyEqual(player.position.y, 144.0F), "horizontal collision with cover should not pull the player off the lane");
+}
+
+void testObstacleBlocksProjectilesBeforeTheyReachEnemies()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.projectileSpeed = 320.0F;
+    config.playerFireCooldown = 0.25F;
+    config.warriorMoveSpeed = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {120.0F, 144.0F});
+    model.spawnEnemy({300.0F, 144.0F}, EnemyKind::warrior);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}});
+
+    for (int i = 0; i < 6; ++i) {
+        model.tick(0.05F);
+    }
+
+    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    model.tick(0.5F);
+
+    require(model.snapshot().enemies.size() == 1U, "enemy behind cover should still be alive after the projectile hits the obstacle");
+    require(model.snapshot().enemies.front().health == config.warriorHealth, "cover should block the projectile before it can damage the enemy");
+    require(model.snapshot().projectiles.empty(), "projectile should be consumed by the obstacle instead of lingering");
+}
+
+void testBossDoesNotFireThroughCoverWithoutLineOfSight()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 0.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {320.0F, 144.0F});
+    model.spawnEnemy({120.0F, 144.0F}, EnemyKind::boss);
+
+    for (int i = 0; i < 10; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    const auto playerIt = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(
+        model.snapshot().projectiles.empty(),
+        "boss should not fire through cover when the player is hidden, actual projectile count="
+            + std::to_string(model.snapshot().projectiles.size())
+            + ", enemy count="
+            + std::to_string(model.snapshot().enemies.size())
+            + ", obstacle count="
+            + std::to_string(model.snapshot().obstacles.size())
+            + ", boss x="
+            + std::to_string(bossIt != model.snapshot().enemies.end() ? bossIt->position.x : -1.0F)
+            + ", player x="
+            + std::to_string(playerIt != model.snapshot().players.end() ? playerIt->position.x : -1.0F));
+}
+
+void testBossDoesNotChargeThroughCoverWithoutLineOfSight()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 0.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 0.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {250.0F, 144.0F});
+    model.spawnEnemy({120.0F, 144.0F}, EnemyKind::boss);
+    model.tick(0.05F);
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "boss should exist for charge line-of-sight test");
+    require(!bossIt->charging, "boss should not start a charge through cover without line of sight");
+}
+
+void testWarriorNavigatesAroundCoverTowardPlayer()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.warriorMoveSpeed = 90.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {340.0F, 176.0F});
+    model.spawnEnemy({120.0F, 144.0F}, EnemyKind::warrior);
+
+    const auto initialEnemy = model.snapshot().enemies.front();
+    const auto survivorIt = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorIt != model.snapshot().players.end(), "warrior navigation test expects player two to exist");
+    const float initialDistance = shooter::distance(initialEnemy.position, survivorIt->position);
+
+    for (int i = 0; i < 80; ++i) {
+        model.tick(0.05F);
+    }
+
+    require(
+        model.snapshot().enemies.size() == 1U,
+        "warrior navigation test expects the enemy to stay alive, actual enemy count="
+            + std::to_string(model.snapshot().enemies.size())
+            + ", phase="
+            + std::to_string(static_cast<int>(model.phase())));
+    const auto& enemy = model.snapshot().enemies.front();
+    const auto survivorAfter = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorAfter != model.snapshot().players.end(), "warrior navigation test expects player two to remain available");
+    const float finalDistance = shooter::distance(enemy.position, survivorAfter->position);
+    require(enemy.position.x > 245.0F, "warrior should get around the west cover instead of remaining pinned to its left side");
+    require(finalDistance < initialDistance - 70.0F, "warrior should make clear pursuit progress after routing around cover");
+}
+
+void testBossNavigatesAroundCoverWithoutStalling()
+{
+    GameConfig config {};
+    disableSpawnRandomness(config);
+    config.enableSecondPlayer = true;
+    config.playerMoveSpeed = 0.0F;
+    config.spawnIntervalBase = 999.0F;
+    config.spawnIntervalFloor = 999.0F;
+    config.survivalDuration = 999.0F;
+    config.bossIntroInvulnerability = 0.0F;
+    config.bossEntranceProjectileCount = 0;
+    config.bossMoveSpeed = 88.0F;
+    config.bossRadius = 30.0F;
+    config.bossProjectileCooldown = 999.0F;
+    config.bossChargeCooldown = 999.0F;
+    config.bossStompCooldown = 999.0F;
+
+    GameModel model(config);
+    model.setPlayerHealth(PlayerId::one, 0);
+    model.setPlayerPosition(PlayerId::two, {420.0F, 210.0F});
+    model.spawnEnemy({120.0F, 144.0F}, EnemyKind::boss);
+
+    const auto bossBefore = model.snapshot().enemies.front();
+    const auto survivorIt = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorIt != model.snapshot().players.end(), "boss navigation test expects player two to exist");
+    const float initialDistance = shooter::distance(bossBefore.position, survivorIt->position);
+
+    for (int i = 0; i < 120; ++i) {
+        model.tick(0.05F);
+    }
+
+    const auto bossIt = std::find_if(model.snapshot().enemies.begin(), model.snapshot().enemies.end(), [](const auto& enemy) {
+        return enemy.kind == EnemyKind::boss;
+    });
+    require(bossIt != model.snapshot().enemies.end(), "boss navigation test expects the boss to remain alive");
+    const auto survivorAfter = std::find_if(model.snapshot().players.begin(), model.snapshot().players.end(), [](const auto& player) {
+        return player.id == PlayerId::two;
+    });
+    require(survivorAfter != model.snapshot().players.end(), "boss navigation test expects player two to remain available");
+    const float finalDistance = shooter::distance(bossIt->position, survivorAfter->position);
+    require(
+        bossIt->position.x > 250.0F,
+        "boss should route around the west cover instead of stalling against it, actual x=" + std::to_string(bossIt->position.x));
+    require(
+        finalDistance < initialDistance - 110.0F,
+        "boss should keep closing distance after encountering cover, final distance="
+            + std::to_string(finalDistance)
+            + ", initial distance="
+            + std::to_string(initialDistance));
+}
+
 void testEnemyKillCreatesLevelUpPickup()
 {
     GameConfig config {};
@@ -415,6 +651,9 @@ void testBossSummonsTwoToThreeMinions()
     config.bossProjectileCooldown = 999.0F;
     config.bossChargeCooldown = 999.0F;
     config.bossStompCooldown = 999.0F;
+    config.warriorHealth = 20;
+    config.archerHealth = 20;
+    config.mageHealth = 20;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {120.0F, 92.0F});
@@ -452,7 +691,14 @@ void testBossSummonsTwoToThreeMinions()
 
     require(bossCount == 1, "boss should remain alive while entering the shield summon phase");
     require(bossShielded, "boss should gain a shield when a health threshold is reached");
-    require(gruntCount >= 3 && gruntCount <= 4, "boss should summon a random 3-4 minions at each shield threshold");
+    require(
+        gruntCount >= 3 && gruntCount <= 4,
+        "boss should summon a random 3-4 minions at each shield threshold, actual grunt count="
+            + std::to_string(gruntCount)
+            + ", boss count="
+            + std::to_string(bossCount)
+            + ", shielded="
+            + std::to_string(static_cast<int>(bossShielded)));
 }
 
 void testBossEnrageBoostsSizeSpeedAndDamage()
@@ -857,6 +1103,13 @@ int main()
         void (*fn)();
     } tests[] = {
         {"movement_and_clamp", testPlayerMovementAndClamp},
+        {"default_arena_layout_creates_obstacles", testDefaultArenaLayoutCreatesObstacles},
+        {"player_movement_stops_at_obstacle", testPlayerMovementStopsAtObstacle},
+        {"obstacle_blocks_projectiles_before_they_reach_enemies", testObstacleBlocksProjectilesBeforeTheyReachEnemies},
+        {"boss_does_not_fire_through_cover_without_line_of_sight", testBossDoesNotFireThroughCoverWithoutLineOfSight},
+        {"boss_does_not_charge_through_cover_without_line_of_sight", testBossDoesNotChargeThroughCoverWithoutLineOfSight},
+        {"warrior_navigates_around_cover_toward_player", testWarriorNavigatesAroundCoverTowardPlayer},
+        {"boss_navigates_around_cover_without_stalling", testBossNavigatesAroundCoverWithoutStalling},
         {"enemy_kill_creates_level_up_pickup", testEnemyKillCreatesLevelUpPickup},
         {"boss_phase_and_single_player_victory", testBossPhaseAndSinglePlayerVictory},
         {"boss_to_finale_transition_and_survivor_win", testBossToFinaleTransitionAndSurvivorWin},

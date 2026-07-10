@@ -1,6 +1,51 @@
 # 实现日志
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
+## 2026-07-10
+
+### 敌人绕障与 Boss 脱困修正
+
+#### 已完成
+
+- 重构了 `GameModel` 中的敌人绕障逻辑，避免敌人只会沿目标直线硬顶掩体，导致长期贴墙缓慢滑动。
+- 新增基于方向采样的局部转向与短时脱困逻辑，让战士、远程敌人和 Boss 在矩形障碍附近能更主动地选择绕行方向。
+- 调整了 Boss 冲锋的碰撞处理：当冲锋被障碍明显阻断时，会提前结束本次冲锋，而不是整段时间都沿墙体磨蹭。
+- 为普通敌人绕掩体追击和 Boss 绕掩体持续推进补充了模型回归测试，并与之前的障碍碰撞测试一起覆盖。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已重新构建 `survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前仍然是局部转向，不是完整寻路。如果后续地图变成更窄的走廊、迷宫或多层包围结构，单靠角度采样会逐渐不稳定，届时更适合补 waypoint 或 navmesh 级别的路径系统。
+
+### Boss 视线与隔墙感知调整
+
+#### 已完成
+
+- 调整了 Boss 的目标感知逻辑：只有在与玩家之间没有掩体阻挡时，Boss 才会刷新玩家的实时位置，避免隔墙精确跟随玩家走位。
+- 为 Boss 增加了短时“已观察目标位置”记忆和较低频率的搜索点更新，使其在失去视线后仍会做有限搜索，但不会持续透视玩家当前位置。
+- 将 Boss 的远程弹幕、冲锋和近距离踩地板触发条件绑定到视线判定，避免隔墙直接起手高压技能。
+- 补充了“隔墙不再直接开火”和“隔墙不再直接冲锋”的模型回归测试。
+
+#### 验证
+
+- 已执行 `cmake --build build-direct-run --target survival_model_tests`
+- 已执行 `build-direct-run\code\survival_model_tests.exe`，结果为 `Passed 27 model tests.`
+- 已执行 `cmake --build build-direct-run --target survival_viewmodel_tests`
+- 已执行 `build-direct-run\code\survival_viewmodel_tests.exe`
+- 已重新构建 `survival_view_demo`
+- 已执行 `build-direct-run\code\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前 Boss 在失去视线后仍会按较低频率推进到搜索点，因此仍保留一定压迫感；如果后续希望进一步降低难度，可以继续缩短记忆时间，或让搜索点带更大的随机偏移。
 
 ## 2026-07-09
 
@@ -286,3 +331,4 @@
 ### 验证
 
 - 本次仅修改文档，未运行 CMake 构建。
+

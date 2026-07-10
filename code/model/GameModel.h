@@ -71,6 +71,10 @@ private:
         float stompCooldownRemaining {0.0F};
         float chargeRemaining {0.0F};
         Vec2 chargeDirection {};
+        Vec2 trackedTargetPosition {};
+        float targetMemoryRemaining {0.0F};
+        float navigationBias {1.0F};
+        float stuckSeconds {0.0F};
         int bossThresholdsTriggered {0};
         bool entranceBurstPending {false};
         bool summonShieldActive {false};
@@ -90,6 +94,11 @@ private:
         float radius {0.0F};
         float lifetimeRemaining {0.0F};
         bool alive {true};
+    };
+
+    struct Obstacle {
+        int id {0};
+        ObstacleRect bounds {};
     };
 
     struct Pickup {
@@ -116,6 +125,7 @@ private:
     const Player* findFinalBossPlayer() const;
     Player* findSurvivorPlayer();
     const Player* findSurvivorPlayer() const;
+    void initializeDefaultObstacles();
     Enemy buildEnemy(Vec2 position, EnemyKind kind);
     EnemyKind randomSpecialEnemyKind();
     int averagePlayerLevel() const;
@@ -137,6 +147,9 @@ private:
     void executeBossStomp(Enemy& enemy);
     void startBossCharge(Enemy& enemy, const Vec2& direction);
     void updateBossShieldState();
+    bool hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding = 0.0F) const;
+    Vec2 chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance) const;
+    void applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance, float deltaSeconds);
     void updatePlayers(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
@@ -151,6 +164,9 @@ private:
     void handleBossDefeat();
     void awardExperience(Player& player, int amount);
     void syncSnapshot();
+    Vec2 resolveObstacleCollisions(Vec2 position, float radius) const;
+    Vec2 moveWithObstacleCollisions(Vec2 position, Vec2 delta, float radius) const;
+    bool overlapsAnyObstacle(const Vec2& position, float radius) const;
     float currentSpawnInterval() const;
     float nextSpawnInterval();
     float nextBossSpawnTriggerTime();
@@ -167,11 +183,13 @@ private:
     int nextEnemyId_ {1};
     int nextProjectileId_ {1};
     int nextPickupId_ {1};
+    int nextObstacleId_ {1};
     std::optional<PlayerId> winner_ {};
     std::array<PlayerInput, 2> inputs_ {};
     std::vector<Player> players_ {};
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
+    std::vector<Obstacle> obstacles_ {};
     std::vector<Pickup> pickups_ {};
     std::vector<ImpactEffect> effects_ {};
     GameSnapshot snapshot_ {};

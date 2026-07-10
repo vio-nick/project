@@ -10,6 +10,11 @@ struct Vec2 {
     float y {0.0F};
 };
 
+struct ObstacleRect {
+    Vec2 center {};
+    Vec2 halfSize {};
+};
+
 inline Vec2 operator+(const Vec2& lhs, const Vec2& rhs)
 {
     return {lhs.x + rhs.x, lhs.y + rhs.y};
@@ -40,6 +45,11 @@ inline float lengthSquared(const Vec2& value)
 inline float length(const Vec2& value)
 {
     return std::sqrt(lengthSquared(value));
+}
+
+inline float dot(const Vec2& lhs, const Vec2& rhs)
+{
+    return lhs.x * rhs.x + lhs.y * rhs.y;
 }
 
 inline Vec2 normalized(const Vec2& value)

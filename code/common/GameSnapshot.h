@@ -51,6 +51,12 @@ struct ProjectileSnapshot {
     int damage {1};
 };
 
+struct ObstacleSnapshot {
+    int id {0};
+    Vec2 center {};
+    Vec2 halfSize {};
+};
+
 struct ImpactEffectSnapshot {
     ImpactEffectKind kind {ImpactEffectKind::warriorMelee};
     Vec2 position {};
@@ -79,6 +85,7 @@ struct GameSnapshot {
     std::vector<PlayerSnapshot> players {};
     std::vector<EnemySnapshot> enemies {};
     std::vector<ProjectileSnapshot> projectiles {};
+    std::vector<ObstacleSnapshot> obstacles {};
     std::vector<PickupSnapshot> pickups {};
     std::vector<ImpactEffectSnapshot> effects {};
     HudSnapshot hud {};

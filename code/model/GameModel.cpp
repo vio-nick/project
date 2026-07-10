@@ -20,6 +20,50 @@ bool overlaps(const Vec2& lhs, float lhsRadius, const Vec2& rhs, float rhsRadius
     return distanceSquared(lhs, rhs) <= radiusSum * radiusSum;
 }
 
+Vec2 closestPointInRect(const Vec2& point, const ObstacleRect& rect)
+{
+    return {
+        std::clamp(point.x, rect.center.x - rect.halfSize.x, rect.center.x + rect.halfSize.x),
+        std::clamp(point.y, rect.center.y - rect.halfSize.y, rect.center.y + rect.halfSize.y),
+    };
+}
+
+bool overlapsRect(const Vec2& center, float radius, const ObstacleRect& rect)
+{
+    const Vec2 closest = closestPointInRect(center, rect);
+    return distanceSquared(center, closest) <= radius * radius;
+}
+
+bool lineIntersectsExpandedRect(const Vec2& start, const Vec2& end, const ObstacleRect& rect, float padding)
+{
+    const float minX = rect.center.x - rect.halfSize.x - padding;
+    const float maxX = rect.center.x + rect.halfSize.x + padding;
+    const float minY = rect.center.y - rect.halfSize.y - padding;
+    const float maxY = rect.center.y + rect.halfSize.y + padding;
+    const Vec2 delta = end - start;
+
+    float tMin = 0.0F;
+    float tMax = 1.0F;
+
+    const auto clipAxis = [&](float startValue, float deltaValue, float axisMin, float axisMax) {
+        if (std::abs(deltaValue) <= kEpsilon) {
+            return startValue >= axisMin && startValue <= axisMax;
+        }
+
+        float t1 = (axisMin - startValue) / deltaValue;
+        float t2 = (axisMax - startValue) / deltaValue;
+        if (t1 > t2) {
+            std::swap(t1, t2);
+        }
+
+        tMin = std::max(tMin, t1);
+        tMax = std::min(tMax, t2);
+        return tMin <= tMax;
+    };
+
+    return clipAxis(start.x, delta.x, minX, maxX) && clipAxis(start.y, delta.y, minY, maxY);
+}
+
 Vec2 rotateVector(const Vec2& value, float radians)
 {
     const float cosValue = std::cos(radians);
@@ -53,19 +97,22 @@ void GameModel::restart()
     nextEnemyId_ = 1;
     nextProjectileId_ = 1;
     nextPickupId_ = 1;
+    nextObstacleId_ = 1;
     winner_.reset();
     inputs_.fill(PlayerInput {});
     random_.seed(std::random_device {}());
     enemies_.clear();
     projectiles_.clear();
+    obstacles_.clear();
     pickups_.clear();
     effects_.clear();
     players_.clear();
+    initializeDefaultObstacles();
 
     players_.push_back(Player {
         .id = PlayerId::one,
         .role = PlayerRole::support,
-        .position = {config_.arenaWidth * 0.25F, config_.arenaHeight * 0.5F},
+        .position = resolveObstacleCollisions({config_.arenaWidth * 0.25F, config_.arenaHeight * 0.5F}, config_.playerRadius),
         .health = config_.playerMaxHealth,
         .maxHealth = config_.playerMaxHealth,
         .radius = config_.playerRadius,
@@ -78,7 +125,7 @@ void GameModel::restart()
         players_.push_back(Player {
             .id = PlayerId::two,
             .role = PlayerRole::survivor,
-            .position = {config_.arenaWidth * 0.75F, config_.arenaHeight * 0.5F},
+            .position = resolveObstacleCollisions({config_.arenaWidth * 0.75F, config_.arenaHeight * 0.5F}, config_.playerRadius),
             .health = config_.playerMaxHealth,
             .maxHealth = config_.playerMaxHealth,
             .radius = config_.playerRadius,
@@ -189,7 +236,7 @@ const GameSnapshot& GameModel::snapshot() const
 void GameModel::setPlayerPosition(PlayerId id, Vec2 position)
 {
     if (Player* player = findPlayer(id)) {
-        player->position = clampToArena(position, player->radius, config_.arenaWidth, config_.arenaHeight);
+        player->position = resolveObstacleCollisions(position, player->radius);
         syncSnapshot();
     }
 }
@@ -259,8 +306,10 @@ GameModel::Enemy GameModel::buildEnemy(Vec2 position, EnemyKind kind)
         break;
     }
 
-    enemy.position = clampToArena(position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    enemy.position = resolveObstacleCollisions(position, enemy.radius);
     enemy.health = enemy.maxHealth;
+    enemy.trackedTargetPosition = enemy.position;
+    enemy.navigationBias = enemy.id % 2 == 0 ? 1.0F : -1.0F;
     return enemy;
 }
 
@@ -302,6 +351,103 @@ void GameModel::clearEnemies()
     enemies_.clear();
     effects_.clear();
     syncSnapshot();
+}
+
+void GameModel::initializeDefaultObstacles()
+{
+    if (!config_.enableDefaultObstacleLayout
+        || config_.arenaWidth < config_.obstacleLayoutMinWidth
+        || config_.arenaHeight < config_.obstacleLayoutMinHeight) {
+        return;
+    }
+
+    const auto addObstacle = [this](Vec2 center, Vec2 halfSize) {
+        obstacles_.push_back(Obstacle {
+            .id = nextObstacleId_++,
+            .bounds = ObstacleRect {.center = center, .halfSize = halfSize},
+        });
+    };
+
+    addObstacle({config_.arenaWidth * 0.32F, config_.arenaHeight * 0.40F}, {config_.arenaWidth * 0.07F, config_.arenaHeight * 0.035F});
+    addObstacle({config_.arenaWidth * 0.68F, config_.arenaHeight * 0.60F}, {config_.arenaWidth * 0.07F, config_.arenaHeight * 0.035F});
+    addObstacle({config_.arenaWidth * 0.50F, config_.arenaHeight * 0.26F}, {config_.arenaWidth * 0.045F, config_.arenaHeight * 0.09F});
+    addObstacle({config_.arenaWidth * 0.50F, config_.arenaHeight * 0.74F}, {config_.arenaWidth * 0.045F, config_.arenaHeight * 0.09F});
+    addObstacle({config_.arenaWidth * 0.22F, config_.arenaHeight * 0.74F}, {config_.arenaWidth * 0.035F, config_.arenaHeight * 0.055F});
+    addObstacle({config_.arenaWidth * 0.78F, config_.arenaHeight * 0.26F}, {config_.arenaWidth * 0.035F, config_.arenaHeight * 0.055F});
+}
+
+Vec2 GameModel::resolveObstacleCollisions(Vec2 position, float radius) const
+{
+    position = clampToArena(position, radius, config_.arenaWidth, config_.arenaHeight);
+
+    for (int iteration = 0; iteration < 4; ++iteration) {
+        bool moved = false;
+
+        for (const Obstacle& obstacle : obstacles_) {
+            if (!overlapsRect(position, radius, obstacle.bounds)) {
+                continue;
+            }
+
+            const float left = obstacle.bounds.center.x - obstacle.bounds.halfSize.x;
+            const float right = obstacle.bounds.center.x + obstacle.bounds.halfSize.x;
+            const float top = obstacle.bounds.center.y - obstacle.bounds.halfSize.y;
+            const float bottom = obstacle.bounds.center.y + obstacle.bounds.halfSize.y;
+            const Vec2 closest = closestPointInRect(position, obstacle.bounds);
+            Vec2 push = position - closest;
+            const float pushLength = length(push);
+
+            if (pushLength > kEpsilon) {
+                position += push * ((radius - pushLength + 0.05F) / pushLength);
+            } else {
+                const float escapeLeft = std::abs(position.x - left);
+                const float escapeRight = std::abs(right - position.x);
+                const float escapeTop = std::abs(position.y - top);
+                const float escapeBottom = std::abs(bottom - position.y);
+                const float minimumEscape = std::min(std::min(escapeLeft, escapeRight), std::min(escapeTop, escapeBottom));
+
+                if (minimumEscape == escapeLeft) {
+                    position.x = left - radius - 0.05F;
+                } else if (minimumEscape == escapeRight) {
+                    position.x = right + radius + 0.05F;
+                } else if (minimumEscape == escapeTop) {
+                    position.y = top - radius - 0.05F;
+                } else {
+                    position.y = bottom + radius + 0.05F;
+                }
+            }
+
+            position = clampToArena(position, radius, config_.arenaWidth, config_.arenaHeight);
+            moved = true;
+        }
+
+        if (!moved) {
+            break;
+        }
+    }
+
+    return position;
+}
+
+Vec2 GameModel::moveWithObstacleCollisions(Vec2 position, Vec2 delta, float radius) const
+{
+    const float distanceToTravel = std::max(std::abs(delta.x), std::abs(delta.y));
+    const int stepCount = std::max(1, static_cast<int>(std::ceil(distanceToTravel / std::max(4.0F, radius * 0.45F))));
+    const float inverseStepCount = 1.0F / static_cast<float>(stepCount);
+    const Vec2 stepDelta = delta * inverseStepCount;
+
+    for (int step = 0; step < stepCount; ++step) {
+        position = resolveObstacleCollisions({position.x + stepDelta.x, position.y}, radius);
+        position = resolveObstacleCollisions({position.x, position.y + stepDelta.y}, radius);
+    }
+
+    return position;
+}
+
+bool GameModel::overlapsAnyObstacle(const Vec2& position, float radius) const
+{
+    return std::any_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& obstacle) {
+        return overlapsRect(position, radius, obstacle.bounds);
+    });
 }
 
 GameModel::Player* GameModel::findPlayer(PlayerId id)
@@ -621,9 +767,7 @@ void GameModel::triggerPlayerBossSummon(Player& player)
             std::cos(angle) * distanceFromBoss,
             std::sin(angle) * distanceFromBoss,
         };
-        enemies_.push_back(buildEnemy(
-            clampToArena(player.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight),
-            randomSpecialEnemyKind()));
+        enemies_.push_back(buildEnemy(player.position + offset, randomSpecialEnemyKind()));
     }
 
     addImpactEffect(ImpactEffectKind::bossShield, player.position, player.radius * 2.2F, 0.4F);
@@ -659,7 +803,7 @@ void GameModel::enterFinalePhase()
     supportPlayer->primarySkillCooldownRemaining = 0.0F;
     supportPlayer->secondarySkillCooldownRemaining = 0.0F;
     supportPlayer->tertiarySkillCooldownRemaining = 0.0F;
-    supportPlayer->position = {config_.arenaWidth * 0.25F, config_.arenaHeight * 0.5F};
+    supportPlayer->position = resolveObstacleCollisions({config_.arenaWidth * 0.25F, config_.arenaHeight * 0.5F}, supportPlayer->radius);
     supportPlayer->aimDirection = {1.0F, 0.0F};
     supportPlayer->invulnerabilityRemaining = config_.finalBossInvulnerabilitySeconds;
 
@@ -668,7 +812,7 @@ void GameModel::enterFinalePhase()
     survivorPlayer->moveSpeed = config_.playerMoveSpeed;
     survivorPlayer->contactDamage = 0;
     survivorPlayer->health = survivorPlayer->maxHealth;
-    survivorPlayer->position = {config_.arenaWidth * 0.75F, config_.arenaHeight * 0.5F};
+    survivorPlayer->position = resolveObstacleCollisions({config_.arenaWidth * 0.75F, config_.arenaHeight * 0.5F}, survivorPlayer->radius);
     survivorPlayer->invulnerabilityRemaining = config_.playerInvulnerabilitySeconds;
     survivorPlayer->aimDirection = {-1.0F, 0.0F};
 
@@ -685,7 +829,7 @@ void GameModel::applyBossEnrage(Enemy& enemy)
     enemy.contactDamage = static_cast<int>(std::ceil(static_cast<float>(config_.bossContactDamage) * config_.bossEnragedDamageMultiplier));
     enemy.moveSpeed = config_.bossMoveSpeed * config_.bossEnragedSpeedMultiplier;
     enemy.radius = config_.bossRadius * config_.bossEnragedSizeMultiplier;
-    enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    enemy.position = resolveObstacleCollisions(enemy.position, enemy.radius);
 }
 
 void GameModel::triggerBossShieldPhase(Enemy& enemy)
@@ -711,7 +855,7 @@ void GameModel::queueBossSummons(const Enemy& enemy, std::vector<Enemy>& summons
             std::cos(angle) * distanceFromBoss,
             std::sin(angle) * distanceFromBoss,
         };
-        summons.push_back(buildEnemy(clampToArena(enemy.position + offset, config_.enemyRadius, config_.arenaWidth, config_.arenaHeight), randomSpecialEnemyKind()));
+        summons.push_back(buildEnemy(enemy.position + offset, randomSpecialEnemyKind()));
     }
 }
 
@@ -739,11 +883,10 @@ void GameModel::executeBossStomp(Enemy& enemy)
             knockbackDirection = {0.0F, 1.0F};
         }
 
-        player.position = clampToArena(
-            player.position + knockbackDirection * (config_.bossStompRadius * 0.35F),
-            config_.playerRadius,
-            config_.arenaWidth,
-            config_.arenaHeight);
+        player.position = moveWithObstacleCollisions(
+            player.position,
+            knockbackDirection * (config_.bossStompRadius * 0.35F),
+            player.radius);
     }
 }
 
@@ -753,6 +896,96 @@ void GameModel::startBossCharge(Enemy& enemy, const Vec2& direction)
     enemy.chargeDirection = lengthSquared(direction) <= kEpsilon ? Vec2 {0.0F, 1.0F} : direction;
     enemy.chargeCooldownRemaining = config_.bossChargeCooldown;
     addImpactEffect(ImpactEffectKind::bossEntrance, enemy.position, enemy.radius * 1.5F, 0.22F);
+}
+
+bool GameModel::hasObstacleLineOfSight(Vec2 from, Vec2 to, float padding) const
+{
+    return std::none_of(obstacles_.begin(), obstacles_.end(), [&](const Obstacle& obstacle) {
+        return lineIntersectsExpandedRect(from, to, obstacle.bounds, padding);
+    });
+}
+
+Vec2 GameModel::chooseEnemyMovementDirection(const Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance) const
+{
+    if (lengthSquared(desiredDirection) <= kEpsilon || moveDistance <= 0.0F) {
+        return {};
+    }
+
+    desiredDirection = normalized(desiredDirection);
+    const Vec2 directPosition = moveWithObstacleCollisions(enemy.position, desiredDirection * moveDistance, enemy.radius);
+    const float directMoved = distance(enemy.position, directPosition);
+    if (directMoved >= moveDistance * 0.85F) {
+        return desiredDirection;
+    }
+
+    const float preferredSign = enemy.navigationBias >= 0.0F ? 1.0F : -1.0F;
+    const float angleOffsets[] {
+        0.0F,
+        0.35F * preferredSign,
+        -0.35F * preferredSign,
+        0.7F * preferredSign,
+        -0.7F * preferredSign,
+        1.05F * preferredSign,
+        -1.05F * preferredSign,
+        1.4F * preferredSign,
+        -1.4F * preferredSign,
+    };
+
+    float bestScore = -1000000.0F;
+    Vec2 bestDirection = desiredDirection;
+
+    for (float angleOffset : angleOffsets) {
+        const Vec2 candidateDirection = normalized(rotateVector(desiredDirection, angleOffset));
+        if (lengthSquared(candidateDirection) <= kEpsilon) {
+            continue;
+        }
+
+        const Vec2 candidatePosition = moveWithObstacleCollisions(enemy.position, candidateDirection * moveDistance, enemy.radius);
+        const Vec2 displacement = candidatePosition - enemy.position;
+        const float movedDistance = length(displacement);
+        if (movedDistance <= kEpsilon) {
+            continue;
+        }
+
+        const Vec2 actualDirection = displacement * (1.0F / movedDistance);
+        const float directionalAlignment = dot(actualDirection, desiredDirection);
+        const float targetProgress = distance(enemy.position, targetPosition) - distance(candidatePosition, targetPosition);
+        const float moveRatio = movedDistance / moveDistance;
+        const float score = targetProgress + directionalAlignment * moveDistance * 0.35F + moveRatio * moveDistance * 0.2F - std::abs(angleOffset) * 3.0F;
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestDirection = actualDirection;
+        }
+    }
+
+    return bestDirection;
+}
+
+void GameModel::applyEnemyMovement(Enemy& enemy, Vec2 desiredDirection, Vec2 targetPosition, float moveDistance, float deltaSeconds)
+{
+    if (lengthSquared(desiredDirection) <= kEpsilon || moveDistance <= 0.0F) {
+        enemy.stuckSeconds = 0.0F;
+        return;
+    }
+
+    const Vec2 movementDirection = chooseEnemyMovementDirection(enemy, desiredDirection, targetPosition, moveDistance);
+    const Vec2 previousPosition = enemy.position;
+    enemy.position = moveWithObstacleCollisions(enemy.position, movementDirection * moveDistance, enemy.radius);
+
+    const float movedDistance = distance(previousPosition, enemy.position);
+    if (movedDistance < moveDistance * 0.3F) {
+        enemy.stuckSeconds += deltaSeconds;
+    } else {
+        enemy.stuckSeconds = 0.0F;
+        enemy.navigationBias = movementDirection.y >= 0.0F ? 1.0F : -1.0F;
+    }
+
+    const float stuckFlipThreshold = enemy.kind == EnemyKind::boss ? 0.2F : 0.35F;
+    if (enemy.stuckSeconds >= stuckFlipThreshold) {
+        enemy.navigationBias *= -1.0F;
+        enemy.stuckSeconds = 0.0F;
+    }
 }
 
 void GameModel::updateBossShieldState()
@@ -784,13 +1017,13 @@ void GameModel::separateEnemyFromPlayer(Enemy& enemy, const Player& player)
         direction = {1.0F, 0.0F};
     }
 
-    Vec2 candidate = clampToArena(player.position + direction * minimumDistance, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    Vec2 candidate = resolveObstacleCollisions(player.position + direction * minimumDistance, enemy.radius);
     if (!overlaps(candidate, enemy.radius, player.position, config_.playerRadius)) {
         enemy.position = candidate;
         return;
     }
 
-    candidate = clampToArena(player.position - direction * minimumDistance, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+    candidate = resolveObstacleCollisions(player.position - direction * minimumDistance, enemy.radius);
     if (!overlaps(candidate, enemy.radius, player.position, config_.playerRadius)) {
         enemy.position = candidate;
         return;
@@ -804,7 +1037,7 @@ void GameModel::separateEnemyFromPlayer(Enemy& enemy, const Player& player)
     };
 
     for (const Vec2& fallback : fallbackDirections) {
-        candidate = clampToArena(player.position + fallback * minimumDistance, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+        candidate = resolveObstacleCollisions(player.position + fallback * minimumDistance, enemy.radius);
         if (!overlaps(candidate, enemy.radius, player.position, config_.playerRadius)) {
             enemy.position = candidate;
             return;
@@ -870,8 +1103,10 @@ void GameModel::updatePlayers(float deltaSeconds)
 
         const Vec2 moveDirection = normalized({input.moveX, input.moveY});
         const float moveScale = player.slowRemaining > 0.0F ? config_.slowMoveMultiplier : 1.0F;
-        player.position += moveDirection * (player.moveSpeed * moveScale * deltaSeconds);
-        player.position = clampToArena(player.position, player.radius, config_.arenaWidth, config_.arenaHeight);
+        player.position = moveWithObstacleCollisions(
+            player.position,
+            moveDirection * (player.moveSpeed * moveScale * deltaSeconds),
+            player.radius);
 
         if (phase_ == GamePhase::finale && player.role == PlayerRole::finalBoss) {
             if (input.primarySkill && player.primarySkillCooldownRemaining <= 0.0F && player.silenceRemaining <= 0.0F) {
@@ -912,6 +1147,7 @@ void GameModel::updateEnemies(float deltaSeconds)
             enemy.chargeCooldownRemaining = std::max(0.0F, enemy.chargeCooldownRemaining - deltaSeconds);
             enemy.stompCooldownRemaining = std::max(0.0F, enemy.stompCooldownRemaining - deltaSeconds);
             enemy.chargeRemaining = std::max(0.0F, enemy.chargeRemaining - deltaSeconds);
+            enemy.targetMemoryRemaining = std::max(0.0F, enemy.targetMemoryRemaining - deltaSeconds);
         }
 
         if (enemy.kind == EnemyKind::boss || enemy.kind == EnemyKind::archer || enemy.kind == EnemyKind::mage) {
@@ -929,8 +1165,26 @@ void GameModel::updateEnemies(float deltaSeconds)
             continue;
         }
 
-        const Vec2 direction = normalized(target->position - enemy.position);
-        const float targetDistance = distance(enemy.position, target->position);
+        Vec2 targetPosition = target->position;
+        bool canSeeTarget = true;
+        if (enemy.kind == EnemyKind::boss) {
+            canSeeTarget = hasObstacleLineOfSight(enemy.position, target->position, 2.0F);
+            if (canSeeTarget) {
+                enemy.trackedTargetPosition = target->position;
+                enemy.targetMemoryRemaining = 0.85F;
+            } else if (enemy.targetMemoryRemaining > 0.0F) {
+                targetPosition = enemy.trackedTargetPosition;
+            } else {
+                const Vec2 searchDirection = normalized(target->position - enemy.position);
+                const float searchDistance = std::min(72.0F, distance(enemy.position, target->position));
+                enemy.trackedTargetPosition = enemy.position + searchDirection * searchDistance;
+                enemy.targetMemoryRemaining = 0.45F;
+                targetPosition = enemy.trackedTargetPosition;
+            }
+        }
+
+        const Vec2 direction = normalized(targetPosition - enemy.position);
+        const float targetDistance = distance(enemy.position, targetPosition);
         Vec2 movementDirection = direction;
         bool allowMovement = true;
 
@@ -953,21 +1207,29 @@ void GameModel::updateEnemies(float deltaSeconds)
             }
 
             if (enemy.chargeRemaining > 0.0F) {
-                movementDirection = enemy.chargeDirection;
-                enemy.position += movementDirection * (config_.bossChargeSpeed * deltaSeconds);
-                enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+                const Vec2 previousPosition = enemy.position;
+                enemy.position = moveWithObstacleCollisions(
+                    enemy.position,
+                    enemy.chargeDirection * (config_.bossChargeSpeed * deltaSeconds),
+                    enemy.radius);
+                const float movedDistance = distance(previousPosition, enemy.position);
+                if (movedDistance < config_.bossChargeSpeed * deltaSeconds * 0.45F) {
+                    enemy.chargeRemaining = 0.0F;
+                    enemy.navigationBias *= -1.0F;
+                }
                 allowMovement = false;
                 break;
             }
 
-            if (targetDistance <= config_.bossStompTriggerDistance && enemy.stompCooldownRemaining <= 0.0F) {
+            if (canSeeTarget && targetDistance <= config_.bossStompTriggerDistance && enemy.stompCooldownRemaining <= 0.0F) {
                 executeBossStomp(enemy);
                 enemy.stompCooldownRemaining = config_.bossStompCooldown;
                 allowMovement = false;
                 break;
             }
 
-            if (targetDistance >= config_.bossChargeMinDistance
+            if (canSeeTarget
+                && targetDistance >= config_.bossChargeMinDistance
                 && targetDistance <= config_.bossRangedAttackDistance * 1.8F
                 && enemy.chargeCooldownRemaining <= 0.0F) {
                 startBossCharge(enemy, direction);
@@ -975,10 +1237,10 @@ void GameModel::updateEnemies(float deltaSeconds)
                 break;
             }
 
-            if (targetDistance > config_.bossRangedAttackDistance && enemy.projectileCooldownRemaining <= 0.0F) {
+            if (canSeeTarget && targetDistance > config_.bossRangedAttackDistance && enemy.projectileCooldownRemaining <= 0.0F) {
                 spawnBossProjectile(enemy, direction);
                 enemy.projectileCooldownRemaining += config_.bossProjectileCooldown;
-            } else if (enemy.summonShieldActive && enemy.projectileCooldownRemaining <= 0.0F) {
+            } else if (canSeeTarget && enemy.summonShieldActive && enemy.projectileCooldownRemaining <= 0.0F) {
                 spawnBossProjectile(enemy, direction);
                 enemy.projectileCooldownRemaining += config_.bossProjectileCooldown * 0.85F;
             }
@@ -1028,8 +1290,7 @@ void GameModel::updateEnemies(float deltaSeconds)
         }
 
         if (allowMovement && lengthSquared(movementDirection) > kEpsilon) {
-            enemy.position += movementDirection * (enemy.moveSpeed * deltaSeconds);
-            enemy.position = clampToArena(enemy.position, enemy.radius, config_.arenaWidth, config_.arenaHeight);
+            applyEnemyMovement(enemy, movementDirection, target->position, enemy.moveSpeed * deltaSeconds, deltaSeconds);
         }
     }
 
@@ -1051,7 +1312,7 @@ void GameModel::updateProjectiles(float deltaSeconds)
             && projectile.position.y >= 0.0F
             && projectile.position.y <= config_.arenaHeight;
 
-        if (!insideArena || projectile.lifetimeRemaining <= 0.0F) {
+        if (!insideArena || projectile.lifetimeRemaining <= 0.0F || overlapsAnyObstacle(projectile.position, projectile.radius)) {
             projectile.alive = false;
         }
     }
@@ -1262,11 +1523,10 @@ void GameModel::processFinaleContacts()
         direction = {1.0F, 0.0F};
     }
 
-    survivor->position = clampToArena(
-        survivor->position + direction * (bossPlayer->radius * 0.8F),
-        survivor->radius,
-        config_.arenaWidth,
-        config_.arenaHeight);
+    survivor->position = moveWithObstacleCollisions(
+        survivor->position,
+        direction * (bossPlayer->radius * 0.8F),
+        survivor->radius);
 }
 
 void GameModel::removeDeadEntities()
@@ -1356,6 +1616,7 @@ void GameModel::syncSnapshot()
     snapshot_.players.clear();
     snapshot_.enemies.clear();
     snapshot_.projectiles.clear();
+    snapshot_.obstacles.clear();
     snapshot_.pickups.clear();
     snapshot_.effects.clear();
 
@@ -1406,6 +1667,14 @@ void GameModel::syncSnapshot()
             .velocity = projectile.velocity,
             .radius = projectile.radius,
             .damage = projectile.damage,
+        });
+    }
+
+    for (const Obstacle& obstacle : obstacles_) {
+        snapshot_.obstacles.push_back(ObstacleSnapshot {
+            .id = obstacle.id,
+            .center = obstacle.bounds.center,
+            .halfSize = obstacle.bounds.halfSize,
         });
     }
 

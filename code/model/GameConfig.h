@@ -5,6 +5,9 @@ namespace shooter {
 struct GameConfig {
     float arenaWidth {640.0F};
     float arenaHeight {360.0F};
+    bool enableDefaultObstacleLayout {true};
+    float obstacleLayoutMinWidth {520.0F};
+    float obstacleLayoutMinHeight {300.0F};
 
     bool enableSecondPlayer {false};
 

@@ -268,6 +268,31 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setPen(QPen(QColor(88, 103, 117), 2));
     painter.drawRect(rect().adjusted(8, 8, -8, -8));
 
+    for (const ObstacleSnapshot& obstacle : snapshot.obstacles) {
+        const QRectF obstacleRect(
+            obstacle.center.x - obstacle.halfSize.x,
+            obstacle.center.y - obstacle.halfSize.y,
+            obstacle.halfSize.x * 2.0F,
+            obstacle.halfSize.y * 2.0F);
+        const QRectF shadowRect = obstacleRect.translated(6.0, 6.0);
+
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(10, 14, 18, 95));
+        painter.drawRoundedRect(shadowRect, 10.0, 10.0);
+
+        painter.setBrush(QColor(86, 96, 104));
+        painter.drawRoundedRect(obstacleRect, 10.0, 10.0);
+
+        painter.setBrush(QColor(125, 136, 145, 190));
+        painter.drawRoundedRect(
+            QRectF(obstacleRect.x() + 6.0, obstacleRect.y() + 6.0, obstacleRect.width() - 12.0, std::max(10.0, obstacleRect.height() * 0.32)),
+            7.0,
+            7.0);
+
+        painter.setPen(QPen(QColor(148, 161, 172, 140), 1.5));
+        painter.drawRoundedRect(obstacleRect.adjusted(1.0, 1.0, -1.0, -1.0), 10.0, 10.0);
+    }
+
     for (const PickupSnapshot& pickup : snapshot.pickups) {
         QRadialGradient glow(QPointF(pickup.position.x, pickup.position.y), pickup.radius * 1.8F);
         glow.setColorAt(0.0, QColor(255, 248, 196, 220));
