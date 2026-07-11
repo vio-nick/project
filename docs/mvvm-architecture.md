@@ -481,3 +481,92 @@ Model 进入 PvP 阶段
 - 保留只读属性暴露思想，但本项目优先暴露快照，避免 View 直接窥探 Model 内部结构。
 - 不照搬 Plane 示例中“取消 Model 层”的简化做法；本项目规则复杂，应让 Model 承担真实游戏逻辑。
 - 可借鉴 MVFM 思想，把资源显示、HUD、升级面板等 ViewModel 拆小，但不要过早制造大量接口和目录。
+
+## 9. 当前 `mvvm` 最小框架分支反馈
+
+当前 `mvvm` 分支选择先重开一个最小 MVVM 框架，只保留 `P2` 移动和射击作为验证闭环。这个方向可以接受：当旧版本功能已经较多时，直接在完整玩法上重构容易把规则、输入、绘制和生命周期继续搅在一起；先建立最小骨架，再逐步接回功能，是更稳的做法。
+
+因此评价当前分支时，不应把“缺少敌人、Boss、双人、成长”简单视为最终功能回退，而应把它看成一个架构基线。不过后续 PR 需要明确说明：当前分支验证的是 `app / model / viewmodel / view` 的依赖方向、绑定方式和生命周期，不是完整玩法实现。
+
+### 9.1 已经改善的部分
+
+- `GameApp` 开始承担组合根职责，集中创建 `GameModel`、`GameSessionViewModel`、`GameSceneViewModel`、`GameHudViewModel`、`GameLoop` 和 `MainWindow`。
+- `GameLoop` 从 `MainWindow` 中拆出，游戏帧推进不再由窗口类直接拥有。
+- 原来的单一 `GameViewModel` 被拆成会话、场景和 HUD 三个 ViewModel，后续可以按职责扩展。
+- `GameWidget` 主要依赖 `GameSceneViewModel` 的场景属性，并通过 Qt 信号发出鼠标输入，不再直接依赖完整会话控制器。
+- `MainWindow` 不再创建 ViewModel 或持有定时器，窗口层的生命周期职责减轻。
+- Model 保持不依赖 Qt 窗口类，仍可通过普通 C++ 测试验证。
+
+这些改动说明当前分支已经具备一个可继续扩展的 MVVM 骨架。
+
+### 9.2 仍需守住的边界
+
+当前分支虽然比旧结构清晰，但还没有完全达到最终目标。
+
+**App 绑定职责还可以继续收口。**  
+`GameApp` 已经创建主要对象，并绑定 `GameLoop::frameAdvanced -> GameSessionViewModel::advanceFrame`。但 `MainWindow` 内部仍绑定 `GameWidget` 输入信号到 `GameSessionViewModel` 命令，也绑定 HUD 属性到窗口标题和状态栏；`GameWidget` 构造函数里也直接绑定 `GameSceneViewModel` 的通知。更严格的方向是新增 `GamePart` 或 `GameCompositionRoot`，在 `GamePart::bind()` 中集中完成这些信号槽连接，View 只暴露信号、槽、setter 或窄接口。
+
+**Snapshot 仍处于过渡状态。**  
+当前 `GameModel` 仍持有并生成 `GameSnapshot`，`GameSessionViewModel` 再把 `model.snapshot()` 转给 Scene/HUD ViewModel。最小框架阶段这样做简单直接，可以接受；但长期更清晰的方向仍是：Model 保存领域状态，ViewModel 负责组装面向 View 的 `GameSnapshot / HudSnapshot`。如果短期不改，也要避免把所有展示字段继续堆进 Model 的 `syncSnapshot()`。
+
+**命令接口仍偏 P2 专用。**  
+当前命令如 `setMoveUpPressed()`、`setMoveDownPressed()`、`setAimTarget()`、`setFiring()` 适合 P2 最小演示，但接回双人和终局 Boss 前，应改成带玩家 ID 和语义动作的形式：
+
+```cpp
+void setPlayerMoveIntent(PlayerId id, MoveIntent intent, bool pressed);
+void setPlayerAimTarget(PlayerId id, Vec2 worldPosition);
+void setPlayerFiring(PlayerId id, bool firing);
+void setBossSkillPressed(PlayerId id, BossSkillId skill, bool pressed);
+```
+
+这样 P1、P2、Boss 形态、测试输入和未来可能的回放输入都能复用同一套命令入口。
+
+**View 仍直接依赖具体 ViewModel 类。**  
+`GameWidget` 直接持有 `GameSceneViewModel*`，`MainWindow` 直接持有三个具体 ViewModel 指针。课程项目不一定需要立即抽出接口；但下一步至少应把绑定移动到 App/GamePart，避免 View 继续扩大对具体 ViewModel 的认知。
+
+**快照拷贝链需要控制。**  
+当前状态流大致是：
+
+```text
+Model snapshot_
+  -> GameSessionViewModel 局部 scene
+  -> GameSceneViewModel scene_
+  -> GameWidget scene_
+```
+
+最小 demo 中没有性能问题，但恢复敌人、子弹、掉落、特效之后，频繁整帧拷贝会变重。后续可以让 `GameSceneViewModel` 保留一份权威场景快照，`GameWidget` 绘制时只读引用；或者拆分场景/HUD/升级/结果快照，减少无关区域刷新。
+
+### 9.3 接回完整功能的建议顺序
+
+建议不要把旧 `dev` 的完整 `GameModel` 一次性复制回来。更稳的顺序是：
+
+1. 保持当前最小框架可构建、可测试、可运行。
+2. 把命令接口改成带 `PlayerId` 的通用形式。
+3. 接回 P1 输入，但仍只做移动/射击，不接 Boss。
+4. 接回敌人和碰撞，优先恢复 Model 测试。
+5. 接回 HUD 字段，例如生命、敌人数量、阶段、胜负。
+6. 接回掉落、成长、Boss、终局状态。
+7. 最后补资源、美术和复杂特效。
+
+每一步都应保持：
+
+```text
+View 事件
+  -> ViewModel 命令
+  -> Model 规则
+  -> ViewModel 属性 / Snapshot
+  -> View 通知刷新
+```
+
+一旦某个功能需要 View 直接修改 Model，或者需要 App 生成业务数据，就说明边界开始偏了。
+
+### 9.4 合并前建议
+
+如果要把当前 `mvvm` 分支合入集成分支，PR 说明中建议明确：
+
+- 这是一个最小 MVVM 框架基线。
+- 当前故意不保留完整玩法，目的是避免在大体量功能上直接重构导致耦合反弹。
+- 旧玩法不会丢弃设计目标，但需要按新框架分阶段接回。
+- 后续功能 PR 必须说明改动落在哪一层，以及是否新增或恢复了 Model/ViewModel 测试。
+
+这样团队对分支意图会更一致，也能避免把“最小框架”误解成“功能回退后的最终版本”。

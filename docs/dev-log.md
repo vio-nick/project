@@ -42,6 +42,7 @@
 - 调整 `GameWidget` 为只依赖 `GameSceneViewModel` 的绘制视图，并通过信号把鼠标瞄准与开火请求发回上层，不再直接调用会话控制器命令。
 - 重写了 `ModelTests` 和 `ViewModelTests`，使测试与当前最小功能范围及新 MVVM 结构保持一致。
 - 将 `build-qt6-mingw1310\\code\\Debug` 再次补齐为可运行目录，新增 `Qt6Test.dll` 以支持新的 `survival_viewmodel_tests.exe` 直接运行。
+- 在 `docs/mvvm-architecture.md` 中补充当前 `mvvm` 最小框架分支反馈，明确该分支是架构基线而非完整玩法回归，并记录后续接回功能时需要守住的 App 装配、Snapshot、命令绑定和 View 依赖边界。
 
 #### 验证
 
@@ -564,4 +565,3 @@
 ### 验证
 
 - 本次仅修改文档，未运行 CMake 构建。
-
