@@ -39,6 +39,12 @@ const GameSnapshot& GameViewModel::snapshot() const
     return snapshot_;
 }
 
+QSizeF GameViewModel::logicalArenaSize() const
+{
+    const GameConfig& config = model_.config();
+    return QSizeF(config.arenaWidth, config.arenaHeight);
+}
+
 void GameViewModel::tick(float deltaSeconds)
 {
     if (paused_) {

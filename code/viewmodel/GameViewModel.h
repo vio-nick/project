@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSizeF>
 
 #include "common/GameSnapshot.h"
 #include "model/GameModel.h"
@@ -15,6 +16,7 @@ public:
     explicit GameViewModel(GameConfig config, QObject* parent = nullptr);
 
     const GameSnapshot& snapshot() const;
+    QSizeF logicalArenaSize() const;
     void tick(float deltaSeconds);
 
     void setMovementPressed(PlayerId id, float x, float y, bool pressed);

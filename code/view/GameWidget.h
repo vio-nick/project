@@ -1,7 +1,7 @@
 #pragma once
 
-#pragma once
-
+#include <QPointF>
+#include <QRectF>
 #include <QWidget>
 
 #include "viewmodel/GameViewModel.h"
@@ -21,6 +21,9 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    QRectF arenaViewport() const;
+    QPointF mapToArena(const QPointF& widgetPosition) const;
+
     GameViewModel* viewModel_ {nullptr};
 };
 

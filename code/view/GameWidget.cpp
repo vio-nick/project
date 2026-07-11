@@ -7,12 +7,30 @@
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPolygonF>
+#include <QRectF>
 #include <QRadialGradient>
+#include <QSizeF>
 #include <QStringList>
 
 namespace shooter {
 
 namespace {
+
+QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
+{
+    if (bounds.isEmpty() || contentSize.isEmpty()) {
+        return {};
+    }
+
+    const qreal scale = std::min(
+        bounds.width() / contentSize.width(),
+        bounds.height() / contentSize.height());
+    const QSizeF scaledSize(contentSize.width() * scale, contentSize.height() * scale);
+    const QPointF topLeft(
+        bounds.left() + (bounds.width() - scaledSize.width()) * 0.5,
+        bounds.top() + (bounds.height() - scaledSize.height()) * 0.5);
+    return QRectF(topLeft, scaledSize);
+}
 
 void drawHealthBar(
     QPainter& painter,
@@ -255,18 +273,61 @@ GameWidget::GameWidget(GameViewModel* viewModel, QWidget* parent)
     connect(viewModel_, &GameViewModel::snapshotChanged, this, qOverload<>(&GameWidget::update));
 }
 
+QRectF GameWidget::arenaViewport() const
+{
+    if (viewModel_ == nullptr) {
+        return {};
+    }
+
+    return fitRectWithAspectRatio(rect(), viewModel_->logicalArenaSize());
+}
+
+QPointF GameWidget::mapToArena(const QPointF& widgetPosition) const
+{
+    if (viewModel_ == nullptr) {
+        return widgetPosition;
+    }
+
+    const QSizeF arenaSize = viewModel_->logicalArenaSize();
+    const QRectF viewport = arenaViewport();
+    if (viewport.isEmpty() || arenaSize.isEmpty()) {
+        return widgetPosition;
+    }
+
+    const qreal scale = viewport.width() / arenaSize.width();
+    const qreal arenaX = (widgetPosition.x() - viewport.left()) / scale;
+    const qreal arenaY = (widgetPosition.y() - viewport.top()) / scale;
+
+    return QPointF(
+        std::clamp(arenaX, 0.0, arenaSize.width()),
+        std::clamp(arenaY, 0.0, arenaSize.height()));
+}
+
 void GameWidget::paintEvent(QPaintEvent* event)
 {
     Q_UNUSED(event);
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.fillRect(rect(), QColor(20, 26, 34));
+    painter.fillRect(rect(), QColor(11, 15, 20));
 
+    if (viewModel_ == nullptr) {
+        return;
+    }
+
+    const QSizeF arenaSize = viewModel_->logicalArenaSize();
+    const QRectF viewport = arenaViewport();
     const GameSnapshot& snapshot = viewModel_->snapshot();
+    const QRectF arenaRect(0.0, 0.0, arenaSize.width(), arenaSize.height());
+
+    painter.fillRect(viewport, QColor(20, 26, 34));
+    painter.save();
+    painter.setClipRect(viewport);
+    painter.translate(viewport.topLeft());
+    painter.scale(viewport.width() / arenaSize.width(), viewport.height() / arenaSize.height());
 
     painter.setPen(QPen(QColor(88, 103, 117), 2));
-    painter.drawRect(rect().adjusted(8, 8, -8, -8));
+    painter.drawRect(arenaRect.adjusted(8.0, 8.0, -8.0, -8.0));
 
     for (const ObstacleSnapshot& obstacle : snapshot.obstacles) {
         const QRectF obstacleRect(
@@ -478,23 +539,26 @@ void GameWidget::paintEvent(QPaintEvent* event)
 
     if (snapshot.hud.phase == GamePhase::paused) {
         painter.setPen(QColor(255, 245, 200));
-        painter.drawText(rect(), Qt::AlignCenter, "Paused");
+        painter.drawText(arenaRect, Qt::AlignCenter, "Paused");
     } else if (snapshot.hud.phase == GamePhase::victory) {
         painter.setPen(QColor(215, 255, 180));
         const QString winnerText = snapshot.hud.winner.has_value()
             ? (snapshot.hud.winner.value() == PlayerId::one ? "Player 1 Wins" : "Player 2 Survived")
             : QString("Victory");
-        painter.drawText(rect(), Qt::AlignCenter, winnerText);
+        painter.drawText(arenaRect, Qt::AlignCenter, winnerText);
     } else if (snapshot.hud.phase == GamePhase::defeat) {
         painter.setPen(QColor(255, 205, 190));
-        painter.drawText(rect(), Qt::AlignCenter, "Defeat");
+        painter.drawText(arenaRect, Qt::AlignCenter, "Defeat");
     }
+
+    painter.restore();
 }
 
 void GameWidget::mouseMoveEvent(QMouseEvent* event)
 {
     if (viewModel_ != nullptr) {
-        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(event->localPos().x()), static_cast<float>(event->localPos().y())});
+        const QPointF arenaPosition = mapToArena(event->position());
+        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
     }
 
     QWidget::mouseMoveEvent(event);
@@ -503,7 +567,8 @@ void GameWidget::mouseMoveEvent(QMouseEvent* event)
 void GameWidget::mousePressEvent(QMouseEvent* event)
 {
     if (viewModel_ != nullptr && event->button() == Qt::LeftButton) {
-        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(event->localPos().x()), static_cast<float>(event->localPos().y())});
+        const QPointF arenaPosition = mapToArena(event->position());
+        viewModel_->setAimTarget(PlayerId::two, {static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
         viewModel_->setFiring(PlayerId::two, true);
     }
 
