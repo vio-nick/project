@@ -6,7 +6,7 @@
 
 当前阶段的目标不是一次性做完整商业游戏，而是在 2 周内完成一个可验收的课程项目 MVP：中期验收展示基础框架、窗口、角色控制、敌人刷怪和碰撞；最终验收展示完整一局的核心循环、局内成长、Boss/胜利条件、资源加载和跨平台构建说明。预期完整版目标是在 Boss 战结束后进入本地双人 PvP，形成“共同生存、最终对决”的展示亮点。
 
-详细需求、任务拆分和验收标准见 [docs/requirements.md](docs/requirements.md)。实现过程记录见 [docs/dev-log.md](docs/dev-log.md)。
+详细需求、任务拆分和验收标准见 [docs/requirements.md](docs/requirements.md)。MVVM 分层和 `app/` 装配参照见 [docs/mvvm-architecture.md](docs/mvvm-architecture.md)。实现过程记录见 [docs/dev-log.md](docs/dev-log.md)。
 
 ## 当前项目方向
 

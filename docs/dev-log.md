@@ -2,6 +2,33 @@
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
+## 2026-07-11
+
+### 已完成
+
+- 阅读 `Slides/SJDXQcourseware-src/lesson2/slide/topics/framework.tex` 中的软件框架部分，并对照 `lesson2/program/ex5`、`lesson2/program/ex6` 的 Book、Meitu、Plane 示例源码。
+- 新增 `docs/mvvm-architecture.md`，整理课程中的 MVC/MVP/MVVM 演进、属性绑定、命令绑定、事件通知绑定，以及 `app/common/model/viewmodel/view` 的职责边界。
+- 将课程示例的 App 装配思想映射到本项目，明确 `app/` 负责对象创建、生命周期和绑定，不承接游戏规则。
+- 在架构文档中补充本项目的最小 MVVM 闭环建议、事件流、升级选择流程和 Boss 后 PvP 流程。
+- 补充属性绑定、命令绑定和通知绑定的推荐实现方式，明确 Snapshot 类型放在 `common/`，内容由 ViewModel 生成，App 只负责对象装配和绑定。
+- 在 README 中加入 MVVM 架构参照文档入口。
+
+### 当前决策
+
+- 本项目保留独立 Model 层，不照搬 Plane 示例中省略 Model 的简化做法。
+- View 与 ViewModel 之间优先通过只读快照、类型明确的命令和属性变更通知交互。
+- Model 保持普通 C++ 规则层，避免依赖 Qt 窗口、绘制和资源对象。
+
+### 下一步
+
+- 按 `docs/mvvm-architecture.md` 先冻结 `common/` 最小共享契约。
+- 建立 `GameSession`、`GameViewModel`、`MainWindow/GameCanvas` 和 `GameApp` 的最小闭环。
+- 为 Model 层补充移动边界、tick 推进、暂停等基础烟测。
+
+### 验证
+
+- 本次为文档变更，未运行 CMake 构建。
+
 ## 2026-07-09
 
 ### 已完成
