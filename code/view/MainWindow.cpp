@@ -3,22 +3,38 @@
 #include <QKeyEvent>
 #include <QStatusBar>
 
+#include "view/GameWidget.h"
+#include "viewmodel/GameHudViewModel.h"
+#include "viewmodel/GameSceneViewModel.h"
+#include "viewmodel/GameSessionViewModel.h"
+
 namespace shooter {
 
-MainWindow::MainWindow(QWidget* parent)
+MainWindow::MainWindow(
+    GameSceneViewModel* sceneViewModel,
+    GameHudViewModel* hudViewModel,
+    GameSessionViewModel* sessionViewModel,
+    QWidget* parent)
     : QMainWindow(parent)
+    , sceneViewModel_(sceneViewModel)
+    , hudViewModel_(hudViewModel)
+    , sessionViewModel_(sessionViewModel)
 {
-    gameWidget_ = new GameWidget(&viewModel_, this);
+    gameWidget_ = new GameWidget(sceneViewModel_, this);
     setCentralWidget(gameWidget_);
     resize(980, 620);
-    setWindowTitle("Survival Shooter Demo");
-    statusBar()->showMessage("P1: WASD, auto-fire, F/G/H in finale | P2: Arrows + Mouse | P: Pause | R: Restart");
+    bindViewModels();
 
-    timer_.setInterval(16);
-    connect(&timer_, &QTimer::timeout, this, [this]() {
-        viewModel_.tick(0.016F);
+    connect(gameWidget_, &GameWidget::aimTargetChanged, this, [this](const QPointF& worldPosition) {
+        if (sessionViewModel_ != nullptr) {
+            sessionViewModel_->setAimTarget({static_cast<float>(worldPosition.x()), static_cast<float>(worldPosition.y())});
+        }
     });
-    timer_.start();
+    connect(gameWidget_, &GameWidget::firingChanged, this, [this](bool firing) {
+        if (sessionViewModel_ != nullptr) {
+            sessionViewModel_->setFiring(firing);
+        }
+    });
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event)
@@ -41,32 +57,41 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
     handleActionKey(event->key(), false);
 }
 
+void MainWindow::bindViewModels()
+{
+    if (hudViewModel_ == nullptr) {
+        return;
+    }
+
+    connect(hudViewModel_, &GameHudViewModel::windowTitleChanged, this, [this]() {
+        setWindowTitle(hudViewModel_->windowTitle());
+    });
+    connect(hudViewModel_, &GameHudViewModel::statusMessageChanged, this, [this]() {
+        statusBar()->showMessage(hudViewModel_->statusMessage());
+    });
+
+    setWindowTitle(hudViewModel_->windowTitle());
+    statusBar()->showMessage(hudViewModel_->statusMessage());
+}
+
 void MainWindow::handleMovementKey(int key, bool pressed)
 {
+    if (sessionViewModel_ == nullptr) {
+        return;
+    }
+
     switch (key) {
-    case Qt::Key_W:
-        viewModel_.setMovementPressed(PlayerId::one, 0.0F, -1.0F, pressed);
-        break;
-    case Qt::Key_S:
-        viewModel_.setMovementPressed(PlayerId::one, 0.0F, 1.0F, pressed);
-        break;
-    case Qt::Key_A:
-        viewModel_.setMovementPressed(PlayerId::one, -1.0F, 0.0F, pressed);
-        break;
-    case Qt::Key_D:
-        viewModel_.setMovementPressed(PlayerId::one, 1.0F, 0.0F, pressed);
-        break;
     case Qt::Key_Up:
-        viewModel_.setMovementPressed(PlayerId::two, 0.0F, -1.0F, pressed);
+        sessionViewModel_->setMoveUpPressed(pressed);
         break;
     case Qt::Key_Down:
-        viewModel_.setMovementPressed(PlayerId::two, 0.0F, 1.0F, pressed);
+        sessionViewModel_->setMoveDownPressed(pressed);
         break;
     case Qt::Key_Left:
-        viewModel_.setMovementPressed(PlayerId::two, -1.0F, 0.0F, pressed);
+        sessionViewModel_->setMoveLeftPressed(pressed);
         break;
     case Qt::Key_Right:
-        viewModel_.setMovementPressed(PlayerId::two, 1.0F, 0.0F, pressed);
+        sessionViewModel_->setMoveRightPressed(pressed);
         break;
     default:
         break;
@@ -75,25 +100,16 @@ void MainWindow::handleMovementKey(int key, bool pressed)
 
 void MainWindow::handleActionKey(int key, bool pressed)
 {
+    if (sessionViewModel_ == nullptr || !pressed) {
+        return;
+    }
+
     switch (key) {
-    case Qt::Key_F:
-        viewModel_.setBossSkillPressed(PlayerId::one, 0, pressed);
-        break;
-    case Qt::Key_G:
-        viewModel_.setBossSkillPressed(PlayerId::one, 1, pressed);
-        break;
-    case Qt::Key_H:
-        viewModel_.setBossSkillPressed(PlayerId::one, 2, pressed);
-        break;
     case Qt::Key_P:
-        if (pressed) {
-            viewModel_.togglePause();
-        }
+        sessionViewModel_->togglePause();
         break;
     case Qt::Key_R:
-        if (pressed) {
-            viewModel_.restart();
-        }
+        sessionViewModel_->restart();
         break;
     default:
         break;

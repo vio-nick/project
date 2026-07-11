@@ -32,15 +32,27 @@ endif()
 add_test(NAME survival_model_tests COMMAND survival_model_tests)
 
 if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets AND TARGET Qt${QT_VERSION_MAJOR}::Test)
-    set(gui_sources
+    set(viewmodel_sources
         common/GameSnapshot.h
         common/Types.h
-        viewmodel/GameViewModel.h
-        viewmodel/GameViewModel.cpp
+        model/GameConfig.h
+        model/GameModel.h
+        viewmodel/GameSceneViewModel.h
+        viewmodel/GameSceneViewModel.cpp
+        viewmodel/GameHudViewModel.h
+        viewmodel/GameHudViewModel.cpp
+        viewmodel/GameSessionViewModel.h
+        viewmodel/GameSessionViewModel.cpp
+    )
+
+    set(gui_sources
+        ${viewmodel_sources}
         view/GameWidget.h
         view/GameWidget.cpp
         view/MainWindow.h
         view/MainWindow.cpp
+        app/GameLoop.h
+        app/GameLoop.cpp
         app/GameApp.h
         app/GameApp.cpp
         main.cpp
@@ -48,12 +60,7 @@ if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets 
 
     add_library(
         survival_viewmodel
-        common/GameSnapshot.h
-        common/Types.h
-        model/GameConfig.h
-        model/GameModel.h
-        viewmodel/GameViewModel.h
-        viewmodel/GameViewModel.cpp
+        ${viewmodel_sources}
     )
 
     target_include_directories(survival_viewmodel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

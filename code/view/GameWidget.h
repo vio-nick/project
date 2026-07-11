@@ -2,17 +2,24 @@
 
 #include <QPointF>
 #include <QRectF>
+#include <QSizeF>
 #include <QWidget>
 
-#include "viewmodel/GameViewModel.h"
+#include "common/GameSnapshot.h"
 
 namespace shooter {
+
+class GameSceneViewModel;
 
 class GameWidget : public QWidget {
     Q_OBJECT
 
 public:
-    explicit GameWidget(GameViewModel* viewModel, QWidget* parent = nullptr);
+    explicit GameWidget(GameSceneViewModel* sceneViewModel, QWidget* parent = nullptr);
+
+signals:
+    void aimTargetChanged(const QPointF& worldPosition);
+    void firingChanged(bool firing);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -21,10 +28,13 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    void syncFromViewModel();
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
 
-    GameViewModel* viewModel_ {nullptr};
+    GameSceneViewModel* sceneViewModel_ {nullptr};
+    GameSnapshot scene_ {};
+    QSizeF arenaSize_ {};
 };
 
 }  // namespace shooter

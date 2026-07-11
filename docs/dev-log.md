@@ -4,6 +4,36 @@
 
 ## 2026-07-11
 
+### MVVM 框架重构为最小 P2 演示
+
+#### 已完成
+
+- 按照 `docs/mvvm-adjustment-plan.md` 的方向，对当前程序框架做了第一轮实际重构，将功能范围主动收缩为仅支持 `P2` 的移动与射击。
+- 简化了 `Model`，移除了当前代码基线中的双人、敌人、Boss、掉落和成长逻辑，仅保留单角色位置更新、瞄准方向、子弹生成与生命周期管理。
+- 将旧的单一 `GameViewModel` 拆分为：
+  - `GameSessionViewModel`
+  - `GameSceneViewModel`
+  - `GameHudViewModel`
+- 新增 `GameLoop`，由 `app` 层统一持有 `QTimer` 并推进帧更新，不再由 `MainWindow` 驱动游戏循环。
+- 调整 `GameApp` 为真正的组合根：负责创建 `Model`、各类 `ViewModel`、`GameLoop` 和 `MainWindow`，并建立依赖注入与绑定关系。
+- 调整 `MainWindow` 为纯 View 容器：不再创建 `ViewModel` 或 `QTimer`，只负责键盘输入映射、状态栏/标题绑定和控件装配。
+- 调整 `GameWidget` 为只依赖 `GameSceneViewModel` 的绘制视图，并通过信号把鼠标瞄准与开火请求发回上层，不再直接调用会话控制器命令。
+- 重写了 `ModelTests` 和 `ViewModelTests`，使测试与当前最小功能范围及新 MVVM 结构保持一致。
+- 将 `build-qt6-mingw1310\\code\\Debug` 再次补齐为可运行目录，新增 `Qt6Test.dll` 以支持新的 `survival_viewmodel_tests.exe` 直接运行。
+
+#### 验证
+
+- 已执行 `cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 -DCMAKE_IGNORE_PREFIX_PATH=D:\anaconda3\Library -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe`
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug`
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
+- `ctest` 结果为 `3/3 tests passed`
+- 已执行 `build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前代码基线是“为校正 MVVM 框架而主动收缩后的最小演示”，不包含旧版本中的双人协作、敌人、Boss 或局内成长。
+- 后续若要恢复复杂玩法，应优先在现有 `GameSessionViewModel / GameSceneViewModel / GameHudViewModel` 架构上逐步扩展，而不是把规则、输入和绘制重新耦合回 `View` 层。
+
 ### MVVM 框架问题分析与调整方案
 
 #### 已完成

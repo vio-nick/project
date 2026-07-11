@@ -1,9 +1,5 @@
 #pragma once
 
-#pragma once
-
-#include <QApplication>
-
 namespace shooter {
 
 class GameApp {

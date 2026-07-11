@@ -10,11 +10,6 @@ struct Vec2 {
     float y {0.0F};
 };
 
-struct ObstacleRect {
-    Vec2 center {};
-    Vec2 halfSize {};
-};
-
 inline Vec2 operator+(const Vec2& lhs, const Vec2& rhs)
 {
     return {lhs.x + rhs.x, lhs.y + rhs.y};
@@ -47,11 +42,6 @@ inline float length(const Vec2& value)
     return std::sqrt(lengthSquared(value));
 }
 
-inline float dot(const Vec2& lhs, const Vec2& rhs)
-{
-    return lhs.x * rhs.x + lhs.y * rhs.y;
-}
-
 inline Vec2 normalized(const Vec2& value)
 {
     const float magnitude = length(value);
@@ -60,16 +50,6 @@ inline Vec2 normalized(const Vec2& value)
     }
 
     return {value.x / magnitude, value.y / magnitude};
-}
-
-inline float distanceSquared(const Vec2& lhs, const Vec2& rhs)
-{
-    return lengthSquared(lhs - rhs);
-}
-
-inline float distance(const Vec2& lhs, const Vec2& rhs)
-{
-    return std::sqrt(distanceSquared(lhs, rhs));
 }
 
 inline Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
@@ -88,49 +68,6 @@ enum class PlayerId {
 enum class GamePhase {
     playing,
     paused,
-    boss,
-    finale,
-    victory,
-    defeat,
-};
-
-enum class PlayerRole {
-    support,
-    survivor,
-    finalBoss,
-};
-
-enum class EnemyKind {
-    warrior,
-    archer,
-    mage,
-    boss,
-};
-
-enum class PickupKind {
-    experience,
-};
-
-enum class ProjectileEffectKind {
-    none,
-    archerShot,
-    mageSlow,
-    mageWeaken,
-    mageSilence,
-    bossBurst,
-};
-
-enum class ImpactEffectKind {
-    bossMelee,
-    bossBurst,
-    bossShield,
-    bossEntrance,
-    bossStomp,
-    warriorMelee,
-    archerHit,
-    mageSlow,
-    mageWeaken,
-    mageSilence,
 };
 
 struct PlayerInput {
@@ -138,9 +75,6 @@ struct PlayerInput {
     float moveY {0.0F};
     bool firing {false};
     Vec2 aimDirection {1.0F, 0.0F};
-    bool primarySkill {false};
-    bool secondarySkill {false};
-    bool tertiarySkill {false};
 };
 
 }  // namespace shooter
