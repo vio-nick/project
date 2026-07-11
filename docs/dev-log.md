@@ -4,6 +4,27 @@
 
 ## 2026-07-11
 
+### 课件复核后的 MVVM 规范修正
+
+#### 已完成
+
+- 通读 `Slides` 中三份课程 PDF、lesson1/lesson2/lesson3 的课件源文件，以及 lesson2 的示例工程；重点复核了 MVVM 的三种绑定、Model 与 ViewModel 的协作、MVFM 扩展和借用生命周期说明。
+- 重写 `docs/mvvm-architecture.md`：以课件的“属性、命令、通知”三种绑定作为严格验收核心，并明确 `View` 不直接调用具体 `ViewModel` 实例方法。
+- 删除“快照必须由 ViewModel 构建”和“跨层接口必须优先指针而非引用”两项过度限制。现在允许 ViewModel 在领域数据已可绘制时直接暴露/转发 Model 数据，并将引用、指针、回调统一按借用关系和生命周期审查。
+- 明确 `common/` 可包含稳定的跨层通知/通用命令契约，但不得包含只被单层使用的规则或具体功能命令。
+- 将仅被 `GameModel` 使用的 `clampToArena` 从 `common/Types.h` 收回 `GameModel.cpp` 的匿名命名空间，避免公共层承载单层规则辅助函数。
+
+#### 验证
+
+- 已重新静态核对当前 `GameModel`、各 `ViewModel`、`MainWindow`、`GameWidget`、`GameApp` 和 `GameLoop` 的依赖、三种绑定与析构顺序。
+- 已对 `docs/mvvm-architecture.md` 执行 UTF-8 字节级检查。
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug --target survival_model_tests`。
+- 已执行 `build-qt6-mingw1310\code\Debug\survival_model_tests.exe`，结果为 `Passed 4 model tests.`。
+
+#### 已知限制
+
+- 本次发现的 `common/` 单层辅助函数问题已修正；后续新增公共类型时仍需按跨层实际使用情况审查。
+
 ### MVVM command ownership and notification chain adjustment
 
 #### Completed

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <cmath>
 
 namespace shooter {
@@ -50,14 +49,6 @@ inline Vec2 normalized(const Vec2& value)
     }
 
     return {value.x / magnitude, value.y / magnitude};
-}
-
-inline Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
-{
-    return {
-        std::clamp(position.x, radius, width - radius),
-        std::clamp(position.y, radius, height - radius),
-    };
 }
 
 enum class PlayerId {

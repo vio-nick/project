@@ -8,6 +8,14 @@ namespace {
 
 constexpr float kEpsilon = 0.0001F;
 
+Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
+{
+    return {
+        std::clamp(position.x, radius, width - radius),
+        std::clamp(position.y, radius, height - radius),
+    };
+}
+
 }  // namespace
 
 GameModel::GameModel()
