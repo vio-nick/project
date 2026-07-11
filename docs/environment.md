@@ -48,7 +48,7 @@ cmake --build ../CppFactoryDesign-build --config Debug
 cmake --build ../CppFactoryDesign-build --config Release
 ```
 
-The actual source tree is still empty, so these build commands are a template for later.
+The repository now contains real source code under `code/`, and the same CMake entry point is used for both tests and the Qt demo executable.
 
 ## GUI Stack For This Project
 
@@ -77,6 +77,127 @@ cmake --build ../CppFactoryDesign-build --config Release
 ```
 
 Before final delivery, at least one Windows environment and one Linux/WSL environment should build or run the project, and the result should be recorded in `docs/dev-log.md`.
+
+## Build And Run Targets
+
+Current top-level targets of interest:
+
+- `survival_view_demo`: the Qt GUI demo/game executable.
+- `survival_model_tests`: model-layer regression tests.
+- `survival_viewmodel_tests`: Qt/ViewModel regression tests.
+
+Basic verification commands:
+
+```sh
+cmake --build <build-dir> --config Debug
+ctest --test-dir <build-dir> -C Debug --output-on-failure
+```
+
+For GUI smoke verification:
+
+```sh
+<build-dir>/code/Debug/survival_view_demo --smoke
+```
+
+## Verified Windows Qt 6 Flow
+
+As of 2026-07-11, the following Windows configuration was verified end-to-end on this repository:
+
+- Qt: `6.8.3`
+- Compiler: `MinGW 13.1.0` from Qt's official tool bundle
+- Generator: `Ninja Multi-Config`
+- CMake: `4.3.2`
+
+### 1. Install Qt 6 And Matching MinGW
+
+Install the command-line Qt installer:
+
+```powershell
+winget install --id miurahr.aqtinstall -e
+```
+
+Install Qt 6 Widgets and the matching MinGW toolchain:
+
+```powershell
+aqt install-qt windows desktop 6.8.3 win64_mingw --outputdir C:\Qt
+aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
+```
+
+This produces the verified layout:
+
+- `C:\Qt\6.8.3\mingw_64`
+- `C:\Qt\Tools\mingw1310_64`
+
+If a developer installs to a different path, only the CMake and `PATH` values below need to be adjusted.
+
+### 2. Configure
+
+Run from the repository root:
+
+```powershell
+cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" `
+  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 `
+  -DCMAKE_IGNORE_PREFIX_PATH=D:\anaconda3\Library `
+  -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe
+```
+
+Notes:
+
+- `CMAKE_PREFIX_PATH` points CMake at the Qt 6 package config files.
+- `CMAKE_CXX_COMPILER` keeps the compiler aligned with the Qt package ABI.
+- `CMAKE_IGNORE_PREFIX_PATH` is useful on machines that already have another Qt installation, especially Anaconda's Qt 5.
+
+### 3. Build
+
+```powershell
+cmake --build build-qt6-mingw1310 --config Debug
+cmake --build build-qt6-mingw1310 --config Release
+```
+
+### 4. Run
+
+For an interactive run in the current terminal session:
+
+```powershell
+$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe
+```
+
+### 5. Verify
+
+```powershell
+$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
+ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke
+```
+
+Verified result on 2026-07-11:
+
+- `survival_model_tests`: passed
+- `survival_viewmodel_tests`: passed
+- `survival_view_demo --smoke`: passed
+
+## Linux / WSL Status
+
+Linux / WSL remains the recommended environment for general C++ development and shared CMake work. The existing environment helper is still:
+
+```sh
+. scripts/vcpkg-vars.sh
+```
+
+Typical configure/build flow:
+
+```sh
+cmake -S . -B build -G "Ninja Multi-Config"
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
+
+Current status as of 2026-07-11:
+
+- Base Linux/WSL C++ tooling is configured for user `uroncha`.
+- The repository's Windows + Qt 6 path has been verified with actual build/test/run commands.
+- Linux / WSL Qt 6 GUI validation still needs an explicit team run record before final delivery.
 
 ## Windows And Linux Coverage
 

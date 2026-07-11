@@ -76,6 +76,84 @@ uroncha 的 Linux/WSL 环境已经配置了基础工具，详情见 [docs/enviro
 
 注意：`vcpkg`、构建目录、IDE 缓存、下载的二进制工具不提交到 Git。仓库里只提交脚本、说明、CMake 配置、源码和项目依赖声明。
 
+## 快速编译运行
+
+如果只是想先把项目在本机跑起来，优先参考这里；更完整的环境说明见 [docs/environment.md](docs/environment.md)。
+
+截至 2026-07-11，已经在 Windows 上实际验证通过的一套组合是：
+
+- Qt：`Qt 6.8.3`
+- 编译器：`MinGW 13.1.0 (Qt 官方配套工具链)`
+- 生成器：`Ninja Multi-Config`
+- CMake：`4.3.2`
+
+### Windows 首次安装 Qt 6
+
+如果本机还没有可用的 Qt 6，可以在 PowerShell 中执行：
+
+```powershell
+winget install --id miurahr.aqtinstall -e
+aqt install-qt windows desktop 6.8.3 win64_mingw --outputdir C:\Qt
+aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
+```
+
+安装完成后，Qt 默认位于：
+
+- `C:\Qt\6.8.3\mingw_64`
+- `C:\Qt\Tools\mingw1310_64`
+
+### Windows 配置与编译
+
+在项目根目录执行：
+
+```powershell
+cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" `
+  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 `
+  -DCMAKE_IGNORE_PREFIX_PATH=D:\anaconda3\Library `
+  -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe
+
+cmake --build build-qt6-mingw1310 --config Debug
+```
+
+如果你的 Qt 不在 `C:\Qt`，把上面的路径替换成你自己的安装位置即可。`CMAKE_IGNORE_PREFIX_PATH` 这一项是为了避免误连到机器上已有的 Qt 5，例如 Anaconda 自带的 Qt。
+
+### Windows 运行
+
+先把 Qt 和 MinGW 运行库加入当前终端的 `PATH`，再启动程序：
+
+```powershell
+$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe
+```
+
+### Windows 验证
+
+可执行目标和测试目标如下：
+
+- GUI Demo：`survival_view_demo`
+- Model 测试：`survival_model_tests`
+- ViewModel 测试：`survival_viewmodel_tests`
+
+验证命令：
+
+```powershell
+$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
+ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke
+```
+
+### Linux / WSL 说明
+
+仓库中的 `scripts/vcpkg-vars.sh` 仍然是 Linux / WSL 侧的环境入口：
+
+```sh
+. scripts/vcpkg-vars.sh
+cmake -S . -B build -G "Ninja Multi-Config"
+cmake --build build --config Debug
+```
+
+但截至 2026-07-11，本项目当前版本只完成了 Windows + Qt 6 的实机编译运行验证；Linux / WSL 侧基础 C++/CMake 工具已配置，Qt 6 GUI 运行流程仍需组内补一轮实测记录。
+
 ## Windows/Linux 覆盖策略
 
 不需要一开始每个组员都完整配置 Windows 和 Linux 两套环境。比较实际的安排是：

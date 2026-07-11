@@ -1,6 +1,31 @@
 # 实现日志
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
+
+## 2026-07-11
+
+### 补充 Windows Qt6 编译运行文档
+
+#### 已完成
+
+- 在 `README.md` 中新增“快速编译运行”章节，补充了新同学拿到仓库后最短路径的 Windows 编译、运行和验证命令。
+- 在 `docs/environment.md` 中补充了当前项目的可执行目标说明，以及一套已经实机验证通过的 Windows Qt 6 构建方案。
+- 记录了实际验证通过的工具链组合：`Qt 6.8.3 + Qt 官方 MinGW 13.1.0 + Ninja Multi-Config + CMake 4.3.2`。
+- 补充了使用 `aqtinstall` 安装 Qt 6 与配套 MinGW、通过 `CMAKE_PREFIX_PATH` 和 `CMAKE_CXX_COMPILER` 显式指定 Qt/编译器路径、以及通过临时 `PATH` 运行程序的步骤。
+- 修正了 `docs/environment.md` 中“源码树仍为空模板”的过期描述，改为与当前仓库实际状态一致。
+
+#### 验证
+
+- 已执行 `cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 -DCMAKE_IGNORE_PREFIX_PATH=D:\anaconda3\Library -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe`
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug`
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
+- 已执行 `build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke`
+
+#### 已知限制
+
+- 当前文档里只有 Windows + Qt 6 的 GUI 实机验证流程是完整闭环；Linux / WSL 侧虽然已有基础 C++/CMake 环境说明，但 Qt 6 GUI 仍需要组内补一条实际编译运行记录。
+- 当前 Windows 文档采用的是 Qt 官方 `aqtinstall` 路线，后续如果团队改为统一走 `vcpkg` 或 Visual Studio/MSVC，需要同步更新文档中的安装方式和 `CMake` 参数。
+
 ## 2026-07-10
 
 ### 敌人绕障与 Boss 脱困修正
