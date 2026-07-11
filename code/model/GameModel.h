@@ -7,12 +7,24 @@
 
 namespace shooter {
 
+class GameModelObserver {
+public:
+    virtual ~GameModelObserver() = default;
+
+    virtual void onModelChanged() = 0;
+};
+
 class GameModel {
 public:
     GameModel();
     explicit GameModel(GameConfig config);
 
+    void addObserver(GameModelObserver* observer);
+    void removeObserver(GameModelObserver* observer);
+
     void restart();
+    void pause();
+    void resume();
     void tick(float deltaSeconds);
     void setPlayerInput(PlayerId id, const PlayerInput& input);
 
@@ -48,6 +60,7 @@ private:
     void updateProjectiles(float deltaSeconds);
     void spawnProjectile();
     void syncSnapshot();
+    void notifyObservers();
 
     GameConfig config_ {};
     GamePhase phase_ {GamePhase::playing};
@@ -56,6 +69,7 @@ private:
     PlayerInput input_ {};
     Player player_ {};
     std::vector<Projectile> projectiles_ {};
+    std::vector<GameModelObserver*> observers_ {};
     GameSnapshot snapshot_ {};
 };
 

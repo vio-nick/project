@@ -5,8 +5,7 @@
 #include <QSizeF>
 #include <QWidget>
 
-#include "common/Commands.h"
-#include "common/GameSnapshot.h"
+#include "view/ViewBindings.h"
 
 namespace shooter {
 
@@ -16,10 +15,14 @@ class GameWidget : public QWidget {
 public:
     explicit GameWidget(QWidget* parent = nullptr);
 
-    void setScene(const GameSnapshot& scene);
-    void setArenaSize(const QSizeF& arenaSize);
-    void setAimCommand(AimCommand command);
-    void setFiringCommand(FiringCommand command);
+    void setSceneAccessor(SceneAccessor accessor);
+    void setArenaSizeAccessor(ArenaSizeAccessor accessor);
+    void refreshScene();
+    void refreshArenaSize();
+
+signals:
+    void aimTargetChanged(const QPointF& worldPosition);
+    void firingChanged(bool firing);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -31,10 +34,8 @@ private:
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
 
-    AimCommand aimCommand_ {};
-    FiringCommand firingCommand_ {};
-    GameSnapshot scene_ {};
-    QSizeF arenaSize_ {};
+    SceneAccessor sceneAccessor_ {};
+    ArenaSizeAccessor arenaSizeAccessor_ {};
 };
 
 }  // namespace shooter

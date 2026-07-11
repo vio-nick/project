@@ -4,16 +4,54 @@
 
 ## 2026-07-11
 
+### MVVM command ownership and notification chain adjustment
+
+#### Completed
+
+- Rewrote `docs/mvvm-architecture.md` in clean UTF-8 Chinese and folded in four clarified project rules:
+  - concrete commands must not live in `common/`
+  - the project must keep a full `Model -> ViewModel -> View` notification chain
+  - raw keyboard/mouse input state belongs to `view/`, not `viewmodel/`
+  - cross-layer binding interfaces should prefer pointers over references
+- Removed `code/common/Commands.h` and moved command ownership back to concrete `ViewModel` / `Model` methods.
+- Added a model observer interface in `code/model/GameModel.h` so `GameModel` can actively notify `GameSessionViewModel` after state changes.
+- Refactored `GameSessionViewModel` to stop storing raw key/mouse state; it now accepts prepared `PlayerInput` data and refreshes itself from model notifications.
+- Refactored `GameWidget` and `MainWindow` to hold injected viewmodel pointers, keep input state in the view layer, and read scene data through pointers instead of copying snapshots into widgets.
+- Simplified `GameApp` back to object creation + dependency injection.
+
+### View no longer includes viewmodel headers
+
+#### Completed
+
+- Removed the remaining direct `view -> viewmodel` header dependency from `code/view/MainWindow.*` and `code/view/GameWidget.*`.
+- Added `code/view/ViewBindings.h` as a view-local binding contract for read-only accessors and command entry points, instead of letting `view/` know concrete `ViewModel` classes.
+- Moved all `ViewModel -> View` signal connections back into `code/app/GameApp.cpp`, so `app/` is now the only layer that sees both sides of the binding.
+- Updated `docs/mvvm-architecture.md` to explicitly state that `view/` must not include `viewmodel/` headers and should only receive app-bound read-only properties, commands, and notification entries.
+
+#### Verification
+
+- Ran `cmake --build build-qt6-mingw1310 --config Debug`
+- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
+- Test result: `3/3 tests passed`
+
+#### Verification
+
+- Ran `cmake --build build-qt6-mingw1310 --config Debug`
+- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
+- Test result: `3/3 tests passed`
+
 ### MVVM binding cleanup for app/view/viewmodel boundaries
 
 #### Completed
 
-- Moved runtime binding responsibility back into `code/app/GameApp.cpp`, so `app/` now wires view notifications, read-only state refresh, and input commands instead of letting `view/` self-bind to concrete viewmodels.
+- In an intermediate iteration, runtime binding responsibility was moved back into `code/app/GameApp.cpp` to separate assembly from rendering logic; this was later refined again in the pointer-injection pass recorded above.
 - Refactored `GameSessionViewModel` into the single gameplay-facing source viewmodel for model state projection and commands; it now owns the read-only scene snapshot, HUD snapshot, and arena metadata emitted to the rest of the UI layer.
 - Converted `GameSceneViewModel` and `GameHudViewModel` from writable caches into read-only projection viewmodels that observe `GameSessionViewModel` instead of being mutated by it.
-- Removed direct `view -> viewmodel` runtime coupling from `GameWidget` and `MainWindow`; both views now consume snapshots/data through setters and send user intent back through injected `std::function` commands declared in `code/common/Commands.h`.
-- Introduced `MoveIntent` in `code/common/Types.h` so movement commands are expressed as game intent rather than individual view-specific setter names.
+- At that stage, `GameWidget` and `MainWindow` were switched to setter-based scene refresh and injected commands; this design has since been superseded by the later removal of `code/common/Commands.h` and the switch to pointer-based injection.
+- At that stage, `MoveIntent` was introduced as an intermediate command representation; it has since been removed together with the command-in-common approach.
+- Moved pause/resume ownership from `GameSessionViewModel` into `GameModel`, so gameplay phase now lives in the domain layer instead of being simulated in the viewmodel layer.
 - Updated `code/tests/ViewModelTests.cpp` to reflect the new construction and binding flow.
+- Added a model-level pause/resume regression test in `code/tests/ModelTests.cpp`.
 
 #### Verification
 
@@ -24,7 +62,7 @@
 #### Known limits
 
 - `GameSessionViewModel` is now the authoritative gameplay viewmodel, while `GameSceneViewModel` and `GameHudViewModel` are thin projections. This keeps the current minimal demo scope and the MVVM boundary cleaner, but it does not yet introduce a larger `GamePart` composition object.
-- The repository copy of `docs/mvvm-architecture.md` appears garbled in the current shell environment; this change was implemented against its architectural intent, not by rewriting that document in this pass.
+- The garbled `docs/mvvm-architecture.md` copy has since been replaced by a rewritten UTF-8 version in the later adjustment recorded above.
 
 ### MVVM 框架重构为最小 P2 演示
 

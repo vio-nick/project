@@ -1,5 +1,7 @@
 #include "view/MainWindow.h"
 
+#include <utility>
+
 #include <QKeyEvent>
 #include <QStatusBar>
 
@@ -13,41 +15,40 @@ MainWindow::MainWindow(QWidget* parent)
     gameWidget_ = new GameWidget(this);
     setCentralWidget(gameWidget_);
     resize(980, 620);
+
+    connect(gameWidget_, &GameWidget::aimTargetChanged, this, [this](const QPointF& worldPosition) {
+        updateAimDirectionFromWorldPosition(&worldPosition);
+    });
+    connect(gameWidget_, &GameWidget::firingChanged, this, [this](bool firing) {
+        inputState_.firing = firing;
+        syncPlayerInput();
+    });
 }
 
-void MainWindow::setScene(const GameSnapshot& scene)
+void MainWindow::setSceneAccessor(SceneAccessor accessor)
 {
-    gameWidget_->setScene(scene);
+    sceneAccessor_ = accessor;
+    gameWidget_->setSceneAccessor(std::move(accessor));
 }
 
-void MainWindow::setArenaSize(const QSizeF& arenaSize)
+void MainWindow::setArenaSizeAccessor(ArenaSizeAccessor accessor)
 {
-    gameWidget_->setArenaSize(arenaSize);
+    gameWidget_->setArenaSizeAccessor(std::move(accessor));
 }
 
-void MainWindow::setWindowTitleText(const QString& windowTitle)
+void MainWindow::setWindowTitleAccessor(TextAccessor accessor)
 {
-    setWindowTitle(windowTitle);
+    windowTitleAccessor_ = std::move(accessor);
 }
 
-void MainWindow::setStatusMessageText(const QString& statusMessage)
+void MainWindow::setStatusMessageAccessor(TextAccessor accessor)
 {
-    statusBar()->showMessage(statusMessage);
+    statusMessageAccessor_ = std::move(accessor);
 }
 
-void MainWindow::setMoveCommand(MoveCommand command)
+void MainWindow::setPlayerInputCommand(PlayerInputCommand command)
 {
-    moveCommand_ = std::move(command);
-}
-
-void MainWindow::setAimCommand(AimCommand command)
-{
-    gameWidget_->setAimCommand(std::move(command));
-}
-
-void MainWindow::setFiringCommand(FiringCommand command)
-{
-    gameWidget_->setFiringCommand(std::move(command));
+    playerInputCommand_ = std::move(command);
 }
 
 void MainWindow::setPauseCommand(ActionCommand command)
@@ -58,6 +59,36 @@ void MainWindow::setPauseCommand(ActionCommand command)
 void MainWindow::setRestartCommand(ActionCommand command)
 {
     restartCommand_ = std::move(command);
+}
+
+void MainWindow::refreshScene()
+{
+    gameWidget_->refreshScene();
+}
+
+void MainWindow::refreshArenaSize()
+{
+    gameWidget_->refreshArenaSize();
+}
+
+void MainWindow::refreshHud()
+{
+    if (windowTitleAccessor_) {
+        const QString* windowTitle = windowTitleAccessor_();
+        if (windowTitle != nullptr) {
+            setWindowTitle(*windowTitle);
+        }
+    }
+
+    if (statusMessageAccessor_) {
+        const QString* statusMessage = statusMessageAccessor_();
+        if (statusMessage != nullptr) {
+            statusBar()->showMessage(*statusMessage);
+            return;
+        }
+    }
+
+    statusBar()->clearMessage();
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event)
@@ -80,24 +111,38 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
     handleActionKey(event->key(), false);
 }
 
-void MainWindow::handleMovementKey(int key, bool pressed)
+void MainWindow::syncPlayerInput()
 {
-    if (!moveCommand_) {
+    if (!playerInputCommand_) {
         return;
     }
 
+    PlayerInput input {};
+    input.moveX = static_cast<float>(static_cast<int>(inputState_.moveRight) - static_cast<int>(inputState_.moveLeft));
+    input.moveY = static_cast<float>(static_cast<int>(inputState_.moveDown) - static_cast<int>(inputState_.moveUp));
+    input.firing = inputState_.firing;
+    input.aimDirection = inputState_.aimDirectionPtr != nullptr ? *inputState_.aimDirectionPtr : Vec2 {1.0F, 0.0F};
+    playerInputCommand_(&input);
+}
+
+void MainWindow::handleMovementKey(int key, bool pressed)
+{
     switch (key) {
     case Qt::Key_Up:
-        moveCommand_(MoveIntent::up, pressed);
+        inputState_.moveUp = pressed;
+        syncPlayerInput();
         break;
     case Qt::Key_Down:
-        moveCommand_(MoveIntent::down, pressed);
+        inputState_.moveDown = pressed;
+        syncPlayerInput();
         break;
     case Qt::Key_Left:
-        moveCommand_(MoveIntent::left, pressed);
+        inputState_.moveLeft = pressed;
+        syncPlayerInput();
         break;
     case Qt::Key_Right:
-        moveCommand_(MoveIntent::right, pressed);
+        inputState_.moveRight = pressed;
+        syncPlayerInput();
         break;
     default:
         break;
@@ -119,11 +164,37 @@ void MainWindow::handleActionKey(int key, bool pressed)
     case Qt::Key_R:
         if (restartCommand_) {
             restartCommand_();
+            syncPlayerInput();
         }
         break;
     default:
         break;
     }
+}
+
+void MainWindow::updateAimDirectionFromWorldPosition(const QPointF* worldPosition)
+{
+    if (worldPosition == nullptr || !sceneAccessor_) {
+        return;
+    }
+
+    const GameSnapshot* scene = sceneAccessor_();
+    if (scene == nullptr || scene->players.empty()) {
+        return;
+    }
+
+    const Vec2 playerPosition = scene->players.front().position;
+    const Vec2 worldTarget {
+        static_cast<float>(worldPosition->x()),
+        static_cast<float>(worldPosition->y()),
+    };
+    const Vec2 aimDirection = normalized(worldTarget - playerPosition);
+    if (lengthSquared(aimDirection) <= 0.0001F) {
+        return;
+    }
+
+    aimDirection_ = aimDirection;
+    syncPlayerInput();
 }
 
 }  // namespace shooter

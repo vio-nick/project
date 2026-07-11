@@ -5,47 +5,25 @@
 namespace shooter {
 
 GameSceneViewModel::GameSceneViewModel(
-    GameSessionViewModel& sessionViewModel,
+    GameSessionViewModel* sessionViewModel,
     QObject* parent)
     : QObject(parent)
     , sessionViewModel_(sessionViewModel)
 {
-    refreshArenaSize();
-    refreshScene();
-
-    connect(&sessionViewModel_, &GameSessionViewModel::arenaSizeChanged, this, [this]() {
-        refreshArenaSize();
-    });
-    connect(&sessionViewModel_, &GameSessionViewModel::sceneChanged, this, [this]() {
-        refreshScene();
-    });
-}
-
-const GameSnapshot& GameSceneViewModel::scene() const
-{
-    return scene_;
-}
-
-QSizeF GameSceneViewModel::arenaSize() const
-{
-    return arenaSize_;
-}
-
-void GameSceneViewModel::refreshScene()
-{
-    scene_ = sessionViewModel_.scene();
-    emit sceneChanged();
-}
-
-void GameSceneViewModel::refreshArenaSize()
-{
-    const QSizeF arenaSize = sessionViewModel_.arenaSize();
-    if (arenaSize_ == arenaSize) {
-        return;
+    if (sessionViewModel_ != nullptr) {
+        connect(sessionViewModel_, &GameSessionViewModel::sceneChanged, this, &GameSceneViewModel::sceneChanged);
+        connect(sessionViewModel_, &GameSessionViewModel::arenaSizeChanged, this, &GameSceneViewModel::arenaSizeChanged);
     }
+}
 
-    arenaSize_ = arenaSize;
-    emit arenaSizeChanged();
+const GameSnapshot* GameSceneViewModel::scene() const
+{
+    return sessionViewModel_ != nullptr ? sessionViewModel_->scene() : nullptr;
+}
+
+const QSizeF* GameSceneViewModel::arenaSize() const
+{
+    return sessionViewModel_ != nullptr ? sessionViewModel_->arenaSize() : nullptr;
 }
 
 }  // namespace shooter

@@ -18,69 +18,77 @@ private slots:
 void SessionViewModelTests::movesP2ThroughCommands()
 {
     shooter::GameModel model {};
-    shooter::GameSessionViewModel sessionViewModel(model);
-    shooter::GameSceneViewModel sceneViewModel(sessionViewModel);
-    shooter::GameHudViewModel hudViewModel(sessionViewModel);
-    const float startX = sceneViewModel.scene().players.front().position.x;
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+    const float startX = sceneViewModel.scene()->players.front().position.x;
 
-    sessionViewModel.setMoveIntent(shooter::MoveIntent::right, true);
+    const shooter::PlayerInput input {
+        .moveX = 1.0F,
+    };
+    sessionViewModel.applyPlayerInput(&input);
     sessionViewModel.advanceFrame(0.5F);
 
-    QVERIFY(sceneViewModel.scene().players.front().position.x > startX);
+    QVERIFY(sceneViewModel.scene()->players.front().position.x > startX);
 }
 
 void SessionViewModelTests::pauseStopsTickProgress()
 {
     shooter::GameModel model {};
-    shooter::GameSessionViewModel sessionViewModel(model);
-    shooter::GameSceneViewModel sceneViewModel(sessionViewModel);
-    shooter::GameHudViewModel hudViewModel(sessionViewModel);
-    const float startTime = sceneViewModel.scene().hud.elapsedSeconds;
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+    const float startTime = sceneViewModel.scene()->hud.elapsedSeconds;
 
     sessionViewModel.togglePause();
     sessionViewModel.advanceFrame(1.0F);
 
-    QCOMPARE(sceneViewModel.scene().hud.phase, shooter::GamePhase::paused);
-    QCOMPARE(sceneViewModel.scene().hud.elapsedSeconds, startTime);
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::paused);
+    QCOMPARE(sceneViewModel.scene()->hud.elapsedSeconds, startTime);
     QVERIFY(hudViewModel.paused());
 }
 
 void SessionViewModelTests::restartResetsSceneState()
 {
     shooter::GameModel model {};
-    shooter::GameSessionViewModel sessionViewModel(model);
-    shooter::GameSceneViewModel sceneViewModel(sessionViewModel);
-    shooter::GameHudViewModel hudViewModel(sessionViewModel);
-    const float initialX = sceneViewModel.scene().players.front().position.x;
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+    const float initialX = sceneViewModel.scene()->players.front().position.x;
 
-    sessionViewModel.setMoveIntent(shooter::MoveIntent::right, true);
-    sessionViewModel.setFiring(true);
+    const shooter::PlayerInput input {
+        .moveX = 1.0F,
+        .firing = true,
+    };
+    sessionViewModel.applyPlayerInput(&input);
     sessionViewModel.advanceFrame(0.4F);
-    QVERIFY(sceneViewModel.scene().players.front().position.x > initialX);
-    QVERIFY(!sceneViewModel.scene().projectiles.empty());
+    QVERIFY(sceneViewModel.scene()->players.front().position.x > initialX);
+    QVERIFY(!sceneViewModel.scene()->projectiles.empty());
 
     sessionViewModel.restart();
 
-    QCOMPARE(sceneViewModel.scene().hud.phase, shooter::GamePhase::playing);
-    QCOMPARE(sceneViewModel.scene().hud.elapsedSeconds, 0.0F);
-    QCOMPARE(sceneViewModel.scene().players.front().position.x, initialX);
-    QVERIFY(sceneViewModel.scene().projectiles.empty());
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::playing);
+    QCOMPARE(sceneViewModel.scene()->hud.elapsedSeconds, 0.0F);
+    QCOMPARE(sceneViewModel.scene()->players.front().position.x, initialX);
+    QVERIFY(sceneViewModel.scene()->projectiles.empty());
 }
 
 void SessionViewModelTests::mouseAimControlsProjectileDirection()
 {
     shooter::GameModel model {};
-    shooter::GameSessionViewModel sessionViewModel(model);
-    shooter::GameSceneViewModel sceneViewModel(sessionViewModel);
-    shooter::GameHudViewModel hudViewModel(sessionViewModel);
-    const auto playerPosition = sceneViewModel.scene().players.front().position;
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
 
-    sessionViewModel.setAimTarget({playerPosition.x, 0.0F});
-    sessionViewModel.setFiring(true);
+    const shooter::PlayerInput input {
+        .firing = true,
+        .aimDirection = {0.0F, -1.0F},
+    };
+    sessionViewModel.applyPlayerInput(&input);
     sessionViewModel.advanceFrame(0.05F);
 
-    QVERIFY(!sceneViewModel.scene().projectiles.empty());
-    QVERIFY(sceneViewModel.scene().projectiles.front().velocity.y < 0.0F);
+    QVERIFY(!sceneViewModel.scene()->projectiles.empty());
+    QVERIFY(sceneViewModel.scene()->projectiles.front().velocity.y < 0.0F);
 }
 
 QTEST_MAIN(SessionViewModelTests)

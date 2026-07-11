@@ -15,23 +15,18 @@ class GameSceneViewModel : public QObject {
 
 public:
     GameSceneViewModel(
-        GameSessionViewModel& sessionViewModel,
+        GameSessionViewModel* sessionViewModel,
         QObject* parent = nullptr);
 
-    const GameSnapshot& scene() const;
-    QSizeF arenaSize() const;
+    const GameSnapshot* scene() const;
+    const QSizeF* arenaSize() const;
 
 signals:
     void sceneChanged();
     void arenaSizeChanged();
 
 private:
-    void refreshScene();
-    void refreshArenaSize();
-
-    GameSessionViewModel& sessionViewModel_;
-    GameSnapshot scene_ {};
-    QSizeF arenaSize_ {};
+    GameSessionViewModel* sessionViewModel_ {nullptr};
 };
 
 }  // namespace shooter

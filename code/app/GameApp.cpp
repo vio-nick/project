@@ -19,34 +19,27 @@ int GameApp::run(int argc, char* argv[])
     QApplication app(argc, argv);
 
     GameModel model {};
-    GameSessionViewModel sessionViewModel(model);
-    GameSceneViewModel sceneViewModel(sessionViewModel);
-    GameHudViewModel hudViewModel(sessionViewModel);
+    GameSessionViewModel sessionViewModel(&model);
+    GameSceneViewModel sceneViewModel(&sessionViewModel);
+    GameHudViewModel hudViewModel(&sessionViewModel);
     GameLoop gameLoop {};
     MainWindow window {};
     QObject::connect(&gameLoop, &GameLoop::frameAdvanced, &sessionViewModel, &GameSessionViewModel::advanceFrame);
 
-    QObject::connect(&sceneViewModel, &GameSceneViewModel::sceneChanged, &window, [&window, &sceneViewModel]() {
-        window.setScene(sceneViewModel.scene());
+    window.setSceneAccessor([&sceneViewModel]() {
+        return sceneViewModel.scene();
     });
-    QObject::connect(&sceneViewModel, &GameSceneViewModel::arenaSizeChanged, &window, [&window, &sceneViewModel]() {
-        window.setArenaSize(sceneViewModel.arenaSize());
+    window.setArenaSizeAccessor([&sceneViewModel]() {
+        return sceneViewModel.arenaSize();
     });
-    QObject::connect(&hudViewModel, &GameHudViewModel::windowTitleChanged, &window, [&window, &hudViewModel]() {
-        window.setWindowTitleText(hudViewModel.windowTitle());
+    window.setWindowTitleAccessor([&hudViewModel]() {
+        return hudViewModel.windowTitle();
     });
-    QObject::connect(&hudViewModel, &GameHudViewModel::statusMessageChanged, &window, [&window, &hudViewModel]() {
-        window.setStatusMessageText(hudViewModel.statusMessage());
+    window.setStatusMessageAccessor([&hudViewModel]() {
+        return hudViewModel.statusMessage();
     });
-
-    window.setMoveCommand([&sessionViewModel](MoveIntent intent, bool pressed) {
-        sessionViewModel.setMoveIntent(intent, pressed);
-    });
-    window.setAimCommand([&sessionViewModel](Vec2 worldPosition) {
-        sessionViewModel.setAimTarget(worldPosition);
-    });
-    window.setFiringCommand([&sessionViewModel](bool firing) {
-        sessionViewModel.setFiring(firing);
+    window.setPlayerInputCommand([&sessionViewModel](const PlayerInput* input) {
+        sessionViewModel.applyPlayerInput(input);
     });
     window.setPauseCommand([&sessionViewModel]() {
         sessionViewModel.togglePause();
@@ -55,10 +48,14 @@ int GameApp::run(int argc, char* argv[])
         sessionViewModel.restart();
     });
 
-    window.setArenaSize(sceneViewModel.arenaSize());
-    window.setScene(sceneViewModel.scene());
-    window.setWindowTitleText(hudViewModel.windowTitle());
-    window.setStatusMessageText(hudViewModel.statusMessage());
+    QObject::connect(&sceneViewModel, &GameSceneViewModel::sceneChanged, &window, &MainWindow::refreshScene);
+    QObject::connect(&sceneViewModel, &GameSceneViewModel::arenaSizeChanged, &window, &MainWindow::refreshArenaSize);
+    QObject::connect(&hudViewModel, &GameHudViewModel::windowTitleChanged, &window, &MainWindow::refreshHud);
+    QObject::connect(&hudViewModel, &GameHudViewModel::statusMessageChanged, &window, &MainWindow::refreshHud);
+
+    window.refreshScene();
+    window.refreshArenaSize();
+    window.refreshHud();
 
     window.show();
     gameLoop.start();

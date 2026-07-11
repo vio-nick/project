@@ -9,17 +9,18 @@
 
 namespace shooter {
 
-class GameSessionViewModel : public QObject {
+class GameSessionViewModel : public QObject, public GameModelObserver {
     Q_OBJECT
 
 public:
     GameSessionViewModel(
-        GameModel& model,
+        GameModel* model,
         QObject* parent = nullptr);
+    ~GameSessionViewModel() override;
 
-    const GameSnapshot& scene() const;
-    const HudSnapshot& hud() const;
-    QSizeF arenaSize() const;
+    const GameSnapshot* scene() const;
+    const HudSnapshot* hud() const;
+    const QSizeF* arenaSize() const;
 
 signals:
     void sceneChanged();
@@ -30,28 +31,16 @@ public slots:
     void advanceFrame(float deltaSeconds);
 
 public:
-    void setMoveIntent(MoveIntent intent, bool pressed);
-    void setAimTarget(Vec2 worldPosition);
-    void setFiring(bool firing);
+    void applyPlayerInput(const PlayerInput* input);
     void togglePause();
     void restart();
 
-private:
-    struct InputState {
-        bool moveUp {false};
-        bool moveDown {false};
-        bool moveLeft {false};
-        bool moveRight {false};
-        bool firing {false};
-        Vec2 aimDirection {1.0F, 0.0F};
-    };
+    void onModelChanged() override;
 
-    void syncModelInput();
+private:
     void refreshState();
 
-    GameModel& model_;
-    InputState inputState_ {};
-    bool paused_ {false};
+    GameModel* model_ {nullptr};
     GameSnapshot scene_ {};
     HudSnapshot hud_ {};
     QSizeF arenaSize_ {};

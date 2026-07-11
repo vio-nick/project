@@ -33,7 +33,6 @@ add_test(NAME survival_model_tests COMMAND survival_model_tests)
 
 if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets AND TARGET Qt${QT_VERSION_MAJOR}::Test)
     set(viewmodel_sources
-        common/Commands.h
         common/GameSnapshot.h
         common/Types.h
         model/GameConfig.h
@@ -48,6 +47,7 @@ if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets 
 
     set(gui_sources
         ${viewmodel_sources}
+        view/ViewBindings.h
         view/GameWidget.h
         view/GameWidget.cpp
         view/MainWindow.h

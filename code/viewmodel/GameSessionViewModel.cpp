@@ -3,111 +3,108 @@
 namespace shooter {
 
 GameSessionViewModel::GameSessionViewModel(
-    GameModel& model,
+    GameModel* model,
     QObject* parent)
     : QObject(parent)
     , model_(model)
-    , arenaSize_(model_.config().arenaWidth, model_.config().arenaHeight)
 {
+    if (model_ != nullptr) {
+        model_->addObserver(this);
+        arenaSize_ = QSizeF(model_->config().arenaWidth, model_->config().arenaHeight);
+    }
+
     refreshState();
 }
 
-const GameSnapshot& GameSessionViewModel::scene() const
+GameSessionViewModel::~GameSessionViewModel()
 {
-    return scene_;
+    if (model_ != nullptr) {
+        model_->removeObserver(this);
+    }
 }
 
-const HudSnapshot& GameSessionViewModel::hud() const
+const GameSnapshot* GameSessionViewModel::scene() const
 {
-    return hud_;
+    return &scene_;
 }
 
-QSizeF GameSessionViewModel::arenaSize() const
+const HudSnapshot* GameSessionViewModel::hud() const
 {
-    return arenaSize_;
+    return &hud_;
+}
+
+const QSizeF* GameSessionViewModel::arenaSize() const
+{
+    return &arenaSize_;
 }
 
 void GameSessionViewModel::advanceFrame(float deltaSeconds)
 {
-    if (!paused_) {
-        model_.tick(deltaSeconds);
+    if (model_ != nullptr) {
+        model_->tick(deltaSeconds);
     }
-
-    refreshState();
 }
 
-void GameSessionViewModel::setMoveIntent(MoveIntent intent, bool pressed)
+void GameSessionViewModel::applyPlayerInput(const PlayerInput* input)
 {
-    switch (intent) {
-    case MoveIntent::up:
-        inputState_.moveUp = pressed;
-        break;
-    case MoveIntent::down:
-        inputState_.moveDown = pressed;
-        break;
-    case MoveIntent::left:
-        inputState_.moveLeft = pressed;
-        break;
-    case MoveIntent::right:
-        inputState_.moveRight = pressed;
-        break;
-    }
-    syncModelInput();
-}
-
-void GameSessionViewModel::setAimTarget(Vec2 worldPosition)
-{
-    if (model_.snapshot().players.empty()) {
+    if (model_ == nullptr || input == nullptr) {
         return;
     }
 
-    const Vec2 playerPosition = model_.snapshot().players.front().position;
-    const Vec2 aimDirection = normalized(worldPosition - playerPosition);
-    if (lengthSquared(aimDirection) > 0.0001F) {
-        inputState_.aimDirection = aimDirection;
-        syncModelInput();
-    }
-}
-
-void GameSessionViewModel::setFiring(bool firing)
-{
-    inputState_.firing = firing;
-    syncModelInput();
+    model_->setPlayerInput(PlayerId::two, *input);
 }
 
 void GameSessionViewModel::togglePause()
 {
-    paused_ = !paused_;
-    refreshState();
+    if (model_ == nullptr) {
+        return;
+    }
+
+    if (model_->phase() == GamePhase::paused) {
+        model_->resume();
+    } else {
+        model_->pause();
+    }
 }
 
 void GameSessionViewModel::restart()
 {
-    paused_ = false;
-    inputState_ = InputState {};
-    model_.restart();
-    syncModelInput();
-    refreshState();
+    if (model_ != nullptr) {
+        model_->restart();
+    }
 }
 
-void GameSessionViewModel::syncModelInput()
+void GameSessionViewModel::onModelChanged()
 {
-    PlayerInput input {};
-    input.moveX = static_cast<float>(static_cast<int>(inputState_.moveRight) - static_cast<int>(inputState_.moveLeft));
-    input.moveY = static_cast<float>(static_cast<int>(inputState_.moveDown) - static_cast<int>(inputState_.moveUp));
-    input.firing = inputState_.firing;
-    input.aimDirection = inputState_.aimDirection;
-    model_.setPlayerInput(PlayerId::two, input);
+    refreshState();
 }
 
 void GameSessionViewModel::refreshState()
 {
-    scene_ = model_.snapshot();
-    scene_.hud.phase = paused_ ? GamePhase::paused : model_.phase();
+    if (model_ == nullptr) {
+        const bool hadArenaSize = !arenaSize_.isEmpty();
+        scene_ = GameSnapshot {};
+        hud_ = HudSnapshot {};
+        arenaSize_ = QSizeF {};
+        emit sceneChanged();
+        emit hudChanged();
+        if (hadArenaSize) {
+            emit arenaSizeChanged();
+        }
+        return;
+    }
+
+    const QSizeF nextArenaSize(model_->config().arenaWidth, model_->config().arenaHeight);
+    const bool arenaSizeActuallyChanged = arenaSize_ != nextArenaSize;
+    scene_ = model_->snapshot();
     hud_ = scene_.hud;
+    arenaSize_ = nextArenaSize;
 
     emit sceneChanged();
     emit hudChanged();
+    if (arenaSizeActuallyChanged) {
+        emit arenaSizeChanged();
+    }
 }
 
 }  // namespace shooter

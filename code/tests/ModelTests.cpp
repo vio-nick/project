@@ -67,6 +67,21 @@ void testProjectileExpiresAfterLifetime()
     require(model.snapshot().projectiles.empty(), "projectile should be removed after its lifetime elapses");
 }
 
+void testPauseStopsTickProgress()
+{
+    GameModel model {};
+    model.pause();
+    model.tick(0.5F);
+
+    require(model.phase() == shooter::GamePhase::paused, "model should report paused phase after pause()");
+    require(nearlyEqual(model.snapshot().hud.elapsedSeconds, 0.0F), "paused model should not advance elapsed time");
+
+    model.resume();
+    model.tick(0.5F);
+    require(model.phase() == shooter::GamePhase::playing, "model should return to playing after resume()");
+    require(model.snapshot().hud.elapsedSeconds > 0.0F, "resumed model should advance elapsed time again");
+}
+
 }  // namespace
 
 int main()
@@ -78,6 +93,7 @@ int main()
         {"p2_movement_and_clamp", testPlayerMovementAndClamp},
         {"p2_projectile_spawns_when_firing", testProjectileSpawnsWhenFiring},
         {"projectile_expires_after_lifetime", testProjectileExpiresAfterLifetime},
+        {"pause_stops_tick_progress", testPauseStopsTickProgress},
     };
 
     int passed = 0;

@@ -1,6 +1,7 @@
 #include "view/GameWidget.h"
 
 #include <algorithm>
+#include <utility>
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -36,47 +37,59 @@ GameWidget::GameWidget(QWidget* parent)
     setMouseTracking(true);
 }
 
-void GameWidget::setScene(const GameSnapshot& scene)
+void GameWidget::setSceneAccessor(SceneAccessor accessor)
 {
-    scene_ = scene;
+    sceneAccessor_ = std::move(accessor);
+}
+
+void GameWidget::setArenaSizeAccessor(ArenaSizeAccessor accessor)
+{
+    arenaSizeAccessor_ = std::move(accessor);
+}
+
+void GameWidget::refreshScene()
+{
     update();
 }
 
-void GameWidget::setArenaSize(const QSizeF& arenaSize)
+void GameWidget::refreshArenaSize()
 {
-    arenaSize_ = arenaSize;
     update();
-}
-
-void GameWidget::setAimCommand(AimCommand command)
-{
-    aimCommand_ = std::move(command);
-}
-
-void GameWidget::setFiringCommand(FiringCommand command)
-{
-    firingCommand_ = std::move(command);
 }
 
 QRectF GameWidget::arenaViewport() const
 {
-    return fitRectWithAspectRatio(rect(), arenaSize_);
+    if (!arenaSizeAccessor_) {
+        return {};
+    }
+
+    const QSizeF* arenaSize = arenaSizeAccessor_();
+    if (arenaSize == nullptr) {
+        return {};
+    }
+
+    return fitRectWithAspectRatio(rect(), *arenaSize);
 }
 
 QPointF GameWidget::mapToArena(const QPointF& widgetPosition) const
 {
     const QRectF viewport = arenaViewport();
-    if (viewport.isEmpty() || arenaSize_.isEmpty()) {
+    if (!arenaSizeAccessor_ || viewport.isEmpty()) {
         return widgetPosition;
     }
 
-    const qreal scale = viewport.width() / arenaSize_.width();
+    const QSizeF* arenaSize = arenaSizeAccessor_();
+    if (arenaSize == nullptr || arenaSize->isEmpty()) {
+        return widgetPosition;
+    }
+
+    const qreal scale = viewport.width() / arenaSize->width();
     const qreal arenaX = (widgetPosition.x() - viewport.left()) / scale;
     const qreal arenaY = (widgetPosition.y() - viewport.top()) / scale;
 
     return QPointF(
-        std::clamp(arenaX, 0.0, arenaSize_.width()),
-        std::clamp(arenaY, 0.0, arenaSize_.height()));
+        std::clamp(arenaX, 0.0, arenaSize->width()),
+        std::clamp(arenaY, 0.0, arenaSize->height()));
 }
 
 void GameWidget::paintEvent(QPaintEvent* event)
@@ -87,8 +100,14 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.fillRect(rect(), QColor(12, 16, 22));
 
+    if (!sceneAccessor_ || !arenaSizeAccessor_) {
+        return;
+    }
+
+    const GameSnapshot* scene = sceneAccessor_();
+    const QSizeF* arenaSize = arenaSizeAccessor_();
     const QRectF viewport = arenaViewport();
-    if (viewport.isEmpty() || arenaSize_.isEmpty()) {
+    if (scene == nullptr || arenaSize == nullptr || viewport.isEmpty() || arenaSize->isEmpty()) {
         return;
     }
 
@@ -96,19 +115,19 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.save();
     painter.setClipRect(viewport);
     painter.translate(viewport.topLeft());
-    painter.scale(viewport.width() / arenaSize_.width(), viewport.height() / arenaSize_.height());
+    painter.scale(viewport.width() / arenaSize->width(), viewport.height() / arenaSize->height());
 
     painter.setPen(QPen(QColor(104, 124, 148), 2.0));
     painter.setBrush(Qt::NoBrush);
-    painter.drawRect(QRectF(0.0, 0.0, arenaSize_.width(), arenaSize_.height()).adjusted(6.0, 6.0, -6.0, -6.0));
+    painter.drawRect(QRectF(0.0, 0.0, arenaSize->width(), arenaSize->height()).adjusted(6.0, 6.0, -6.0, -6.0));
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(148, 196, 255));
-    for (const ProjectileSnapshot& projectile : scene_.projectiles) {
+    for (const ProjectileSnapshot& projectile : scene->projectiles) {
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
     }
 
-    for (const PlayerSnapshot& player : scene_.players) {
+    for (const PlayerSnapshot& player : scene->players) {
         painter.setBrush(QColor(84, 170, 255));
         painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
 
@@ -131,10 +150,7 @@ void GameWidget::mouseMoveEvent(QMouseEvent* event)
 #else
     const QPointF widgetPosition = event->localPos();
 #endif
-    if (aimCommand_) {
-        const QPointF arenaPosition = mapToArena(widgetPosition);
-        aimCommand_({static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
-    }
+    emit aimTargetChanged(mapToArena(widgetPosition));
     QWidget::mouseMoveEvent(event);
 }
 
@@ -146,13 +162,8 @@ void GameWidget::mousePressEvent(QMouseEvent* event)
 #else
         const QPointF widgetPosition = event->localPos();
 #endif
-        if (aimCommand_) {
-            const QPointF arenaPosition = mapToArena(widgetPosition);
-            aimCommand_({static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
-        }
-        if (firingCommand_) {
-            firingCommand_(true);
-        }
+        emit aimTargetChanged(mapToArena(widgetPosition));
+        emit firingChanged(true);
     }
 
     QWidget::mousePressEvent(event);
@@ -161,9 +172,7 @@ void GameWidget::mousePressEvent(QMouseEvent* event)
 void GameWidget::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
-        if (firingCommand_) {
-            firingCommand_(false);
-        }
+        emit firingChanged(false);
     }
 
     QWidget::mouseReleaseEvent(event);

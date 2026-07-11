@@ -21,6 +21,26 @@ GameModel::GameModel(GameConfig config)
     restart();
 }
 
+void GameModel::addObserver(GameModelObserver* observer)
+{
+    if (observer == nullptr) {
+        return;
+    }
+
+    if (std::find(observers_.begin(), observers_.end(), observer) != observers_.end()) {
+        return;
+    }
+
+    observers_.push_back(observer);
+}
+
+void GameModel::removeObserver(GameModelObserver* observer)
+{
+    observers_.erase(
+        std::remove(observers_.begin(), observers_.end(), observer),
+        observers_.end());
+}
+
 void GameModel::restart()
 {
     phase_ = GamePhase::playing;
@@ -38,8 +58,33 @@ void GameModel::restart()
     syncSnapshot();
 }
 
+void GameModel::pause()
+{
+    if (phase_ == GamePhase::paused) {
+        return;
+    }
+
+    phase_ = GamePhase::paused;
+    syncSnapshot();
+}
+
+void GameModel::resume()
+{
+    if (phase_ == GamePhase::playing) {
+        return;
+    }
+
+    phase_ = GamePhase::playing;
+    syncSnapshot();
+}
+
 void GameModel::tick(float deltaSeconds)
 {
+    if (phase_ == GamePhase::paused) {
+        syncSnapshot();
+        return;
+    }
+
     if (deltaSeconds <= 0.0F) {
         syncSnapshot();
         return;
@@ -163,6 +208,17 @@ void GameModel::syncSnapshot()
         .elapsedSeconds = elapsedSeconds_,
         .projectileCount = static_cast<int>(snapshot_.projectiles.size()),
     };
+
+    notifyObservers();
+}
+
+void GameModel::notifyObservers()
+{
+    for (GameModelObserver* observer : observers_) {
+        if (observer != nullptr) {
+            observer->onModelChanged();
+        }
+    }
 }
 
 }  // namespace shooter
