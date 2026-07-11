@@ -4,6 +4,34 @@
 
 ## 2026-07-11
 
+### MVVM 框架问题分析与调整方案
+
+#### 已完成
+
+- 分析了当前 `app / view / viewmodel / model` 的实际依赖关系，确认当前实现虽然已经具备 `Model`、`ViewModel` 和 `snapshotChanged` 通知，但仍存在 `View` 直接依赖具体 `GameViewModel`、缺少属性绑定与指令绑定、以及 `app` 组合根职责缺失等问题。
+- 新增文档 `docs/mvvm-adjustment-plan.md`，系统整理了当前架构问题、目标 MVVM 结构、属性绑定方案、指令绑定方案、推荐类拆分以及分阶段落地步骤。
+- 在方案中明确了后续调整重点不是推翻现有 `GameModel`，而是优先收回 `app` 的装配职责、拆小当前 `GameViewModel`、缩小 `View` 依赖面，并把窗口标题、状态栏、暂停状态和场景刷新等改为标准化绑定。
+
+#### 验证
+
+- 已人工检查以下文件中的当前依赖与职责分布：
+  - `code/app/GameApp.h`
+  - `code/app/GameApp.cpp`
+  - `code/view/MainWindow.h`
+  - `code/view/MainWindow.cpp`
+  - `code/view/GameWidget.h`
+  - `code/view/GameWidget.cpp`
+  - `code/viewmodel/GameViewModel.h`
+  - `code/viewmodel/GameViewModel.cpp`
+  - `code/common/GameSnapshot.h`
+  - `code/model/GameModel.h`
+- 本次仅新增架构方案文档，未修改运行逻辑，未重新执行构建和测试。
+
+#### 已知限制
+
+- 当前文档给出的是“严格按 MVVM 校正现有代码”的落地方案，还没有同步完成对应代码重构；后续真正实施时，需要按文档中的分步顺序推进，避免一次性大范围改动导致 Demo 中断。
+- 由于项目当前使用 Qt Widgets 而非 QML，属性绑定方案将以 `Q_PROPERTY + NOTIFY` 或等价的 Widgets 绑定方式为主，而不是直接照搬 QML 式声明式绑定写法。
+
 ### 补充 Windows Qt6 编译运行文档
 
 #### 已完成
