@@ -7,8 +7,6 @@
 #include <QPaintEvent>
 #include <QPen>
 
-#include "viewmodel/GameSceneViewModel.h"
-
 namespace shooter {
 
 namespace {
@@ -31,36 +29,33 @@ QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
 
 }  // namespace
 
-GameWidget::GameWidget(GameSceneViewModel* sceneViewModel, QWidget* parent)
+GameWidget::GameWidget(QWidget* parent)
     : QWidget(parent)
-    , sceneViewModel_(sceneViewModel)
 {
     setMinimumSize(960, 540);
     setMouseTracking(true);
-    syncFromViewModel();
-
-    if (sceneViewModel_ != nullptr) {
-        connect(sceneViewModel_, &GameSceneViewModel::sceneChanged, this, [this]() {
-            syncFromViewModel();
-            update();
-        });
-        connect(sceneViewModel_, &GameSceneViewModel::arenaSizeChanged, this, [this]() {
-            syncFromViewModel();
-            update();
-        });
-    }
 }
 
-void GameWidget::syncFromViewModel()
+void GameWidget::setScene(const GameSnapshot& scene)
 {
-    if (sceneViewModel_ == nullptr) {
-        scene_ = GameSnapshot {};
-        arenaSize_ = {};
-        return;
-    }
+    scene_ = scene;
+    update();
+}
 
-    scene_ = sceneViewModel_->scene();
-    arenaSize_ = sceneViewModel_->arenaSize();
+void GameWidget::setArenaSize(const QSizeF& arenaSize)
+{
+    arenaSize_ = arenaSize;
+    update();
+}
+
+void GameWidget::setAimCommand(AimCommand command)
+{
+    aimCommand_ = std::move(command);
+}
+
+void GameWidget::setFiringCommand(FiringCommand command)
+{
+    firingCommand_ = std::move(command);
 }
 
 QRectF GameWidget::arenaViewport() const
@@ -136,7 +131,10 @@ void GameWidget::mouseMoveEvent(QMouseEvent* event)
 #else
     const QPointF widgetPosition = event->localPos();
 #endif
-    emit aimTargetChanged(mapToArena(widgetPosition));
+    if (aimCommand_) {
+        const QPointF arenaPosition = mapToArena(widgetPosition);
+        aimCommand_({static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
+    }
     QWidget::mouseMoveEvent(event);
 }
 
@@ -148,8 +146,13 @@ void GameWidget::mousePressEvent(QMouseEvent* event)
 #else
         const QPointF widgetPosition = event->localPos();
 #endif
-        emit aimTargetChanged(mapToArena(widgetPosition));
-        emit firingChanged(true);
+        if (aimCommand_) {
+            const QPointF arenaPosition = mapToArena(widgetPosition);
+            aimCommand_({static_cast<float>(arenaPosition.x()), static_cast<float>(arenaPosition.y())});
+        }
+        if (firingCommand_) {
+            firingCommand_(true);
+        }
     }
 
     QWidget::mousePressEvent(event);
@@ -158,7 +161,9 @@ void GameWidget::mousePressEvent(QMouseEvent* event)
 void GameWidget::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
-        emit firingChanged(false);
+        if (firingCommand_) {
+            firingCommand_(false);
+        }
     }
 
     QWidget::mouseReleaseEvent(event);

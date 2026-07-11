@@ -4,37 +4,60 @@
 #include <QStatusBar>
 
 #include "view/GameWidget.h"
-#include "viewmodel/GameHudViewModel.h"
-#include "viewmodel/GameSceneViewModel.h"
-#include "viewmodel/GameSessionViewModel.h"
 
 namespace shooter {
 
-MainWindow::MainWindow(
-    GameSceneViewModel* sceneViewModel,
-    GameHudViewModel* hudViewModel,
-    GameSessionViewModel* sessionViewModel,
-    QWidget* parent)
+MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
-    , sceneViewModel_(sceneViewModel)
-    , hudViewModel_(hudViewModel)
-    , sessionViewModel_(sessionViewModel)
 {
-    gameWidget_ = new GameWidget(sceneViewModel_, this);
+    gameWidget_ = new GameWidget(this);
     setCentralWidget(gameWidget_);
     resize(980, 620);
-    bindViewModels();
+}
 
-    connect(gameWidget_, &GameWidget::aimTargetChanged, this, [this](const QPointF& worldPosition) {
-        if (sessionViewModel_ != nullptr) {
-            sessionViewModel_->setAimTarget({static_cast<float>(worldPosition.x()), static_cast<float>(worldPosition.y())});
-        }
-    });
-    connect(gameWidget_, &GameWidget::firingChanged, this, [this](bool firing) {
-        if (sessionViewModel_ != nullptr) {
-            sessionViewModel_->setFiring(firing);
-        }
-    });
+void MainWindow::setScene(const GameSnapshot& scene)
+{
+    gameWidget_->setScene(scene);
+}
+
+void MainWindow::setArenaSize(const QSizeF& arenaSize)
+{
+    gameWidget_->setArenaSize(arenaSize);
+}
+
+void MainWindow::setWindowTitleText(const QString& windowTitle)
+{
+    setWindowTitle(windowTitle);
+}
+
+void MainWindow::setStatusMessageText(const QString& statusMessage)
+{
+    statusBar()->showMessage(statusMessage);
+}
+
+void MainWindow::setMoveCommand(MoveCommand command)
+{
+    moveCommand_ = std::move(command);
+}
+
+void MainWindow::setAimCommand(AimCommand command)
+{
+    gameWidget_->setAimCommand(std::move(command));
+}
+
+void MainWindow::setFiringCommand(FiringCommand command)
+{
+    gameWidget_->setFiringCommand(std::move(command));
+}
+
+void MainWindow::setPauseCommand(ActionCommand command)
+{
+    pauseCommand_ = std::move(command);
+}
+
+void MainWindow::setRestartCommand(ActionCommand command)
+{
+    restartCommand_ = std::move(command);
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event)
@@ -57,41 +80,24 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
     handleActionKey(event->key(), false);
 }
 
-void MainWindow::bindViewModels()
-{
-    if (hudViewModel_ == nullptr) {
-        return;
-    }
-
-    connect(hudViewModel_, &GameHudViewModel::windowTitleChanged, this, [this]() {
-        setWindowTitle(hudViewModel_->windowTitle());
-    });
-    connect(hudViewModel_, &GameHudViewModel::statusMessageChanged, this, [this]() {
-        statusBar()->showMessage(hudViewModel_->statusMessage());
-    });
-
-    setWindowTitle(hudViewModel_->windowTitle());
-    statusBar()->showMessage(hudViewModel_->statusMessage());
-}
-
 void MainWindow::handleMovementKey(int key, bool pressed)
 {
-    if (sessionViewModel_ == nullptr) {
+    if (!moveCommand_) {
         return;
     }
 
     switch (key) {
     case Qt::Key_Up:
-        sessionViewModel_->setMoveUpPressed(pressed);
+        moveCommand_(MoveIntent::up, pressed);
         break;
     case Qt::Key_Down:
-        sessionViewModel_->setMoveDownPressed(pressed);
+        moveCommand_(MoveIntent::down, pressed);
         break;
     case Qt::Key_Left:
-        sessionViewModel_->setMoveLeftPressed(pressed);
+        moveCommand_(MoveIntent::left, pressed);
         break;
     case Qt::Key_Right:
-        sessionViewModel_->setMoveRightPressed(pressed);
+        moveCommand_(MoveIntent::right, pressed);
         break;
     default:
         break;
@@ -100,16 +106,20 @@ void MainWindow::handleMovementKey(int key, bool pressed)
 
 void MainWindow::handleActionKey(int key, bool pressed)
 {
-    if (sessionViewModel_ == nullptr || !pressed) {
+    if (!pressed) {
         return;
     }
 
     switch (key) {
     case Qt::Key_P:
-        sessionViewModel_->togglePause();
+        if (pauseCommand_) {
+            pauseCommand_();
+        }
         break;
     case Qt::Key_R:
-        sessionViewModel_->restart();
+        if (restartCommand_) {
+            restartCommand_();
+        }
         break;
     default:
         break;

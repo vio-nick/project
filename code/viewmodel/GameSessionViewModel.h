@@ -1,14 +1,13 @@
 #pragma once
 
 #include <QObject>
+#include <QSizeF>
 
+#include "common/GameSnapshot.h"
 #include "common/Types.h"
 #include "model/GameModel.h"
 
 namespace shooter {
-
-class GameHudViewModel;
-class GameSceneViewModel;
 
 class GameSessionViewModel : public QObject {
     Q_OBJECT
@@ -16,18 +15,22 @@ class GameSessionViewModel : public QObject {
 public:
     GameSessionViewModel(
         GameModel& model,
-        GameSceneViewModel& sceneViewModel,
-        GameHudViewModel& hudViewModel,
         QObject* parent = nullptr);
+
+    const GameSnapshot& scene() const;
+    const HudSnapshot& hud() const;
+    QSizeF arenaSize() const;
+
+signals:
+    void sceneChanged();
+    void hudChanged();
+    void arenaSizeChanged();
 
 public slots:
     void advanceFrame(float deltaSeconds);
 
 public:
-    void setMoveUpPressed(bool pressed);
-    void setMoveDownPressed(bool pressed);
-    void setMoveLeftPressed(bool pressed);
-    void setMoveRightPressed(bool pressed);
+    void setMoveIntent(MoveIntent intent, bool pressed);
     void setAimTarget(Vec2 worldPosition);
     void setFiring(bool firing);
     void togglePause();
@@ -44,13 +47,14 @@ private:
     };
 
     void syncModelInput();
-    void refreshViewModels();
+    void refreshState();
 
     GameModel& model_;
-    GameSceneViewModel& sceneViewModel_;
-    GameHudViewModel& hudViewModel_;
     InputState inputState_ {};
     bool paused_ {false};
+    GameSnapshot scene_ {};
+    HudSnapshot hud_ {};
+    QSizeF arenaSize_ {};
 };
 
 }  // namespace shooter

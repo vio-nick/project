@@ -1,10 +1,24 @@
 #include "viewmodel/GameSceneViewModel.h"
 
+#include "viewmodel/GameSessionViewModel.h"
+
 namespace shooter {
 
-GameSceneViewModel::GameSceneViewModel(QObject* parent)
+GameSceneViewModel::GameSceneViewModel(
+    GameSessionViewModel& sessionViewModel,
+    QObject* parent)
     : QObject(parent)
+    , sessionViewModel_(sessionViewModel)
 {
+    refreshArenaSize();
+    refreshScene();
+
+    connect(&sessionViewModel_, &GameSessionViewModel::arenaSizeChanged, this, [this]() {
+        refreshArenaSize();
+    });
+    connect(&sessionViewModel_, &GameSessionViewModel::sceneChanged, this, [this]() {
+        refreshScene();
+    });
 }
 
 const GameSnapshot& GameSceneViewModel::scene() const
@@ -17,14 +31,15 @@ QSizeF GameSceneViewModel::arenaSize() const
     return arenaSize_;
 }
 
-void GameSceneViewModel::setScene(const GameSnapshot& scene)
+void GameSceneViewModel::refreshScene()
 {
-    scene_ = scene;
+    scene_ = sessionViewModel_.scene();
     emit sceneChanged();
 }
 
-void GameSceneViewModel::setArenaSize(const QSizeF& arenaSize)
+void GameSceneViewModel::refreshArenaSize()
 {
+    const QSizeF arenaSize = sessionViewModel_.arenaSize();
     if (arenaSize_ == arenaSize) {
         return;
     }

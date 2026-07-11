@@ -7,6 +7,8 @@
 
 namespace shooter {
 
+class GameSessionViewModel;
+
 class GameHudViewModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString windowTitle READ windowTitle NOTIFY windowTitleChanged)
@@ -14,13 +16,13 @@ class GameHudViewModel : public QObject {
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
 
 public:
-    explicit GameHudViewModel(QObject* parent = nullptr);
+    GameHudViewModel(
+        GameSessionViewModel& sessionViewModel,
+        QObject* parent = nullptr);
 
     QString windowTitle() const;
     QString statusMessage() const;
     bool paused() const;
-
-    void updateState(GamePhase phase, float elapsedSeconds, int projectileCount);
 
 signals:
     void windowTitleChanged();
@@ -28,6 +30,9 @@ signals:
     void pausedChanged();
 
 private:
+    void refreshFromSession();
+
+    GameSessionViewModel& sessionViewModel_;
     QString windowTitle_ {"P2 MVVM Movement and Shooting Demo"};
     QString statusMessage_ {};
     bool paused_ {false};

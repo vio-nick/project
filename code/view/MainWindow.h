@@ -1,36 +1,42 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QSizeF>
+
+#include "common/Commands.h"
+#include "common/GameSnapshot.h"
 
 namespace shooter {
 
-class GameHudViewModel;
-class GameSceneViewModel;
-class GameSessionViewModel;
 class GameWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    MainWindow(
-        GameSceneViewModel* sceneViewModel,
-        GameHudViewModel* hudViewModel,
-        GameSessionViewModel* sessionViewModel,
-        QWidget* parent = nullptr);
+    explicit MainWindow(QWidget* parent = nullptr);
+
+    void setScene(const GameSnapshot& scene);
+    void setArenaSize(const QSizeF& arenaSize);
+    void setWindowTitleText(const QString& windowTitle);
+    void setStatusMessageText(const QString& statusMessage);
+    void setMoveCommand(MoveCommand command);
+    void setAimCommand(AimCommand command);
+    void setFiringCommand(FiringCommand command);
+    void setPauseCommand(ActionCommand command);
+    void setRestartCommand(ActionCommand command);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
 
 private:
-    void bindViewModels();
     void handleMovementKey(int key, bool pressed);
     void handleActionKey(int key, bool pressed);
 
-    GameSceneViewModel* sceneViewModel_ {nullptr};
-    GameHudViewModel* hudViewModel_ {nullptr};
-    GameSessionViewModel* sessionViewModel_ {nullptr};
+    MoveCommand moveCommand_ {};
+    ActionCommand pauseCommand_ {};
+    ActionCommand restartCommand_ {};
     GameWidget* gameWidget_ {nullptr};
 };
 

@@ -1,26 +1,30 @@
 #include "viewmodel/GameSessionViewModel.h"
 
-#include <algorithm>
-
-#include <QSizeF>
-
-#include "viewmodel/GameHudViewModel.h"
-#include "viewmodel/GameSceneViewModel.h"
-
 namespace shooter {
 
 GameSessionViewModel::GameSessionViewModel(
     GameModel& model,
-    GameSceneViewModel& sceneViewModel,
-    GameHudViewModel& hudViewModel,
     QObject* parent)
     : QObject(parent)
     , model_(model)
-    , sceneViewModel_(sceneViewModel)
-    , hudViewModel_(hudViewModel)
+    , arenaSize_(model_.config().arenaWidth, model_.config().arenaHeight)
 {
-    sceneViewModel_.setArenaSize(QSizeF(model_.config().arenaWidth, model_.config().arenaHeight));
-    refreshViewModels();
+    refreshState();
+}
+
+const GameSnapshot& GameSessionViewModel::scene() const
+{
+    return scene_;
+}
+
+const HudSnapshot& GameSessionViewModel::hud() const
+{
+    return hud_;
+}
+
+QSizeF GameSessionViewModel::arenaSize() const
+{
+    return arenaSize_;
 }
 
 void GameSessionViewModel::advanceFrame(float deltaSeconds)
@@ -29,30 +33,25 @@ void GameSessionViewModel::advanceFrame(float deltaSeconds)
         model_.tick(deltaSeconds);
     }
 
-    refreshViewModels();
+    refreshState();
 }
 
-void GameSessionViewModel::setMoveUpPressed(bool pressed)
+void GameSessionViewModel::setMoveIntent(MoveIntent intent, bool pressed)
 {
-    inputState_.moveUp = pressed;
-    syncModelInput();
-}
-
-void GameSessionViewModel::setMoveDownPressed(bool pressed)
-{
-    inputState_.moveDown = pressed;
-    syncModelInput();
-}
-
-void GameSessionViewModel::setMoveLeftPressed(bool pressed)
-{
-    inputState_.moveLeft = pressed;
-    syncModelInput();
-}
-
-void GameSessionViewModel::setMoveRightPressed(bool pressed)
-{
-    inputState_.moveRight = pressed;
+    switch (intent) {
+    case MoveIntent::up:
+        inputState_.moveUp = pressed;
+        break;
+    case MoveIntent::down:
+        inputState_.moveDown = pressed;
+        break;
+    case MoveIntent::left:
+        inputState_.moveLeft = pressed;
+        break;
+    case MoveIntent::right:
+        inputState_.moveRight = pressed;
+        break;
+    }
     syncModelInput();
 }
 
@@ -79,7 +78,7 @@ void GameSessionViewModel::setFiring(bool firing)
 void GameSessionViewModel::togglePause()
 {
     paused_ = !paused_;
-    refreshViewModels();
+    refreshState();
 }
 
 void GameSessionViewModel::restart()
@@ -88,7 +87,7 @@ void GameSessionViewModel::restart()
     inputState_ = InputState {};
     model_.restart();
     syncModelInput();
-    refreshViewModels();
+    refreshState();
 }
 
 void GameSessionViewModel::syncModelInput()
@@ -101,12 +100,14 @@ void GameSessionViewModel::syncModelInput()
     model_.setPlayerInput(PlayerId::two, input);
 }
 
-void GameSessionViewModel::refreshViewModels()
+void GameSessionViewModel::refreshState()
 {
-    GameSnapshot scene = model_.snapshot();
-    scene.hud.phase = paused_ ? GamePhase::paused : model_.phase();
-    sceneViewModel_.setScene(scene);
-    hudViewModel_.updateState(scene.hud.phase, scene.hud.elapsedSeconds, scene.hud.projectileCount);
+    scene_ = model_.snapshot();
+    scene_.hud.phase = paused_ ? GamePhase::paused : model_.phase();
+    hud_ = scene_.hud;
+
+    emit sceneChanged();
+    emit hudChanged();
 }
 
 }  // namespace shooter

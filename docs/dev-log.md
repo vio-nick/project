@@ -4,6 +4,28 @@
 
 ## 2026-07-11
 
+### MVVM binding cleanup for app/view/viewmodel boundaries
+
+#### Completed
+
+- Moved runtime binding responsibility back into `code/app/GameApp.cpp`, so `app/` now wires view notifications, read-only state refresh, and input commands instead of letting `view/` self-bind to concrete viewmodels.
+- Refactored `GameSessionViewModel` into the single gameplay-facing source viewmodel for model state projection and commands; it now owns the read-only scene snapshot, HUD snapshot, and arena metadata emitted to the rest of the UI layer.
+- Converted `GameSceneViewModel` and `GameHudViewModel` from writable caches into read-only projection viewmodels that observe `GameSessionViewModel` instead of being mutated by it.
+- Removed direct `view -> viewmodel` runtime coupling from `GameWidget` and `MainWindow`; both views now consume snapshots/data through setters and send user intent back through injected `std::function` commands declared in `code/common/Commands.h`.
+- Introduced `MoveIntent` in `code/common/Types.h` so movement commands are expressed as game intent rather than individual view-specific setter names.
+- Updated `code/tests/ViewModelTests.cpp` to reflect the new construction and binding flow.
+
+#### Verification
+
+- Ran `cmake --build build-qt6-mingw1310 --config Debug`
+- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
+- Test result: `3/3 tests passed`
+
+#### Known limits
+
+- `GameSessionViewModel` is now the authoritative gameplay viewmodel, while `GameSceneViewModel` and `GameHudViewModel` are thin projections. This keeps the current minimal demo scope and the MVVM boundary cleaner, but it does not yet introduce a larger `GamePart` composition object.
+- The repository copy of `docs/mvvm-architecture.md` appears garbled in the current shell environment; this change was implemented against its architectural intent, not by rewriting that document in this pass.
+
 ### MVVM 框架重构为最小 P2 演示
 
 #### 已完成

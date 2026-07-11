@@ -19,12 +19,46 @@ int GameApp::run(int argc, char* argv[])
     QApplication app(argc, argv);
 
     GameModel model {};
-    GameSceneViewModel sceneViewModel {};
-    GameHudViewModel hudViewModel {};
-    GameSessionViewModel sessionViewModel(model, sceneViewModel, hudViewModel);
+    GameSessionViewModel sessionViewModel(model);
+    GameSceneViewModel sceneViewModel(sessionViewModel);
+    GameHudViewModel hudViewModel(sessionViewModel);
     GameLoop gameLoop {};
-    MainWindow window(&sceneViewModel, &hudViewModel, &sessionViewModel);
+    MainWindow window {};
     QObject::connect(&gameLoop, &GameLoop::frameAdvanced, &sessionViewModel, &GameSessionViewModel::advanceFrame);
+
+    QObject::connect(&sceneViewModel, &GameSceneViewModel::sceneChanged, &window, [&window, &sceneViewModel]() {
+        window.setScene(sceneViewModel.scene());
+    });
+    QObject::connect(&sceneViewModel, &GameSceneViewModel::arenaSizeChanged, &window, [&window, &sceneViewModel]() {
+        window.setArenaSize(sceneViewModel.arenaSize());
+    });
+    QObject::connect(&hudViewModel, &GameHudViewModel::windowTitleChanged, &window, [&window, &hudViewModel]() {
+        window.setWindowTitleText(hudViewModel.windowTitle());
+    });
+    QObject::connect(&hudViewModel, &GameHudViewModel::statusMessageChanged, &window, [&window, &hudViewModel]() {
+        window.setStatusMessageText(hudViewModel.statusMessage());
+    });
+
+    window.setMoveCommand([&sessionViewModel](MoveIntent intent, bool pressed) {
+        sessionViewModel.setMoveIntent(intent, pressed);
+    });
+    window.setAimCommand([&sessionViewModel](Vec2 worldPosition) {
+        sessionViewModel.setAimTarget(worldPosition);
+    });
+    window.setFiringCommand([&sessionViewModel](bool firing) {
+        sessionViewModel.setFiring(firing);
+    });
+    window.setPauseCommand([&sessionViewModel]() {
+        sessionViewModel.togglePause();
+    });
+    window.setRestartCommand([&sessionViewModel]() {
+        sessionViewModel.restart();
+    });
+
+    window.setArenaSize(sceneViewModel.arenaSize());
+    window.setScene(sceneViewModel.scene());
+    window.setWindowTitleText(hudViewModel.windowTitle());
+    window.setStatusMessageText(hudViewModel.statusMessage());
 
     window.show();
     gameLoop.start();

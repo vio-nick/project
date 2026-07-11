@@ -65,6 +65,13 @@ enum class PlayerId {
     two = 1,
 };
 
+enum class MoveIntent {
+    up,
+    down,
+    left,
+    right,
+};
+
 enum class GamePhase {
     playing,
     paused,

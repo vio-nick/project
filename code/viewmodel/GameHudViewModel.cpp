@@ -1,11 +1,20 @@
 #include "viewmodel/GameHudViewModel.h"
 
+#include "viewmodel/GameSessionViewModel.h"
+
 namespace shooter {
 
-GameHudViewModel::GameHudViewModel(QObject* parent)
+GameHudViewModel::GameHudViewModel(
+    GameSessionViewModel& sessionViewModel,
+    QObject* parent)
     : QObject(parent)
+    , sessionViewModel_(sessionViewModel)
 {
-    updateState(GamePhase::playing, 0.0F, 0);
+    refreshFromSession();
+
+    connect(&sessionViewModel_, &GameSessionViewModel::hudChanged, this, [this]() {
+        refreshFromSession();
+    });
 }
 
 QString GameHudViewModel::windowTitle() const
@@ -23,13 +32,15 @@ bool GameHudViewModel::paused() const
     return paused_;
 }
 
-void GameHudViewModel::updateState(GamePhase phase, float elapsedSeconds, int projectileCount)
+void GameHudViewModel::refreshFromSession()
 {
+    const HudSnapshot& hud = sessionViewModel_.hud();
+    const GamePhase phase = hud.phase;
     const bool newPaused = phase == GamePhase::paused;
     const QString newStatusMessage = QString("%1P2: Arrows Move | Mouse Aim | Left Click Shoot | P Pause | R Restart | Time: %2 | Projectiles: %3")
         .arg(newPaused ? "Paused | " : "")
-        .arg(elapsedSeconds, 0, 'f', 1)
-        .arg(projectileCount);
+        .arg(hud.elapsedSeconds, 0, 'f', 1)
+        .arg(hud.projectileCount);
 
     if (paused_ != newPaused) {
         paused_ = newPaused;

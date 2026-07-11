@@ -5,21 +5,21 @@
 #include <QSizeF>
 #include <QWidget>
 
+#include "common/Commands.h"
 #include "common/GameSnapshot.h"
 
 namespace shooter {
-
-class GameSceneViewModel;
 
 class GameWidget : public QWidget {
     Q_OBJECT
 
 public:
-    explicit GameWidget(GameSceneViewModel* sceneViewModel, QWidget* parent = nullptr);
+    explicit GameWidget(QWidget* parent = nullptr);
 
-signals:
-    void aimTargetChanged(const QPointF& worldPosition);
-    void firingChanged(bool firing);
+    void setScene(const GameSnapshot& scene);
+    void setArenaSize(const QSizeF& arenaSize);
+    void setAimCommand(AimCommand command);
+    void setFiringCommand(FiringCommand command);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -28,11 +28,11 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
-    void syncFromViewModel();
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
 
-    GameSceneViewModel* sceneViewModel_ {nullptr};
+    AimCommand aimCommand_ {};
+    FiringCommand firingCommand_ {};
     GameSnapshot scene_ {};
     QSizeF arenaSize_ {};
 };
