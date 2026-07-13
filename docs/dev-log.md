@@ -4,6 +4,23 @@
 
 ## 2026-07-11
 
+## 2026-07-13
+
+### 命令绑定统一为 Qt signal/slot
+
+#### 已完成
+
+- 移除 `MainWindow` 的 `std::function` 命令回调及其 setter；窗口现声明输入、暂停和重开请求信号。
+- 将 `GameSessionViewModel::applyPlayerInput`、`togglePause` 与 `restart` 统一为 public slot；`PlayerInput` 以 const 引用传递。
+- 在 `GameApp` 中通过 `QObject::connect` 建立 `MainWindow -> GameSessionViewModel` 的命令连接；App 仅负责装配和绑定，不承载游戏规则。
+- 更新 MVVM 架构文档和需求文档，明确 Qt Widgets 的命令绑定统一使用 signal/slot。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：执行 `cmake --build build-qt6-mingw1310 --config Debug` 成功。
+- 执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`，`3/3 tests passed`。
+- 执行 `survival_view_demo.exe --smoke`，并启动交互式 Debug 游戏窗口，均成功。
+
 ### 课件复核后的 MVVM 规范修正
 
 #### 已完成

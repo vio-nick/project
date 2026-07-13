@@ -29,9 +29,7 @@ signals:
 
 public slots:
     void advanceFrame(float deltaSeconds);
-
-public:
-    void applyPlayerInput(const PlayerInput* input);
+    void applyPlayerInput(const PlayerInput& input);
     void togglePause();
     void restart();
 

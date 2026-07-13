@@ -38,15 +38,9 @@ int GameApp::run(int argc, char* argv[])
     window.setStatusMessageAccessor([&hudViewModel]() {
         return hudViewModel.statusMessage();
     });
-    window.setPlayerInputCommand([&sessionViewModel](const PlayerInput* input) {
-        sessionViewModel.applyPlayerInput(input);
-    });
-    window.setPauseCommand([&sessionViewModel]() {
-        sessionViewModel.togglePause();
-    });
-    window.setRestartCommand([&sessionViewModel]() {
-        sessionViewModel.restart();
-    });
+    QObject::connect(&window, &MainWindow::playerInputRequested, &sessionViewModel, &GameSessionViewModel::applyPlayerInput);
+    QObject::connect(&window, &MainWindow::pauseRequested, &sessionViewModel, &GameSessionViewModel::togglePause);
+    QObject::connect(&window, &MainWindow::restartRequested, &sessionViewModel, &GameSessionViewModel::restart);
 
     QObject::connect(&sceneViewModel, &GameSceneViewModel::sceneChanged, &window, &MainWindow::refreshScene);
     QObject::connect(&sceneViewModel, &GameSceneViewModel::arenaSizeChanged, &window, &MainWindow::refreshArenaSize);

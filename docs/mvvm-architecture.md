@@ -132,6 +132,17 @@ tests -> model / viewmodel / common
 
 不得放入只被一个模块使用的游戏规则、仅某个 ViewModel 使用的具体命令、Qt 视图对象，或为未来猜测而预建的类型。通用命令接口可以在 `common/`，具体命令及其专属参数应在所属 `ViewModel` 附近；带明确签名的 `std::function` 不需要额外抽象接口。
 
+## 10. 当前 Qt 命令绑定实现
+
+为统一 Qt Widgets 代码中的绑定方式，当前项目将 **View 到 ViewModel 的命令绑定** 固定为 Qt signal/slot：
+
+- `MainWindow` 声明 `playerInputRequested`、`pauseRequested` 和 `restartRequested` 信号；View 只负责把键鼠状态整理为 `PlayerInput` 后发出信号。
+- `GameSessionViewModel` 将 `applyPlayerInput`、`togglePause`、`restart` 声明为 public slot；这些 slot 协调 `GameModel`，但不处理原始 Qt 键鼠事件。
+- `GameApp` 作为组合根，以 `QObject::connect` 建立 `MainWindow -> GameSessionViewModel` 连接；App 不在 lambda 或回调中实现暂停、重开或输入规则。
+- `ViewModel -> View` 的场景/HUD 刷新同样使用 signal/slot。只读绘制数据继续以访问器注入，原因是绘制时由 View 主动读取快照，而不是一次用户命令。
+
+因此，`view/` 不包含具体 ViewModel 头文件，也不持有 ViewModel 指针；命令的业务实现仍位于 ViewModel/Model，而 App 仅负责对象装配和连接。
+
 ## 5. 借用、指针与生命周期
 
 属性访问器、命令、通知回调、裸指针和引用都表示“借用”关系。不得把“优先使用指针而非引用”当成架构规则；应按语义选择：

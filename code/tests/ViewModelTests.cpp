@@ -26,7 +26,7 @@ void SessionViewModelTests::movesP2ThroughCommands()
     const shooter::PlayerInput input {
         .moveX = 1.0F,
     };
-    sessionViewModel.applyPlayerInput(&input);
+    sessionViewModel.applyPlayerInput(input);
     sessionViewModel.advanceFrame(0.5F);
 
     QVERIFY(sceneViewModel.scene()->players.front().position.x > startX);
@@ -60,7 +60,7 @@ void SessionViewModelTests::restartResetsSceneState()
         .moveX = 1.0F,
         .firing = true,
     };
-    sessionViewModel.applyPlayerInput(&input);
+    sessionViewModel.applyPlayerInput(input);
     sessionViewModel.advanceFrame(0.4F);
     QVERIFY(sceneViewModel.scene()->players.front().position.x > initialX);
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());
@@ -84,7 +84,7 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
         .firing = true,
         .aimDirection = {0.0F, -1.0F},
     };
-    sessionViewModel.applyPlayerInput(&input);
+    sessionViewModel.applyPlayerInput(input);
     sessionViewModel.advanceFrame(0.05F);
 
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());

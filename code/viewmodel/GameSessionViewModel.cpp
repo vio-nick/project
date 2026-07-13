@@ -45,13 +45,13 @@ void GameSessionViewModel::advanceFrame(float deltaSeconds)
     }
 }
 
-void GameSessionViewModel::applyPlayerInput(const PlayerInput* input)
+void GameSessionViewModel::applyPlayerInput(const PlayerInput& input)
 {
-    if (model_ == nullptr || input == nullptr) {
+    if (model_ == nullptr) {
         return;
     }
 
-    model_->setPlayerInput(PlayerId::two, *input);
+    model_->setPlayerInput(PlayerId::two, input);
 }
 
 void GameSessionViewModel::togglePause()

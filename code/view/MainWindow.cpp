@@ -46,21 +46,6 @@ void MainWindow::setStatusMessageAccessor(TextAccessor accessor)
     statusMessageAccessor_ = std::move(accessor);
 }
 
-void MainWindow::setPlayerInputCommand(PlayerInputCommand command)
-{
-    playerInputCommand_ = std::move(command);
-}
-
-void MainWindow::setPauseCommand(ActionCommand command)
-{
-    pauseCommand_ = std::move(command);
-}
-
-void MainWindow::setRestartCommand(ActionCommand command)
-{
-    restartCommand_ = std::move(command);
-}
-
 void MainWindow::refreshScene()
 {
     gameWidget_->refreshScene();
@@ -113,16 +98,12 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
 
 void MainWindow::syncPlayerInput()
 {
-    if (!playerInputCommand_) {
-        return;
-    }
-
     PlayerInput input {};
     input.moveX = static_cast<float>(static_cast<int>(inputState_.moveRight) - static_cast<int>(inputState_.moveLeft));
     input.moveY = static_cast<float>(static_cast<int>(inputState_.moveDown) - static_cast<int>(inputState_.moveUp));
     input.firing = inputState_.firing;
     input.aimDirection = inputState_.aimDirectionPtr != nullptr ? *inputState_.aimDirectionPtr : Vec2 {1.0F, 0.0F};
-    playerInputCommand_(&input);
+    emit playerInputRequested(input);
 }
 
 void MainWindow::handleMovementKey(int key, bool pressed)
@@ -157,15 +138,11 @@ void MainWindow::handleActionKey(int key, bool pressed)
 
     switch (key) {
     case Qt::Key_P:
-        if (pauseCommand_) {
-            pauseCommand_();
-        }
+        emit pauseRequested();
         break;
     case Qt::Key_R:
-        if (restartCommand_) {
-            restartCommand_();
-            syncPlayerInput();
-        }
+        emit restartRequested();
+        syncPlayerInput();
         break;
     default:
         break;

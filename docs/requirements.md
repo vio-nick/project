@@ -71,6 +71,8 @@ ViewModel 层连接 Model 与 View，向 View 暴露适合绘制和交互的数�
 
 View 不应直接修改 Model；用户输入应先转换成 ViewModel 命令。
 
+当前 Qt Widgets 实现统一采用 signal/slot 传递 View 请求：View 发出输入、暂停或重开信号，App 连接到 ViewModel 的命令 slot；View 不直接持有或调用具体 ViewModel。
+
 ### View
 
 View 层负责窗口、控件、输入映射和绘制。

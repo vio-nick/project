@@ -20,15 +20,17 @@ public:
     void setArenaSizeAccessor(ArenaSizeAccessor accessor);
     void setWindowTitleAccessor(TextAccessor accessor);
     void setStatusMessageAccessor(TextAccessor accessor);
-    void setPlayerInputCommand(PlayerInputCommand command);
-    void setPauseCommand(ActionCommand command);
-    void setRestartCommand(ActionCommand command);
 
     void refreshScene();
     void refreshArenaSize();
     void refreshHud();
 
+signals:
+    void playerInputRequested(const PlayerInput& input);
+    void pauseRequested();
+    void restartRequested();
 protected:
+
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
 
@@ -51,9 +53,6 @@ private:
     SceneAccessor sceneAccessor_ {};
     TextAccessor windowTitleAccessor_ {};
     TextAccessor statusMessageAccessor_ {};
-    PlayerInputCommand playerInputCommand_ {};
-    ActionCommand pauseCommand_ {};
-    ActionCommand restartCommand_ {};
     Vec2 aimDirection_ {1.0F, 0.0F};
     InputState inputState_ {.aimDirectionPtr = &aimDirection_};
 };
