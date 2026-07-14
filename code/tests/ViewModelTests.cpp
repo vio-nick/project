@@ -105,7 +105,10 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
 
 void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
 {
-    shooter::GameModel model {};
+    shooter::GameConfig config {};
+    config.initialEnemySpawnDelay = 0.1F;
+    config.minimumEnemySpawnInterval = 1.0F;
+    shooter::GameModel model(config);
     shooter::GameSessionViewModel sessionViewModel(&model);
     shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
 

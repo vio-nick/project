@@ -6,6 +6,23 @@
 
 ## 2026-07-14
 
+### 前期刷怪密度与随机出生
+
+#### 已完成
+
+- 下调 Boss 前普通敌人的默认刷怪强度：首只敌人延后至 1.4 秒、最短生成间隔调整为 0.7 秒，并降低间隔缩短速度。
+- 普通敌人现在从竞技场四边的随机位置出生，不再沿固定的四个中点循环；敌人类型轮换保持原有规则。
+- `GameConfig` 新增随机出生开关与可选固定种子。实际游戏每次重开使用新的运行时种子，测试可关闭随机位置或指定种子重现实例。
+- 新增模型测试覆盖随机边界出生与固定种子重开复现；ViewModel 刷怪通知测试改为显式测试参数，避免依赖默认平衡值。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：Debug 与 Release 的 `cmake --build build-dev-current --config <配置>` 均构建成功。
+- 设置 Qt/MinGW 运行时 `PATH` 后，Debug 与 Release 的 `ctest --test-dir build-dev-current -C <配置> --output-on-failure` 均为 `3/3 tests passed`。
+- Release `survival_view_demo --smoke` 已单独通过；Debug smoke test 由 Debug `ctest` 执行通过。
+
+## 2026-07-14
+
 ### P1 淘汰后继续生存
 
 #### 已完成

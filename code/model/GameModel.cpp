@@ -65,6 +65,7 @@ void GameModel::restart()
     enemies_.clear();
     experienceOrbs_.clear();
     upgradeRandomEngine_.seed(initialUpgradeRandomSeed_);
+    enemySpawnRandomEngine_.seed(config_.enemySpawnRandomSeed.value_or(std::random_device {}()));
     players_[playerIndex(PlayerId::one)] = Player {
         .id = PlayerId::one,
         .position = {config_.arenaWidth * 0.42F, config_.arenaHeight * 0.5F},
@@ -328,19 +329,39 @@ void GameModel::spawnEnemy()
     const EnemyType type = (spawnSequence_ % 3 == 2) ? EnemyType::ranged : EnemyType::chaser;
     const float radius = config_.enemyRadius;
     Vec2 position {};
-    switch (spawnSequence_ % 4) {
-    case 0:
-        position = {config_.arenaWidth * 0.5F, radius};
-        break;
-    case 1:
-        position = {config_.arenaWidth - radius, config_.arenaHeight * 0.5F};
-        break;
-    case 2:
-        position = {config_.arenaWidth * 0.5F, config_.arenaHeight - radius};
-        break;
-    default:
-        position = {radius, config_.arenaHeight * 0.5F};
-        break;
+    if (config_.randomEnemySpawnPositions) {
+        std::uniform_int_distribution<int> sideDistribution(0, 3);
+        std::uniform_real_distribution<float> horizontalDistribution(radius, config_.arenaWidth - radius);
+        std::uniform_real_distribution<float> verticalDistribution(radius, config_.arenaHeight - radius);
+        switch (sideDistribution(enemySpawnRandomEngine_)) {
+        case 0:
+            position = {horizontalDistribution(enemySpawnRandomEngine_), radius};
+            break;
+        case 1:
+            position = {config_.arenaWidth - radius, verticalDistribution(enemySpawnRandomEngine_)};
+            break;
+        case 2:
+            position = {horizontalDistribution(enemySpawnRandomEngine_), config_.arenaHeight - radius};
+            break;
+        default:
+            position = {radius, verticalDistribution(enemySpawnRandomEngine_)};
+            break;
+        }
+    } else {
+        switch (spawnSequence_ % 4) {
+        case 0:
+            position = {config_.arenaWidth * 0.5F, radius};
+            break;
+        case 1:
+            position = {config_.arenaWidth - radius, config_.arenaHeight * 0.5F};
+            break;
+        case 2:
+            position = {config_.arenaWidth * 0.5F, config_.arenaHeight - radius};
+            break;
+        default:
+            position = {radius, config_.arenaHeight * 0.5F};
+            break;
+        }
     }
     ++spawnSequence_;
 

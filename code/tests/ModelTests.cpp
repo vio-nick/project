@@ -49,6 +49,7 @@ GameConfig experienceTestConfig()
     config.contactDamage = 0;
     config.initialEnemySpawnDelay = 0.01F;
     config.minimumEnemySpawnInterval = 0.5F;
+    config.randomEnemySpawnPositions = false;
     config.projectileSpeed = 400.0F;
     config.playerFireCooldown = 0.2F;
     config.playerOneAutoFireCooldown = 100.0F;
@@ -147,6 +148,41 @@ void testEnemySpawnsOverTime()
     require(model.snapshot().hud.enemyCount == 1, "HUD should report spawned enemies");
 }
 
+void testEnemiesSpawnAtRandomArenaEdges()
+{
+    GameConfig config {};
+    config.arenaWidth = 160.0F;
+    config.arenaHeight = 100.0F;
+    config.enemyRadius = 8.0F;
+    config.chaserMoveSpeed = 0.0F;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 0.01F;
+    config.bossAppearSeconds = 10.0F;
+    config.enemySpawnRandomSeed = 42U;
+
+    GameModel model(config);
+    model.tick(0.01F);
+    const shooter::Vec2 firstPosition = model.snapshot().enemies.front().position;
+    const bool firstOnBoundary = nearlyEqual(firstPosition.x, config.enemyRadius)
+        || nearlyEqual(firstPosition.x, config.arenaWidth - config.enemyRadius)
+        || nearlyEqual(firstPosition.y, config.enemyRadius)
+        || nearlyEqual(firstPosition.y, config.arenaHeight - config.enemyRadius);
+    require(firstOnBoundary, "random enemy should spawn on an arena edge");
+
+    model.tick(0.01F);
+    require(model.snapshot().enemies.size() == 2, "short spawn interval should create a second enemy");
+    const shooter::Vec2 secondPosition = model.snapshot().enemies.back().position;
+    require(shooter::lengthSquared(firstPosition - secondPosition) > 0.001F, "random enemy spawns should not reuse the fixed position sequence");
+
+    model.restart();
+    model.tick(0.01F);
+    const shooter::Vec2 restartedPosition = model.snapshot().enemies.front().position;
+    require(
+        nearlyEqual(firstPosition.x, restartedPosition.x, 0.001F)
+            && nearlyEqual(firstPosition.y, restartedPosition.y, 0.001F),
+        "fixed enemy spawn seed should replay the same spawn sequence after restart");
+}
+
 void testProjectileDefeatsEnemy()
 {
     GameConfig config {};
@@ -158,6 +194,7 @@ void testProjectileDefeatsEnemy()
     config.initialEnemySpawnDelay = 0.01F;
     config.minimumEnemySpawnInterval = 5.0F;
     config.projectileSpeed = 100.0F;
+    config.randomEnemySpawnPositions = false;
 
     GameModel model(config);
     model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
@@ -178,6 +215,7 @@ void testP1DeathDoesNotDefeatGame()
     config.minimumEnemySpawnInterval = 5.0F;
     config.playerMaxHealth = 1;
     config.contactDamage = 1;
+    config.randomEnemySpawnPositions = false;
 
     GameModel model(config);
     model.tick(0.1F);
@@ -198,6 +236,7 @@ void testP2DeathDefeatsGame()
     config.minimumEnemySpawnInterval = 5.0F;
     config.playerMaxHealth = 1;
     config.contactDamage = 1;
+    config.randomEnemySpawnPositions = false;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {14.0F, 66.0F});
@@ -227,6 +266,7 @@ void testPlayerOneAutomaticallyTargetsEnemy()
     GameConfig config {};
     config.initialEnemySpawnDelay = 0.01F;
     config.minimumEnemySpawnInterval = 5.0F;
+    config.randomEnemySpawnPositions = false;
 
     GameModel model(config);
     model.tick(0.05F);
@@ -248,6 +288,7 @@ void testRangedEnemyTargetsNearestPlayer()
     config.minimumEnemySpawnInterval = 0.01F;
     config.rangedFireCooldown = 0.0F;
     config.rangedProjectileSpeed = 0.0F;
+    config.randomEnemySpawnPositions = false;
 
     GameModel model(config);
     model.setPlayerPosition(PlayerId::one, {14.0F, 40.0F});
@@ -435,6 +476,7 @@ int main()
         {"projectile_expires_after_lifetime", testProjectileExpiresAfterLifetime},
         {"pause_stops_tick_progress", testPauseStopsTickProgress},
         {"enemy_spawns_over_time", testEnemySpawnsOverTime},
+        {"enemies_spawn_at_random_arena_edges", testEnemiesSpawnAtRandomArenaEdges},
         {"projectile_defeats_enemy", testProjectileDefeatsEnemy},
         {"p1_death_does_not_defeat_game", testP1DeathDoesNotDefeatGame},
         {"p2_death_defeats_game", testP2DeathDefeatsGame},

@@ -132,6 +132,7 @@ private:
     std::vector<ExperienceOrb> experienceOrbs_ {};
     std::uint32_t initialUpgradeRandomSeed_ {0};
     std::mt19937 upgradeRandomEngine_ {};
+    std::mt19937 enemySpawnRandomEngine_ {};
     GameSnapshot snapshot_ {};
 };
 
