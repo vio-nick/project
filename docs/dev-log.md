@@ -13,6 +13,7 @@
 - 在两种配置下分别执行 3 个 CTest 目标，并通过 WSLg 实际启动 Debug GUI smoke。
 - 为中期报告补充游戏运行界面、WSL CTest 结果和 Git 历史图片，替换原截图占位框。
 - 澄清报告中的协商分工与 Git 历史用途：分工描述主责边界，提交图只展示并行分支、主题提交和集成过程；同时补充 `refactor/mvvm-decoupled` 对当前架构说明的来源贡献。
+- 阅读旧 `dev` 分支的 `MainWindow`、`GameWidget`、`GameViewModel`、`GameModel` 和 App 装配代码，以实际依赖和代码规模扩写报告中的技术难点、重构依据及智能体使用反思。
 
 #### 验证
 
