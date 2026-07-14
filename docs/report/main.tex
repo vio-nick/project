@@ -110,6 +110,7 @@
 \projectcover
 
 \pagenumbering{Roman}
+\setcounter{tocdepth}{2}
 \tableofcontents
 \newpage
 \pagenumbering{arabic}
@@ -171,8 +172,11 @@
 
 \begin{table}[H]
   \centering
+  \small
+  \renewcommand{\arraystretch}{1.12}
+  \setlength{\tabcolsep}{5pt}
   \caption{两周开发阶段安排}
-  \begin{tabularx}{\textwidth}{C{2.3cm}YY}
+  \begin{tabularx}{\textwidth}{C{2.0cm}YY}
     \toprule
     \textbf{阶段} & \textbf{主要任务} & \textbf{验收结果} \\
     \midrule
@@ -189,8 +193,11 @@
 
 \begin{table}[H]
   \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.10}
+  \setlength{\tabcolsep}{4pt}
   \caption{主要开发工具及选型理由}
-  \begin{tabularx}{\textwidth}{C{3.2cm}C{3.2cm}Y}
+  \begin{tabularx}{\textwidth}{C{2.4cm}C{2.8cm}Y}
     \toprule
     \textbf{类别} & \textbf{选择} & \textbf{理由} \\
     \midrule
@@ -199,8 +206,8 @@
     绘制方式 & QPainter & 适合当前单场景、轻量对象数量和自定义 HUD 绘制 \\
     构建系统 & CMake & 能统一 Windows 与 Linux/WSL 的工程配置 \\
     构建生成器 & Ninja Multi-Config & 同一构建目录可管理 Debug 与 Release，构建速度较快 \\
-    依赖管理 & vcpkg（预留） & 本地已有环境脚本；后续新增第三方依赖时使用 manifest 声明，当前 Qt 采用官方安装包验证 \\
-    版本控制 & Git + Pull Request & 支持个人分支、代码评审与稳定分支管理 \\
+    依赖管理 & vcpkg & 本地已有环境脚本；后续新增第三方依赖时使用 manifest 声明，当前 Qt 采用官方安装包验证 \\
+    版本控制 & Git & 支持个人分支、代码评审与稳定分支管理 \\
     自动化验证 & CTest + Qt Test & 覆盖 Model 规则、ViewModel 行为与 GUI 启动烟测 \\
     \bottomrule
   \end{tabularx}
