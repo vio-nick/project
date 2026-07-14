@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+
 namespace shooter {
 
 struct GameConfig {
@@ -16,6 +19,9 @@ struct GameConfig {
     float projectileSpeed {420.0F};
     float projectileLifetime {1.6F};
     int projectileDamage {1};
+
+    float experienceOrbRadius {7.0F};
+    std::optional<std::uint32_t> upgradeRandomSeed {};
 
     float enemyRadius {13.0F};
     int chaserHealth {3};

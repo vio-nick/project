@@ -6,6 +6,25 @@
 
 ## 2026-07-14
 
+### P2 专属经验与随机升级
+
+#### 已完成
+
+- 在跨层快照契约中新增经验球、玩家等级、经验进度、下级所需经验、当前基础属性和 `UpgradeType`；场景与 HUD 均只读取这些只读状态。
+- 敌人死亡时在死亡位置生成经验球，只有 `P2` 碰撞时会拾取。每个经验球提供 1 点经验，`P1` 接触不会改变经验或属性。
+- `P2` 首级需要 3 点经验，之后每级需求增加 2 点；升级后从伤害 `+1`、射速冷却乘以 `0.85`、移动速度 `+20` 中随机提升一项，并将当前伤害和射速实际应用到手动子弹。
+- `GameConfig` 支持可选固定升级种子，默认使用运行时种子；重开会清除经验球、恢复 P2 成长属性并将随机引擎复位到本局初始状态。
+- `GameWidget` 绘制发光经验球和 P2 头顶经验条，`GameHudViewModel` 显示 P2 等级、经验、属性和最近升级；拾取、升级和随机规则仍完全位于 Model。
+- 新增模型测试覆盖经验球掉落与 P1/P2 拾取差异、升级属性变化、固定种子重开复现和成长状态重置；ViewModel 测试覆盖 P2 成长 HUD 文本。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：`cmake --build build-dev-current --config Debug` 和 `cmake --build build-dev-current --config Release` 均构建成功。
+- 设置 Qt/MinGW 运行时 `PATH` 后，`ctest --test-dir build-dev-current -C Debug --output-on-failure` 与 Release 对应命令均为 `3/3 tests passed`。
+- `build-dev-current\code\Debug\survival_view_demo.exe --smoke` 由 Debug `ctest` 执行通过；Release 同一可执行文件的 `--smoke` 已单独通过。
+
+## 2026-07-14
+
 ### 使用 Qt signal/slot 统一 UI 属性通知
 
 #### 已完成

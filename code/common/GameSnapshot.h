@@ -14,6 +14,13 @@ struct PlayerSnapshot {
     int health {1};
     int maxHealth {1};
     bool alive {true};
+    int level {1};
+    int experience {0};
+    int experienceToNextLevel {0};
+    int projectileDamage {1};
+    float fireCooldown {0.0F};
+    float moveSpeed {0.0F};
+    UpgradeType lastUpgrade {UpgradeType::none};
 };
 
 struct EnemySnapshot {
@@ -34,6 +41,13 @@ struct ProjectileSnapshot {
     int damage {1};
 };
 
+struct ExperienceOrbSnapshot {
+    int id {0};
+    Vec2 position {};
+    float radius {7.0F};
+    int experience {1};
+};
+
 struct HudSnapshot {
     GamePhase phase {GamePhase::playing};
     float elapsedSeconds {0.0F};
@@ -48,6 +62,7 @@ struct GameSnapshot {
     std::vector<PlayerSnapshot> players {};
     std::vector<EnemySnapshot> enemies {};
     std::vector<ProjectileSnapshot> projectiles {};
+    std::vector<ExperienceOrbSnapshot> experienceOrbs {};
     HudSnapshot hud {};
 };
 

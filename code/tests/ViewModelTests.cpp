@@ -14,6 +14,7 @@ private slots:
     void restartResetsSceneState();
     void mouseAimControlsProjectileDirection();
     void enemySpawnUpdatesSceneSnapshot();
+    void hudExposesP2GrowthState();
     void signalNotificationsReachBoundViewModels();
 };
 
@@ -110,6 +111,16 @@ void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
 
     QVERIFY(!sceneViewModel.scene()->enemies.empty());
     QCOMPARE(sceneViewModel.scene()->hud.enemyCount, 1);
+}
+
+void SessionViewModelTests::hudExposesP2GrowthState()
+{
+    shooter::GameModel model {};
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+
+    QVERIFY(hudViewModel.statusMessage()->contains("Lv.1 XP: 0/3"));
+    QVERIFY(hudViewModel.statusMessage()->contains("Upgrade: None"));
 }
 
 void SessionViewModelTests::signalNotificationsReachBoundViewModels()

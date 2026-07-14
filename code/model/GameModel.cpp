@@ -1,6 +1,7 @@
 #include "model/GameModel.h"
 
 #include <algorithm>
+#include <random>
 
 namespace shooter {
 
@@ -32,6 +33,7 @@ GameModel::GameModel(GameConfig config, QObject* parent)
     : QObject(parent)
     , config_(config)
 {
+    initialUpgradeRandomSeed_ = config_.upgradeRandomSeed.value_or(std::random_device {}());
     restart();
 }
 
@@ -41,18 +43,23 @@ void GameModel::restart()
     elapsedSeconds_ = 0.0F;
     nextProjectileId_ = 1;
     nextEnemyId_ = 1;
+    nextExperienceOrbId_ = 1;
     spawnSequence_ = 0;
     defeatedEnemyCount_ = 0;
     enemySpawnCooldownRemaining_ = config_.initialEnemySpawnDelay;
     inputs_ = {};
     projectiles_.clear();
     enemies_.clear();
+    experienceOrbs_.clear();
+    upgradeRandomEngine_.seed(initialUpgradeRandomSeed_);
     players_[playerIndex(PlayerId::one)] = Player {
         .id = PlayerId::one,
         .position = {config_.arenaWidth * 0.42F, config_.arenaHeight * 0.5F},
         .aimDirection = {1.0F, 0.0F},
         .radius = config_.playerRadius,
         .moveSpeed = config_.playerMoveSpeed,
+        .fireCooldown = config_.playerOneAutoFireCooldown,
+        .projectileDamage = config_.projectileDamage,
         .health = config_.playerMaxHealth,
         .maxHealth = config_.playerMaxHealth,
     };
@@ -62,8 +69,11 @@ void GameModel::restart()
         .aimDirection = {1.0F, 0.0F},
         .radius = config_.playerRadius,
         .moveSpeed = config_.playerMoveSpeed,
+        .fireCooldown = config_.playerFireCooldown,
+        .projectileDamage = config_.projectileDamage,
         .health = config_.playerMaxHealth,
         .maxHealth = config_.playerMaxHealth,
+        .experienceToNextLevel = 3,
     };
     syncSnapshot();
 }
@@ -165,7 +175,7 @@ void GameModel::updatePlayers(float deltaSeconds)
 
     if (playerTwoInput.firing && playerTwo.fireCooldownRemaining <= kEpsilon) {
         spawnProjectile(playerTwo);
-        playerTwo.fireCooldownRemaining = config_.playerFireCooldown;
+        playerTwo.fireCooldownRemaining = playerTwo.fireCooldown;
     }
 }
 
@@ -187,7 +197,7 @@ void GameModel::updatePlayerOneAutoFire()
     }
 
     spawnProjectile(playerOne);
-    playerOne.fireCooldownRemaining = config_.playerOneAutoFireCooldown;
+    playerOne.fireCooldownRemaining = playerOne.fireCooldown;
 }
 
 void GameModel::updateProjectiles(float deltaSeconds)
@@ -252,7 +262,7 @@ void GameModel::spawnProjectile(Player& player)
         .velocity = player.aimDirection * config_.projectileSpeed,
         .radius = config_.projectileRadius,
         .lifetimeRemaining = config_.projectileLifetime,
-        .damage = config_.projectileDamage,
+        .damage = player.projectileDamage,
     });
 }
 
@@ -314,6 +324,67 @@ void GameModel::spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId)
     });
 }
 
+void GameModel::spawnExperienceOrb(const Vec2& position)
+{
+    experienceOrbs_.push_back(ExperienceOrb {
+        .id = nextExperienceOrbId_++,
+        .position = position,
+        .radius = config_.experienceOrbRadius,
+    });
+}
+
+void GameModel::collectExperienceOrbs()
+{
+    Player& playerTwo = players_[playerIndex(PlayerId::two)];
+    if (!playerTwo.alive) {
+        return;
+    }
+
+    for (ExperienceOrb& orb : experienceOrbs_) {
+        const float collisionRadius = playerTwo.radius + orb.radius;
+        if (orb.alive && lengthSquared(playerTwo.position - orb.position) <= collisionRadius * collisionRadius) {
+            grantExperience(playerTwo, orb.experience);
+            orb.alive = false;
+        }
+    }
+
+    experienceOrbs_.erase(
+        std::remove_if(experienceOrbs_.begin(), experienceOrbs_.end(), [](const ExperienceOrb& orb) {
+            return !orb.alive;
+        }),
+        experienceOrbs_.end());
+}
+
+void GameModel::grantExperience(Player& player, int amount)
+{
+    player.experience += amount;
+    while (player.experienceToNextLevel > 0 && player.experience >= player.experienceToNextLevel) {
+        player.experience -= player.experienceToNextLevel;
+        ++player.level;
+        player.experienceToNextLevel += 2;
+        applyRandomUpgrade(player);
+    }
+}
+
+void GameModel::applyRandomUpgrade(Player& player)
+{
+    std::uniform_int_distribution<int> upgradeDistribution(0, 2);
+    switch (upgradeDistribution(upgradeRandomEngine_)) {
+    case 0:
+        ++player.projectileDamage;
+        player.lastUpgrade = UpgradeType::damage;
+        break;
+    case 1:
+        player.fireCooldown *= 0.85F;
+        player.lastUpgrade = UpgradeType::fireRate;
+        break;
+    default:
+        player.moveSpeed += 20.0F;
+        player.lastUpgrade = UpgradeType::moveSpeed;
+        break;
+    }
+}
+
 void GameModel::resolveCollisions()
 {
     for (Projectile& projectile : projectiles_) {
@@ -330,6 +401,7 @@ void GameModel::resolveCollisions()
                     projectile.alive = false;
                     if (!enemy.alive) {
                         ++defeatedEnemyCount_;
+                        spawnExperienceOrb(enemy.position);
                     }
                     break;
                 }
@@ -370,6 +442,7 @@ void GameModel::resolveCollisions()
             return !enemy.alive;
         }),
         enemies_.end());
+    collectExperienceOrbs();
     projectiles_.erase(
         std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& projectile) {
             return !projectile.alive;
@@ -442,6 +515,13 @@ void GameModel::syncSnapshot()
             .health = player.health,
             .maxHealth = player.maxHealth,
             .alive = player.alive,
+            .level = player.level,
+            .experience = player.experience,
+            .experienceToNextLevel = player.experienceToNextLevel,
+            .projectileDamage = player.projectileDamage,
+            .fireCooldown = player.fireCooldown,
+            .moveSpeed = player.moveSpeed,
+            .lastUpgrade = player.lastUpgrade,
         });
     }
 
@@ -455,6 +535,17 @@ void GameModel::syncSnapshot()
             .velocity = projectile.velocity,
             .radius = projectile.radius,
             .damage = projectile.damage,
+        });
+    }
+
+    snapshot_.experienceOrbs.clear();
+    snapshot_.experienceOrbs.reserve(experienceOrbs_.size());
+    for (const ExperienceOrb& orb : experienceOrbs_) {
+        snapshot_.experienceOrbs.push_back(ExperienceOrbSnapshot {
+            .id = orb.id,
+            .position = orb.position,
+            .radius = orb.radius,
+            .experience = orb.experience,
         });
     }
 

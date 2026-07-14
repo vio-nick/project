@@ -35,6 +35,48 @@ const shooter::PlayerSnapshot& playerSnapshot(const shooter::GameSnapshot& snaps
     return *player;
 }
 
+GameConfig experienceTestConfig()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.playerRadius = 5.0F;
+    config.enemyRadius = 5.0F;
+    config.chaserHealth = 1;
+    config.rangedHealth = 1;
+    config.chaserMoveSpeed = 0.0F;
+    config.rangedMoveSpeed = 0.0F;
+    config.contactDamage = 0;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 0.5F;
+    config.projectileSpeed = 400.0F;
+    config.playerFireCooldown = 0.2F;
+    config.playerOneAutoFireCooldown = 100.0F;
+    return config;
+}
+
+void defeatSpawnAndCollect(GameModel& model, PlayerInput input, shooter::Vec2 orbPosition)
+{
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.setPlayerInput(PlayerId::two, input);
+    model.tick(0.07F);
+    require(model.snapshot().experienceOrbs.size() == 1, "defeated enemy should leave one experience orb");
+
+    model.setPlayerPosition(PlayerId::two, orbPosition);
+    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    model.tick(0.01F);
+    require(model.snapshot().experienceOrbs.empty(), "P2 should collect the nearby experience orb");
+}
+
+void earnFirstP2Upgrade(GameModel& model)
+{
+    defeatSpawnAndCollect(model, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}}, {50.0F, 5.0F});
+    model.tick(0.42F);
+    defeatSpawnAndCollect(model, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}}, {95.0F, 40.0F});
+    model.tick(0.42F);
+    defeatSpawnAndCollect(model, PlayerInput {.firing = true, .aimDirection = {0.0F, 1.0F}}, {50.0F, 75.0F});
+}
+
 void testPlayerMovementAndClamp()
 {
     GameConfig config {};
@@ -209,6 +251,75 @@ void testRestartRestoresBothPlayers()
     require(snapshot.projectiles.empty(), "restart should remove active projectiles");
 }
 
+void testExperienceOrbsOnlyIncreaseP2Experience()
+{
+    GameConfig config = experienceTestConfig();
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {50.0F, 5.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    model.tick(0.07F);
+
+    require(model.snapshot().experienceOrbs.size() == 1, "enemy death should create exactly one experience orb");
+    require(playerSnapshot(model.snapshot(), PlayerId::one).experience == 0, "P1 should not gain experience from contact");
+    require(playerSnapshot(model.snapshot(), PlayerId::two).experience == 0, "P2 should not gain experience before collection");
+
+    model.setPlayerPosition(PlayerId::two, {50.0F, 5.0F});
+    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    model.tick(0.01F);
+
+    require(model.snapshot().experienceOrbs.empty(), "P2 collection should remove the experience orb");
+    require(playerSnapshot(model.snapshot(), PlayerId::two).experience == 1, "P2 should gain one experience per orb");
+}
+
+void testP2UpgradeChangesExactlyOneP2Attribute()
+{
+    GameConfig config = experienceTestConfig();
+    config.upgradeRandomSeed = 17U;
+    GameModel model(config);
+    earnFirstP2Upgrade(model);
+
+    const auto& playerOne = playerSnapshot(model.snapshot(), PlayerId::one);
+    const auto& playerTwo = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(playerTwo.level == 2, "three experience should increase P2 to level two");
+    require(playerTwo.experience == 0, "level up should carry the remaining experience correctly");
+    require(playerTwo.experienceToNextLevel == 5, "next P2 level should require two additional experience");
+    require(playerTwo.lastUpgrade != shooter::UpgradeType::none, "P2 should record the applied upgrade");
+
+    const int changedP2Attributes = static_cast<int>(playerTwo.projectileDamage == config.projectileDamage + 1)
+        + static_cast<int>(nearlyEqual(playerTwo.fireCooldown, config.playerFireCooldown * 0.85F, 0.001F))
+        + static_cast<int>(nearlyEqual(playerTwo.moveSpeed, config.playerMoveSpeed + 20.0F, 0.001F));
+    require(changedP2Attributes == 1, "exactly one P2 combat attribute should change per level");
+    require(playerOne.projectileDamage == config.projectileDamage, "P1 damage should stay at its base value");
+    require(nearlyEqual(playerOne.fireCooldown, config.playerOneAutoFireCooldown), "P1 fire cooldown should stay at its base value");
+    require(nearlyEqual(playerOne.moveSpeed, config.playerMoveSpeed), "P1 move speed should stay at its base value");
+}
+
+void testRestartResetsP2GrowthAndFixedUpgradeSequence()
+{
+    GameConfig config = experienceTestConfig();
+    config.upgradeRandomSeed = 101U;
+    GameModel model(config);
+    earnFirstP2Upgrade(model);
+    const auto firstRun = playerSnapshot(model.snapshot(), PlayerId::two);
+
+    model.restart();
+    const auto& reset = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(model.snapshot().experienceOrbs.empty(), "restart should clear experience orbs");
+    require(reset.level == 1 && reset.experience == 0 && reset.experienceToNextLevel == 3, "restart should restore P2 experience state");
+    require(reset.projectileDamage == config.projectileDamage, "restart should restore P2 damage");
+    require(nearlyEqual(reset.fireCooldown, config.playerFireCooldown), "restart should restore P2 fire cooldown");
+    require(nearlyEqual(reset.moveSpeed, config.playerMoveSpeed), "restart should restore P2 move speed");
+    require(reset.lastUpgrade == shooter::UpgradeType::none, "restart should clear the latest upgrade");
+
+    earnFirstP2Upgrade(model);
+    const auto& secondRun = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(secondRun.lastUpgrade == firstRun.lastUpgrade, "fixed seed should replay the same upgrade after restart");
+    require(secondRun.projectileDamage == firstRun.projectileDamage, "fixed seed should replay P2 damage result");
+    require(nearlyEqual(secondRun.fireCooldown, firstRun.fireCooldown), "fixed seed should replay P2 fire cooldown result");
+    require(nearlyEqual(secondRun.moveSpeed, firstRun.moveSpeed), "fixed seed should replay P2 move speed result");
+}
+
 }  // namespace
 
 int main()
@@ -228,6 +339,9 @@ int main()
         {"player_one_automatically_targets_enemy", testPlayerOneAutomaticallyTargetsEnemy},
         {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
         {"restart_restores_both_players", testRestartRestoresBothPlayers},
+        {"experience_orbs_only_increase_p2_experience", testExperienceOrbsOnlyIncreaseP2Experience},
+        {"p2_upgrade_changes_exactly_one_p2_attribute", testP2UpgradeChangesExactlyOneP2Attribute},
+        {"restart_resets_p2_growth_and_fixed_upgrade_sequence", testRestartResetsP2GrowthAndFixedUpgradeSequence},
     };
 
     int passed = 0;

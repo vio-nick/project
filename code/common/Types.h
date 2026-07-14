@@ -72,6 +72,13 @@ enum class ProjectileFaction {
     enemy,
 };
 
+enum class UpgradeType {
+    none,
+    damage,
+    fireRate,
+    moveSpeed,
+};
+
 struct PlayerInput {
     float moveX {0.0F};
     float moveY {0.0F};

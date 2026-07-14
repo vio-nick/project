@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <QObject>
+#include <random>
 #include <vector>
 
 #include "common/GameSnapshot.h"
@@ -38,10 +40,16 @@ private:
         Vec2 aimDirection {1.0F, 0.0F};
         float radius {0.0F};
         float moveSpeed {0.0F};
+        float fireCooldown {0.0F};
         float fireCooldownRemaining {0.0F};
+        int projectileDamage {0};
         int health {0};
         int maxHealth {0};
         bool alive {true};
+        int level {1};
+        int experience {0};
+        int experienceToNextLevel {0};
+        UpgradeType lastUpgrade {UpgradeType::none};
     };
 
     struct Projectile {
@@ -69,6 +77,14 @@ private:
         bool alive {true};
     };
 
+    struct ExperienceOrb {
+        int id {0};
+        Vec2 position {};
+        float radius {0.0F};
+        int experience {1};
+        bool alive {true};
+    };
+
     void updatePlayers(float deltaSeconds);
     void updatePlayerOneAutoFire();
     void updateSpawning(float deltaSeconds);
@@ -77,6 +93,10 @@ private:
     void spawnProjectile(Player& player);
     void spawnEnemy();
     void spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId);
+    void spawnExperienceOrb(const Vec2& position);
+    void collectExperienceOrbs();
+    void grantExperience(Player& player, int amount);
+    void applyRandomUpgrade(Player& player);
     void resolveCollisions();
     void syncSnapshot();
 
@@ -90,6 +110,7 @@ private:
     float elapsedSeconds_ {0.0F};
     int nextProjectileId_ {1};
     int nextEnemyId_ {1};
+    int nextExperienceOrbId_ {1};
     int spawnSequence_ {0};
     int defeatedEnemyCount_ {0};
     float enemySpawnCooldownRemaining_ {0.0F};
@@ -97,6 +118,9 @@ private:
     std::array<Player, 2> players_ {};
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
+    std::vector<ExperienceOrb> experienceOrbs_ {};
+    std::uint32_t initialUpgradeRandomSeed_ {0};
+    std::mt19937 upgradeRandomEngine_ {};
     GameSnapshot snapshot_ {};
 };
 

@@ -43,6 +43,22 @@ void drawHealthBar(QPainter& painter, const QPointF& center, float radius, int h
     painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
 }
 
+void drawExperienceBar(QPainter& painter, const QPointF& center, float radius, int experience, int experienceToNextLevel)
+{
+    if (experienceToNextLevel <= 0) {
+        return;
+    }
+
+    const qreal width = radius * 2.0;
+    const QRectF bounds(center.x() - radius, center.y() - radius - 15.0, width, 3.0);
+    const qreal ratio = std::clamp(static_cast<qreal>(experience) / experienceToNextLevel, 0.0, 1.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(27, 43, 63));
+    painter.drawRect(bounds);
+    painter.setBrush(QColor(111, 219, 255));
+    painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
+}
+
 }  // namespace
 
 GameWidget::GameWidget(QWidget* parent)
@@ -129,6 +145,17 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(QRectF(0.0, 0.0, arenaSize_->width(), arenaSize_->height()).adjusted(6.0, 6.0, -6.0, -6.0));
 
+    for (const ExperienceOrbSnapshot& orb : scene_->experienceOrbs) {
+        const QPointF center(orb.position.x, orb.position.y);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(84, 208, 255, 72));
+        painter.drawEllipse(center, orb.radius * 1.8F, orb.radius * 1.8F);
+        painter.setBrush(QColor(111, 229, 255));
+        painter.drawEllipse(center, orb.radius, orb.radius);
+        painter.setBrush(QColor(225, 253, 255));
+        painter.drawEllipse(center, orb.radius * 0.35F, orb.radius * 0.35F);
+    }
+
     for (const ProjectileSnapshot& projectile : scene_->projectiles) {
         painter.setPen(Qt::NoPen);
         painter.setBrush(projectile.faction == ProjectileFaction::player ? QColor(148, 196, 255) : QColor(255, 114, 98));
@@ -155,6 +182,9 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.drawLine(start, end);
         painter.setPen(Qt::NoPen);
         drawHealthBar(painter, start, player.radius, player.health, player.maxHealth);
+        if (player.id == PlayerId::two) {
+            drawExperienceBar(painter, start, player.radius, player.experience, player.experienceToNextLevel);
+        }
     }
 
     painter.restore();

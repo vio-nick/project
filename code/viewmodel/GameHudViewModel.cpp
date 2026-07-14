@@ -4,6 +4,25 @@
 
 namespace shooter {
 
+namespace {
+
+QString upgradeText(UpgradeType upgrade)
+{
+    switch (upgrade) {
+    case UpgradeType::damage:
+        return "Damage +1";
+    case UpgradeType::fireRate:
+        return "Fire Rate +";
+    case UpgradeType::moveSpeed:
+        return "Move Speed +20";
+    case UpgradeType::none:
+    default:
+        return "None";
+    }
+}
+
+}  // namespace
+
 GameHudViewModel::GameHudViewModel(
     GameSessionViewModel* sessionViewModel,
     QObject* parent)
@@ -54,6 +73,13 @@ void GameHudViewModel::refreshFromSession()
     int playerOneMaxHealth = 0;
     int playerTwoHealth = 0;
     int playerTwoMaxHealth = 0;
+    int playerTwoLevel = 1;
+    int playerTwoExperience = 0;
+    int playerTwoExperienceToNextLevel = 0;
+    int playerTwoDamage = 0;
+    float playerTwoFireCooldown = 0.0F;
+    float playerTwoMoveSpeed = 0.0F;
+    UpgradeType playerTwoLastUpgrade = UpgradeType::none;
     if (scene != nullptr) {
         for (const PlayerSnapshot& player : scene->players) {
             if (player.id == PlayerId::one) {
@@ -62,16 +88,30 @@ void GameHudViewModel::refreshFromSession()
             } else if (player.id == PlayerId::two) {
                 playerTwoHealth = player.health;
                 playerTwoMaxHealth = player.maxHealth;
+                playerTwoLevel = player.level;
+                playerTwoExperience = player.experience;
+                playerTwoExperienceToNextLevel = player.experienceToNextLevel;
+                playerTwoDamage = player.projectileDamage;
+                playerTwoFireCooldown = player.fireCooldown;
+                playerTwoMoveSpeed = player.moveSpeed;
+                playerTwoLastUpgrade = player.lastUpgrade;
             }
         }
     }
 
-    const QString newStatusMessage = QString("%1P1: WASD Auto Fire HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 | P Pause | R Restart | Time: %6 | Enemies: %7 | Defeated: %8")
+    const QString newStatusMessage = QString("%1P1: WASD Auto Fire HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
         .arg(phasePrefix)
         .arg(playerOneHealth)
         .arg(playerOneMaxHealth)
         .arg(playerTwoHealth)
         .arg(playerTwoMaxHealth)
+        .arg(playerTwoLevel)
+        .arg(playerTwoExperience)
+        .arg(playerTwoExperienceToNextLevel)
+        .arg(playerTwoDamage)
+        .arg(playerTwoFireCooldown, 0, 'f', 2)
+        .arg(playerTwoMoveSpeed, 0, 'f', 0)
+        .arg(upgradeText(playerTwoLastUpgrade))
         .arg(hud->elapsedSeconds, 0, 'f', 1)
         .arg(hud->enemyCount)
         .arg(hud->defeatedEnemyCount);
