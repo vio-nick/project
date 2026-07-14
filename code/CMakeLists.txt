@@ -8,6 +8,7 @@ add_library(
 )
 
 target_include_directories(survival_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(survival_model PUBLIC Qt${QT_VERSION_MAJOR}::Core)
 target_compile_features(survival_model PUBLIC cxx_std_20)
 
 if(MSVC)
@@ -31,8 +32,7 @@ endif()
 
 add_test(NAME survival_model_tests COMMAND survival_model_tests)
 
-if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets AND TARGET Qt${QT_VERSION_MAJOR}::Test)
-    set(viewmodel_sources
+set(viewmodel_sources
         common/GameSnapshot.h
         common/Types.h
         model/GameConfig.h
@@ -114,7 +114,4 @@ if(TARGET Qt${QT_VERSION_MAJOR}::Core AND TARGET Qt${QT_VERSION_MAJOR}::Widgets 
     endif()
 
     add_test(NAME survival_viewmodel_tests COMMAND survival_viewmodel_tests)
-    add_test(NAME survival_view_demo_smoke COMMAND survival_view_demo --smoke)
-else()
-    message(STATUS "Qt Widgets/Test not found; GUI targets are skipped.")
-endif()
+add_test(NAME survival_view_demo_smoke COMMAND survival_view_demo --smoke)

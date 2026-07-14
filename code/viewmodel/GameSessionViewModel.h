@@ -9,23 +9,18 @@
 
 namespace shooter {
 
-class GameSessionViewModel : public QObject, public GameModelObserver {
+class GameSessionViewModel : public QObject {
     Q_OBJECT
 
 public:
     GameSessionViewModel(
         GameModel* model,
         QObject* parent = nullptr);
-    ~GameSessionViewModel() override;
+    ~GameSessionViewModel() override = default;
 
     const GameSnapshot* scene() const;
     const HudSnapshot* hud() const;
     const QSizeF* arenaSize() const;
-
-signals:
-    void sceneChanged();
-    void hudChanged();
-    void arenaSizeChanged();
 
 public slots:
     void advanceFrame(float deltaSeconds);
@@ -33,7 +28,12 @@ public slots:
     void togglePause();
     void restart();
 
-    void onModelChanged() override;
+    void onModelChanged();
+
+signals:
+    void sceneChanged();
+    void hudChanged();
+    void arenaSizeChanged();
 
 private:
     void refreshState();

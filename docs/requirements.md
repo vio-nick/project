@@ -71,7 +71,10 @@ ViewModel 层连接 Model 与 View，向 View 暴露适合绘制和交互的数�
 
 View 不应直接修改 Model；用户输入应先转换成 ViewModel 命令。
 
-当前 Qt Widgets 实现统一采用 signal/slot 传递 View 请求：View 发出输入、暂停或重开信号，App 连接到 ViewModel 的命令 slot；View 不直接持有或调用具体 ViewModel。
+当前实现遵循课件 `lesson2` 的属性绑定形式：
+
+- 属性由 ViewModel 以稳定的只读指针暴露给 View，例如场景快照、竞技场尺寸和 HUD 文本；App 在启动时将这些属性地址注入 View。
+- 属性变化和命令绑定均使用 Qt signal/slot：ViewModel 在只读状态更新后发出具名信号，`GameApp` 将其连接到 View 的局部刷新 slot；View 发出输入、暂停或重开信号，App 连接到 ViewModel 的命令 slot。View 不直接持有或调用具体 ViewModel。
 
 ### View
 
@@ -89,7 +92,7 @@ View 层可以使用 Qt 类型，但不要把核心规则写进窗口类。
 ### App/Common
 
 - `app`：创建 Model、ViewModel、View，完成绑定和生命周期管理。
-- `common`：只放跨层共享的小型类型，例如坐标、矩形、枚举、属性 ID、命令基类、只读快照结构。
+- `common`：只放跨层共享的小型类型，例如坐标、矩形、枚举、命令数据和只读快照结构。
 - 不在 `common` 中堆放具体业务类，不用全局变量连接各层。
 
 ## 4. 核心功能范围
@@ -289,3 +292,8 @@ code/
 - 背刺终局做不完：优先保留“一局闭环”，再保留双人生存与 `P2` 鼠标瞄准，最后再补角色反转后的 Boss 技能和结算细节。
 - 游戏内容做不完：优先保留“一局闭环”，减少敌人种类、升级数量、Boss 技能数量和终局特效。
 - 跨平台问题：不要写死路径；资源用相对路径或 Qt 资源系统；构建命令写入 README。
+## Qt notification convention (2026-07-14)
+
+All new UI-state and property-change notifications use Qt signal/slot. A ViewModel emits a named signal after updating its read-only state, and `GameApp` connects that signal to a View refresh slot. Do not introduce `PropertyTrigger`, `ViewPropertyId`, callback registration, or manual notification cookies for new View/ViewModel work.
+
+`GameSessionViewModel` emits scene, HUD, and arena-size signals. `GameSceneViewModel` forwards scene and arena-size signals; `GameHudViewModel` derives display text and emits status/paused signals. `MainWindow` receives these signals through its refresh slots.

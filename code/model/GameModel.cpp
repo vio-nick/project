@@ -18,35 +18,16 @@ Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
 
 }  // namespace
 
-GameModel::GameModel()
-    : GameModel(GameConfig {})
+GameModel::GameModel(QObject* parent)
+    : GameModel(GameConfig {}, parent)
 {
 }
 
-GameModel::GameModel(GameConfig config)
-    : config_(config)
+GameModel::GameModel(GameConfig config, QObject* parent)
+    : QObject(parent)
+    , config_(config)
 {
     restart();
-}
-
-void GameModel::addObserver(GameModelObserver* observer)
-{
-    if (observer == nullptr) {
-        return;
-    }
-
-    if (std::find(observers_.begin(), observers_.end(), observer) != observers_.end()) {
-        return;
-    }
-
-    observers_.push_back(observer);
-}
-
-void GameModel::removeObserver(GameModelObserver* observer)
-{
-    observers_.erase(
-        std::remove(observers_.begin(), observers_.end(), observer),
-        observers_.end());
 }
 
 void GameModel::restart()
@@ -217,16 +198,7 @@ void GameModel::syncSnapshot()
         .projectileCount = static_cast<int>(snapshot_.projectiles.size()),
     };
 
-    notifyObservers();
-}
-
-void GameModel::notifyObservers()
-{
-    for (GameModelObserver* observer : observers_) {
-        if (observer != nullptr) {
-            observer->onModelChanged();
-        }
-    }
+    emit stateChanged();
 }
 
 }  // namespace shooter

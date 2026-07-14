@@ -15,8 +15,8 @@ class GameWidget : public QWidget {
 public:
     explicit GameWidget(QWidget* parent = nullptr);
 
-    void setSceneAccessor(SceneAccessor accessor);
-    void setArenaSizeAccessor(ArenaSizeAccessor accessor);
+    void setScene(SceneProperty scene);
+    void setArenaSize(ArenaSizeProperty arenaSize);
     void refreshScene();
     void refreshArenaSize();
 
@@ -34,8 +34,8 @@ private:
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
 
-    SceneAccessor sceneAccessor_ {};
-    ArenaSizeAccessor arenaSizeAccessor_ {};
+    SceneProperty scene_ {nullptr};
+    ArenaSizeProperty arenaSize_ {nullptr};
 };
 
 }  // namespace shooter

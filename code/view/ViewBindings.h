@@ -1,7 +1,5 @@
 #pragma once
 
-#include <functional>
-
 #include <QSizeF>
 #include <QString>
 
@@ -9,8 +7,8 @@
 
 namespace shooter {
 
-using SceneAccessor = std::function<const GameSnapshot*()>;
-using ArenaSizeAccessor = std::function<const QSizeF*()>;
-using TextAccessor = std::function<const QString*()>;
+using SceneProperty = const GameSnapshot*;
+using ArenaSizeProperty = const QSizeF*;
+using TextProperty = const QString*;
 
 }  // namespace shooter

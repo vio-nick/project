@@ -26,26 +26,18 @@ int GameApp::run(int argc, char* argv[])
     MainWindow window {};
     QObject::connect(&gameLoop, &GameLoop::frameAdvanced, &sessionViewModel, &GameSessionViewModel::advanceFrame);
 
-    window.setSceneAccessor([&sceneViewModel]() {
-        return sceneViewModel.scene();
-    });
-    window.setArenaSizeAccessor([&sceneViewModel]() {
-        return sceneViewModel.arenaSize();
-    });
-    window.setWindowTitleAccessor([&hudViewModel]() {
-        return hudViewModel.windowTitle();
-    });
-    window.setStatusMessageAccessor([&hudViewModel]() {
-        return hudViewModel.statusMessage();
-    });
+    window.setScene(sceneViewModel.scene());
+    window.setArenaSize(sceneViewModel.arenaSize());
+    window.setWindowTitleProperty(hudViewModel.windowTitle());
+    window.setStatusMessage(hudViewModel.statusMessage());
     QObject::connect(&window, &MainWindow::playerInputRequested, &sessionViewModel, &GameSessionViewModel::applyPlayerInput);
     QObject::connect(&window, &MainWindow::pauseRequested, &sessionViewModel, &GameSessionViewModel::togglePause);
     QObject::connect(&window, &MainWindow::restartRequested, &sessionViewModel, &GameSessionViewModel::restart);
 
     QObject::connect(&sceneViewModel, &GameSceneViewModel::sceneChanged, &window, &MainWindow::refreshScene);
     QObject::connect(&sceneViewModel, &GameSceneViewModel::arenaSizeChanged, &window, &MainWindow::refreshArenaSize);
-    QObject::connect(&hudViewModel, &GameHudViewModel::windowTitleChanged, &window, &MainWindow::refreshHud);
     QObject::connect(&hudViewModel, &GameHudViewModel::statusMessageChanged, &window, &MainWindow::refreshHud);
+    QObject::connect(&hudViewModel, &GameHudViewModel::pausedChanged, &window, &MainWindow::refreshHud);
 
     window.refreshScene();
     window.refreshArenaSize();

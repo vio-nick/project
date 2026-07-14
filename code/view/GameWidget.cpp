@@ -1,8 +1,6 @@
 #include "view/GameWidget.h"
 
 #include <algorithm>
-#include <utility>
-
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
@@ -37,14 +35,14 @@ GameWidget::GameWidget(QWidget* parent)
     setMouseTracking(true);
 }
 
-void GameWidget::setSceneAccessor(SceneAccessor accessor)
+void GameWidget::setScene(SceneProperty scene)
 {
-    sceneAccessor_ = std::move(accessor);
+    scene_ = scene;
 }
 
-void GameWidget::setArenaSizeAccessor(ArenaSizeAccessor accessor)
+void GameWidget::setArenaSize(ArenaSizeProperty arenaSize)
 {
-    arenaSizeAccessor_ = std::move(accessor);
+    arenaSize_ = arenaSize;
 }
 
 void GameWidget::refreshScene()
@@ -59,37 +57,31 @@ void GameWidget::refreshArenaSize()
 
 QRectF GameWidget::arenaViewport() const
 {
-    if (!arenaSizeAccessor_) {
+    if (arenaSize_ == nullptr) {
         return {};
     }
 
-    const QSizeF* arenaSize = arenaSizeAccessor_();
-    if (arenaSize == nullptr) {
-        return {};
-    }
-
-    return fitRectWithAspectRatio(rect(), *arenaSize);
+    return fitRectWithAspectRatio(rect(), *arenaSize_);
 }
 
 QPointF GameWidget::mapToArena(const QPointF& widgetPosition) const
 {
     const QRectF viewport = arenaViewport();
-    if (!arenaSizeAccessor_ || viewport.isEmpty()) {
+    if (arenaSize_ == nullptr || viewport.isEmpty()) {
         return widgetPosition;
     }
 
-    const QSizeF* arenaSize = arenaSizeAccessor_();
-    if (arenaSize == nullptr || arenaSize->isEmpty()) {
+    if (arenaSize_->isEmpty()) {
         return widgetPosition;
     }
 
-    const qreal scale = viewport.width() / arenaSize->width();
+    const qreal scale = viewport.width() / arenaSize_->width();
     const qreal arenaX = (widgetPosition.x() - viewport.left()) / scale;
     const qreal arenaY = (widgetPosition.y() - viewport.top()) / scale;
 
     return QPointF(
-        std::clamp(arenaX, 0.0, arenaSize->width()),
-        std::clamp(arenaY, 0.0, arenaSize->height()));
+        std::clamp(arenaX, 0.0, arenaSize_->width()),
+        std::clamp(arenaY, 0.0, arenaSize_->height()));
 }
 
 void GameWidget::paintEvent(QPaintEvent* event)
@@ -100,14 +92,12 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.fillRect(rect(), QColor(12, 16, 22));
 
-    if (!sceneAccessor_ || !arenaSizeAccessor_) {
+    if (scene_ == nullptr || arenaSize_ == nullptr) {
         return;
     }
 
-    const GameSnapshot* scene = sceneAccessor_();
-    const QSizeF* arenaSize = arenaSizeAccessor_();
     const QRectF viewport = arenaViewport();
-    if (scene == nullptr || arenaSize == nullptr || viewport.isEmpty() || arenaSize->isEmpty()) {
+    if (viewport.isEmpty() || arenaSize_->isEmpty()) {
         return;
     }
 
@@ -115,19 +105,19 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.save();
     painter.setClipRect(viewport);
     painter.translate(viewport.topLeft());
-    painter.scale(viewport.width() / arenaSize->width(), viewport.height() / arenaSize->height());
+    painter.scale(viewport.width() / arenaSize_->width(), viewport.height() / arenaSize_->height());
 
     painter.setPen(QPen(QColor(104, 124, 148), 2.0));
     painter.setBrush(Qt::NoBrush);
-    painter.drawRect(QRectF(0.0, 0.0, arenaSize->width(), arenaSize->height()).adjusted(6.0, 6.0, -6.0, -6.0));
+    painter.drawRect(QRectF(0.0, 0.0, arenaSize_->width(), arenaSize_->height()).adjusted(6.0, 6.0, -6.0, -6.0));
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(148, 196, 255));
-    for (const ProjectileSnapshot& projectile : scene->projectiles) {
+    for (const ProjectileSnapshot& projectile : scene_->projectiles) {
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
     }
 
-    for (const PlayerSnapshot& player : scene->players) {
+    for (const PlayerSnapshot& player : scene_->players) {
         painter.setBrush(QColor(84, 170, 255));
         painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
 

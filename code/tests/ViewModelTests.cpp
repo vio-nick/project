@@ -13,6 +13,7 @@ private slots:
     void pauseStopsTickProgress();
     void restartResetsSceneState();
     void mouseAimControlsProjectileDirection();
+    void signalNotificationsReachBoundViewModels();
 };
 
 void SessionViewModelTests::movesP2ThroughCommands()
@@ -89,6 +90,24 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
 
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());
     QVERIFY(sceneViewModel.scene()->projectiles.front().velocity.y < 0.0F);
+}
+
+void SessionViewModelTests::signalNotificationsReachBoundViewModels()
+{
+    shooter::GameModel model {};
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+    QSignalSpy sceneChangedSpy(&sceneViewModel, &shooter::GameSceneViewModel::sceneChanged);
+    QSignalSpy statusMessageChangedSpy(&hudViewModel, &shooter::GameHudViewModel::statusMessageChanged);
+    QSignalSpy pausedChangedSpy(&hudViewModel, &shooter::GameHudViewModel::pausedChanged);
+
+    sessionViewModel.advanceFrame(0.1F);
+    sessionViewModel.togglePause();
+
+    QVERIFY(sceneChangedSpy.count() > 0);
+    QVERIFY(statusMessageChangedSpy.count() > 0);
+    QVERIFY(pausedChangedSpy.count() > 0);
 }
 
 QTEST_MAIN(SessionViewModelTests)
