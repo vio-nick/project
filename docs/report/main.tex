@@ -12,17 +12,17 @@
 
 % -------------------- 报告信息 --------------------
 \newcommand{\reportTitle}{C++ GUI 生存射击游戏项目中期报告}
-\newcommand{\projectName}{俯视角生存射击游戏}
+\newcommand{\projectName}{《末日生存组》-- 俯视角生存射击游戏}
 \newcommand{\courseName}{C++ 项目管理及工程实践}
-\newcommand{\schoolName}{计算机学院}
+\newcommand{\schoolName}{计算机科学与技术学院}
 
 % 将以下占位内容替换为三位成员的真实姓名、学号和学院。
 \newcommand{\memberAName}{吕鸣扬}
-\newcommand{\memberAId}{学号待填写}
+\newcommand{\memberAId}{3240103068}
 \newcommand{\memberBName}{吴联闳}
-\newcommand{\memberBId}{学号待填写}
+\newcommand{\memberBId}{3240103871}
 \newcommand{\memberCName}{赵梦磊}
-\newcommand{\memberCId}{学号待填写}
+\newcommand{\memberCId}{3240104215}
 \newcommand{\reportDate}{2026 年 7 月 14 日}
 
 % -------------------- 版式设置 --------------------
@@ -65,7 +65,9 @@
     \vspace{1.0cm}
     {\heiti\LARGE\bfseries \courseName\par}
     \vspace{0.25cm}
-    {\heiti\Huge\bfseries 项目中期报告\par}
+    {\heiti\Huge\bfseries 项目中期报告 \par}
+    \vspace{0.25cm}
+    {\heiti\large\bfseries 以人为主的开发模式 \par}
     \vspace{0.25cm}
     {\kaishu\Large \projectName\par}
     \vspace{0.65cm}
@@ -122,7 +124,7 @@
 
 \subsection{项目定位}
 
-本项目是一款受《Vampire Survivors》启发的俯视角单场景生存射击游戏。玩家需要在持续增强的敌人压力下移动、攻击并生存，通过掉落物或升级强化角色，最终进入 Boss 或终局阶段。课程项目周期较短，因此开发优先级是先完成一局可运行、可测试、可结束的核心循环，再增加内容和表现效果。
+本项目是一款受《Vampire Survivors》启发的俯视角单场景生存射击游戏。玩家需要在持续增强的敌人压力下移动、攻击并生存，通过掉落物升级强化角色，最终进入 Boss 或终局阶段。课程项目周期较短，因此开发优先级是先完成一局可运行、可测试、可结束的核心循环，再增加内容和表现效果。
 
 完整版目标为本地双人同屏：前期两名玩家合作生存并击败 Boss，随后 P1 转化为终局 Boss，与 P2 进入短时 PvP 收尾战。若时间不足，交付顺序为“单人完整闭环、双人生存、Boss 后角色反转、技能与视觉细节”。项目不考虑联网、数据库、大型地图编辑器或复杂物理引擎。
 
@@ -132,7 +134,7 @@
   \item 提供可启动、可暂停、可重开并具有明确胜负条件的 GUI 游戏流程。
   \item 支持玩家移动、瞄准与射击，并正确处理场景边界、碰撞、伤害和生命值。
   \item 按时间生成并强化敌人，至少提供两种可区分的敌人行为。
-  \item 提供经验或掉落机制，以及至少一种局内成长方式。
+  \item 提供经验掉落机制，以及至少一种局内成长方式。
   \item 在生存阶段后进入 Boss 或最终阶段，形成完整的开始、战斗、成长和结算闭环。
   \item 在基础闭环稳定后接入本地双人与 Boss 后反转终局。
   \item 资源缺失时使用占位绘制或明确提示，避免程序直接崩溃。
@@ -146,7 +148,7 @@
 
 \subsection{MVVM 架构}
 
-项目采用轻量 MVVM，并将程序入口和对象生命周期管理独立放在 App 层。各层职责如下：
+项目采用MVVM架构，并将程序入口和对象生命周期管理独立放在 App 层。各层职责如下：
 
 \begin{table}[H]
   \centering
@@ -166,7 +168,7 @@
 
 界面先把原始键鼠事件整理为玩家输入数据，再通过 Qt signal/slot 绑定交给会话 ViewModel，由其协调 \texttt{GameModel}。Model 更新领域状态和只读快照后发出变化通知；会话 ViewModel 同步场景与 HUD，场景/HUD 投影视图模型发出具名信号，View 的对应 slot 最后局部刷新。\texttt{GameApp} 只负责创建对象、注入属性指针和建立连接，不承载规则或显示转换。
 
-当前实现特别约束 \texttt{view/} 不包含具体 ViewModel 头文件，View 只持有 App 注入的只读属性地址，并通过绑定信号提交命令。这样的依赖方向既使 Model 规则可以脱离窗口测试，也把对象所有权和绑定生命周期集中在 App 层，降低三条开发线并行时的耦合。
+当前实现规定 \texttt{view/} 不包含具体 ViewModel 头文件。View 只持有 App 注入的只读属性地址，并通过信号提交命令。这样，Model 规则可以脱离窗口测试，对象所有权和绑定生命周期也集中在 App 层，联调时较少出现跨层修改。
 
 \subsection{迭代计划}
 
@@ -215,8 +217,6 @@
 
 \section{三人小组分工}
 
-小组共三人。按照 \texttt{docs/team-assignment.md} 协商确定的主责方案，A 负责 Model 与规则，B 负责 ViewModel 与界面，C 负责工程集成、内容和文档。该方案用于明确任务接口、评审重点和后续维护责任，不要求 Git 提交作者与目录或成员角色严格一一对应；框架调整、联调和验收阶段允许成员跨层修改。基础类型、只读快照、命令语义和验收标准由三人共同确认，以减少跨模块联调时的接口反复变动。
-
 \begin{table}[H]
   \centering
   \caption{三人分工与主要交付物}
@@ -224,20 +224,20 @@
     \toprule
     \textbf{成员} & \textbf{负责方向} & \textbf{主要工作} & \textbf{主要交付物} \\
     \midrule
-    A & Model 与规则 & 实现状态推进、移动、战斗和阶段规则；维护 Model 回归测试和 Linux/WSL 侧验证 & \texttt{model/}、规则测试、稳定领域快照 \\
-    B & ViewModel 与界面 & 实现会话/场景/HUD ViewModel、Qt 窗口、绘制、输入映射和 Windows GUI 验证 & \texttt{viewmodel/}、\texttt{view/}、GUI 烟测 \\
-    C & 工程集成与内容 & 维护 CMake、App 装配、资源规范、日志和验收材料，组织跨模块联调 & \texttt{app/}、构建入口、文档与演示材料 \\
+    吕鸣扬 & Model 与规则 & 实现状态推进、移动、战斗和阶段规则；维护 Model 回归测试和 Linux/WSL 侧验证 & \texttt{model/}、规则测试、稳定领域快照 \\
+    吴联闳 & ViewModel 与 View & 实现会话/场景/HUD ViewModel、Qt 窗口、绘制、输入映射和 Windows GUI 验证 & \texttt{viewmodel/}、\texttt{view/}、GUI 烟测 \\
+    赵梦磊 & 工程集成与内容 & 维护 CMake、App 装配、资源规范、日志和验收材料，组织跨模块联调 & \texttt{app/}、构建入口、文档与演示材料 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-为保证三条工作线可以并行推进，三人先冻结最小共享契约。A 可用假输入独立推进规则，B 可用 mock snapshot 和 stub command 推进界面，C 可用空实现完成 CMake 和 App 装配。到联调节点后只替换真实状态来源，不一次合并多个主题。测试不是某一人的独占模块：规则负责人维护 Model 测试，界面负责人维护 ViewModel 测试和 GUI 烟测，C 汇总构建与验收记录。根据教师对早期版本的反馈，当前开发与维护统一在 \texttt{mvvm} 分支进行，后续成果以该分支为准。
+三人先约定最小共享接口，再分别推进各自负责的部分。A 可用假输入编写规则，B 可用 mock snapshot 和 stub command 制作界面，C 则先完成 CMake 和 App 装配。联调时只替换真实状态来源，避免一次合并多个主题。规则负责人维护 Model 测试，界面负责人维护 ViewModel 测试和 GUI 烟测，C 汇总构建与验收记录。
 
 \section{中期总结}
 
 \subsection{阶段性成果}
 
-根据教师对早期 \texttt{dev} 分支的反馈，该版本存在 MVVM 层间职责不清、内容过多、修改牵连范围大等问题，继续维护的成本较高。团队因此停止将 \texttt{dev} 作为实现基线，另行建立并持续维护 \texttt{mvvm} 分支。本文所有“已完成”内容均指当前 \texttt{mvvm} 分支，不使用旧分支中的功能作为中期成果。
+教师检查早期 \texttt{dev} 分支后指出，MVVM 各层职责不清，功能铺得过多，修改一个接口往往会牵连多个模块。团队据此停止在 \texttt{dev} 上继续扩展，转而维护 \texttt{mvvm} 分支。本文所称“已完成”均以该分支为准，旧分支中的功能不计入中期成果。
 
 \begin{table}[H]
   \centering
@@ -259,7 +259,7 @@
 
 View 不包含具体 ViewModel 头文件，也不直接调用 Model。App 负责注入稳定的只读属性指针，并使用 \texttt{QObject::connect} 建立输入命令和刷新通知。Model 状态变化经过 \texttt{Model -> ViewModel -> View} 通知链到达界面；ViewModel 测试使用 \texttt{QSignalSpy} 验证场景、状态栏和暂停信号。当前共有 4 个 Model 用例、5 个 ViewModel 用例和 1 个 GUI 自动退出烟测，CMake 将其注册为 3 个 CTest 目标。
 
-Windows 环境已经使用 Qt 6.8.3、MinGW 13.1.0、Ninja Multi-Config 和 CMake 4.3.2 完成 Debug 构建、3/3 CTest 与 \texttt{--smoke} 启动验证。2026 年 7 月 14 日又在 WSL Ubuntu 24.04 中使用系统 Qt 6.4.2、GCC 13.3.0 和 CMake 3.28.3 完成 Debug/Release 构建、两种配置下的 3/3 CTest，并通过 WSLg 实际启动 GUI。当前 \texttt{mvvm} 分支已经通过中期验收，是后续开发和报告描述的唯一有效基线。
+Windows 环境使用 Qt 6.8.3、MinGW 13.1.0、Ninja Multi-Config 和 CMake 4.3.2，已完成 Debug 构建、3/3 CTest 与 \texttt{--smoke} 启动验证。2026 年 7 月 14 日，团队又在 WSL Ubuntu 24.04 的系统 Qt 6.4.2、GCC 13.3.0 和 CMake 3.28.3 环境下完成 Debug/Release 构建；两种配置的 3/3 CTest 均通过，并经 WSLg 实际启动 GUI。后续开发和报告均以 \texttt{mvvm} 分支为准。
 
 \begin{figure}[H]
   \centering
@@ -306,7 +306,7 @@ connect(&timer_, &QTimer::timeout, this, [this]() {
 });
 \end{lstlisting}
 
-旧 \texttt{GameWidget} 同样包含 \texttt{GameViewModel.h}，绘制时直接读取 \texttt{snapshot()}，鼠标事件又直接调用具体对象的方法。这样一来，View 不只是显示和提交请求，而是知道 ViewModel 的类名、接口、数据来源和刷新信号：
+旧 \texttt{GameWidget} 同样包含 \texttt{GameViewModel.h}，绘制时直接读取 \texttt{snapshot()}，鼠标事件又直接调用具体对象的方法。View 因而同时知道 ViewModel 的类名、接口、数据来源和刷新信号：
 
 \begin{lstlisting}[language=C++,basicstyle=\ttfamily\footnotesize,caption={旧 \texttt{GameWidget} 直接读写具体 ViewModel（节选）}]
 connect(viewModel_, &GameViewModel::snapshotChanged,
@@ -348,11 +348,11 @@ if (paused_) {
   \end{tabularx}
 \end{table}
 
-这些问题不能简单理解为“智能体写错了某一行”。更准确的原因是团队给出的任务范围过大，又缺少可执行的架构验收清单；智能体能够快速补齐功能和类型，却会沿已有依赖继续扩张。旧版 \texttt{GameModel.cpp} 达 2078 行、\texttt{GameWidget.cpp} 达 587 行，就是“功能先铺开、边界后检查”的直接结果。此时再要求智能体局部修改某个接口，通常会同时触及 View、ViewModel、Model、快照和测试，生成速度反而放大了返工范围。
+问题不在于某一行代码写错，而在于早期任务范围过大，且没有可执行的架构验收清单。智能体能很快补齐功能和类型，也会顺着已有依赖继续添加内容。旧版 \texttt{GameModel.cpp} 有 2078 行，\texttt{GameWidget.cpp} 有 587 行，反映出功能先增加、边界后检查的开发顺序。此时即使只改一个接口，也往往要同时调整 View、ViewModel、Model、快照和测试，返工范围随之扩大。
 
 \subsubsection{新建基线而不是继续局部修补}
 
-团队没有直接在旧类上继续重命名或抽取方法，而是新建并行重构分支验证依赖方向，再建立当前 \texttt{mvvm} 基线。\texttt{dev} 与 \texttt{mvvm} 的代码差异为 25 个文件、880 行新增和 4567 行删除；其中 \texttt{GameModel.cpp} 从 2078 行收缩到 204 行。该数据不是以“代码越少越好”为目标，而是说明团队主动删除暂时无法在两周内稳定维护的内容，只保留移动、瞄准、射击、暂停和重开这一条可验证的纵向闭环。
+团队没有继续在旧类上重命名或抽取方法，而是另建并行重构分支，先确认依赖方向，再形成当前 \texttt{mvvm} 基线。\texttt{dev} 与 \texttt{mvvm} 相差 25 个文件，新增 880 行、删除 4567 行；\texttt{GameModel.cpp} 也从 2078 行缩至 204 行。删去的主要是两周内难以稳定维护的内容，保留下来的移动、瞄准、射击、暂停和重开能够组成一条可验证的流程。
 
 重构按以下顺序完成：
 
@@ -367,9 +367,11 @@ if (paused_) {
 
 重构后的依赖为 \texttt{View -> ViewBindings/common}、\texttt{ViewModel -> Model}、\texttt{App -> View + ViewModel + Model}。App 虽然同时看见各层，但只建立连接，不在连接 lambda 中转换数据或编写规则。各对象采用明确的拥有/借用关系：窗口先销毁，随后销毁投影 ViewModel、会话 ViewModel，最后销毁 Model，Qt 连接随对象生命周期自动断开。
 
-\subsubsection{通信机制与跨平台验证}
+\subsubsection{三类绑定机制与跨平台验证}
 
-框架重写后仍经历了数轮通信方案调整。团队曾尝试自定义属性 ID、通知 cookie 和回调列表，但这与 Qt 自带的对象生命周期和 signal/slot 形成两套机制。最终保留稳定的只读属性指针作为属性绑定，命令和通知统一使用具名 Qt signal/slot；\texttt{QSignalSpy} 则直接验证通知是否到达。这一过程说明，新增抽象只有在减少真实复杂度时才值得保留，不能因为智能体容易生成辅助类型就默认接受。
+框架重写后仍经历了数轮通信方案调整。团队曾尝试自定义属性 ID、通知 cookie 和回调列表，但这与 Qt 自带的对象生命周期和 signal/slot 形成两套机制。属性绑定的首个实现还曾把 \texttt{GameSnapshot}、\texttt{QSizeF} 和 \texttt{QString} 等属性以 \texttt{const \&} 传入窗口。引用看似避免复制，却不能表达“窗口只借用属性、不会取得或延长其所有权”的边界；一旦 ViewModel 刷新或替换属性对象，窗口中保存的引用也更难检查其是否仍然有效。因此改为在 \texttt{view/ViewBindings.h} 中声明只读指针别名，\texttt{MainWindow} 和 \texttt{GameWidget} 保存空值可表示的借用指针，App 在对象创建完成后注入，View 只在刷新和绘制时解引用。这样属性的所有者仍是 ViewModel，窗口不复制领域快照，也不依赖具体 ViewModel 类型；对象销毁顺序则由 App 保证为先销毁窗口、后销毁 ViewModel。
+
+命令绑定也做过调整。早期把通用命令接口以及暂停、重开、输入等具体命令放在 \texttt{common/}，让本应保存共享数据的公共层承担了 View 的交互细节。重构后删除该公共命令层：View 处理键盘、鼠标事件后，通过 \texttt{playerInputRequested}、\texttt{pauseRequested} 和 \texttt{restartRequested} 等具名 signal 发出交互请求；App 再把这些 signal 连接到会话 ViewModel 的对应 slot。命令发起和原始输入状态留在 \texttt{view/}，命令执行及领域协调留在 ViewModel，\texttt{common/} 只保留 \texttt{PlayerInput}、快照等跨层数据类型。现在属性使用稳定的只读指针，命令和通知统一使用具名 Qt signal/slot；\texttt{QSignalSpy} 用于验证通知是否到达。
 
 跨平台方面，Windows 机器曾同时存在 Anaconda Qt 与官方 Qt，容易让 CMake 找到 ABI 不匹配的库；团队使用 \texttt{CMAKE\_PREFIX\_PATH} 指向 Qt 6.8.3 和配套 MinGW 13.1.0，并在必要时用 \texttt{CMAKE\_IGNORE\_PREFIX\_PATH} 排除 Anaconda。WSL 则通过 \texttt{qmake6 -query} 确认系统 Qt 6.4.2 的 CMake 入口为 \path{/usr/lib/x86_64-linux-gnu/cmake/Qt6}。构建文件不写死任何成员路径，机器差异只进入环境文档和本地命令；Debug/Release 与 3 个 CTest 目标均在 WSL 重新验证。
 
@@ -377,9 +379,9 @@ if (paused_) {
 
 Git 历史用于展示本项目的并行分支、主题提交、同步与集成过程，不用于把提交作者机械映射为 A/B/C 分工。分工是团队协商确定的主责边界，实际联调中一个提交可能同时修改 Model、ViewModel、View 和 App。仓库曾创建 \texttt{memberA}、\texttt{memberB}、\texttt{wlh} 等个人或功能分支，并出现 Pull Request \#1 至 \#6 的合并记录；7 月 9 日还存在两次 \texttt{dev} 同步合并。教师反馈后，团队把维护重点转移到 \texttt{mvvm} 分支，该分支从 7 月 11 日起连续提交框架、文档、命令、通知和传参调整，并通过提交 \texttt{1ca99ac} 完成一次远程修改同步。本报告将 \texttt{d918cc0} 固定为中期代码验收基线；其后的 \texttt{mid-term} 分支提交仅用于整理报告、验证材料和构建忽略规则，不纳入中期功能统计。
 
-从提交图可以看到，团队通过分支提交、拉取同步和合并保留不同阶段的修改。图中的并行重构分支先形成了 MVVM 框架实现及说明，提交 \texttt{b45ab55}、\texttt{06a9052} 和 \texttt{a7e038f} 提供了后续架构讨论与文档调整的参考；团队随后在当前 \texttt{mvvm} 基线上结合教师反馈和课件要求继续整理 \path{docs/mvvm-architecture.md}，并以该分支的实际实现为最终验收对象。代码与文档采用不同主题的小提交，例如“最小 MVVM 框架”“修改命令与通知细节”“统一通信机制”，便于定位某次调整影响了哪一层。集成后使用统一的 CMake、CTest 和 GUI 烟测验证结果。
+提交图保留了各阶段的分支、同步和合并记录。并行重构分支先完成 MVVM 框架及其说明，\texttt{b45ab55}、\texttt{06a9052} 和 \texttt{a7e038f} 三次提交随后成为架构讨论和文档调整的参考。团队再根据教师反馈和课件要求，在 \texttt{mvvm} 基线上整理 \path{docs/mvvm-architecture.md}，并以该分支的实际代码作为验收对象。代码和文档按主题拆分提交，例如“最小 MVVM 框架”“修改命令与通知细节”“统一通信机制”，因此可以追踪每次调整涉及的层次。集成后统一运行 CMake、CTest 和 GUI 烟测。
 
-协作中暴露出的主要问题是早期分支目标过大、公共接口变化较频繁，合并后很难继续优化架构。转到 \texttt{mvvm} 后，团队吸收并行重构分支的框架说明，用 \path{docs/mvvm-architecture.md} 统一依赖方向和三种绑定规则，并明确 \texttt{mvvm} 为唯一维护基线。下一阶段仍需加强 PR 描述和评审记录，在修改公共契约前先说明影响范围，同时保持每次提交只解决一个主题。
+早期分支目标过大，公共接口又频繁变化，合并后很难继续调整架构。转到 \texttt{mvvm} 后，团队将并行重构分支中的框架说明整理到 \path{docs/mvvm-architecture.md}，明确依赖方向和三种绑定规则，并只维护这一基线。下一阶段需要补充 PR 描述和评审记录；修改公共接口前先写明影响范围，每次提交只处理一个主题。
 
 \begin{figure}[H]
   \centering
@@ -389,39 +391,39 @@ Git 历史用于展示本项目的并行分支、主题提交、同步与集成�
 
 \section{智能体的使用}
 
-项目中使用智能体辅助读取课件与仓库文档、生成框架初稿、补充测试、检查依赖方向和整理开发日志。它在快速建立 CMake 目标、补齐类声明、生成重复绘制代码和列出验证步骤方面效率较高，但输出速度不能代替需求收缩、架构决策和人工评审。
+项目中使用智能体辅助阅读课件和仓库文档、生成框架初稿、补充测试、检查依赖方向和整理开发日志。它能较快建立 CMake 目标、补齐类声明、生成重复的绘制代码和列出验证步骤；需求取舍、架构决策和代码评审仍由团队完成。
 
-早期使用方式的主要问题不是某段代码存在明显语法错误，而是提示同时要求双人、生存、Boss、终局、地形、成长和 GUI 表现，且没有规定对象由谁创建、输入状态属于哪层、通知必须经过哪些对象。智能体会优先让功能“能够运行”：把 ViewModel 放进窗口最容易获得生命周期，把定时器放进窗口最容易推进游戏，把 ViewModel 指针交给 Widget 最容易同时完成绘制和输入。每个局部选择都能工作，组合后却形成 \texttt{MainWindow -> GameViewModel -> GameModel} 和 \texttt{GameWidget -> GameViewModel} 的刚性依赖。随后继续要求新功能时，智能体又自然地向已有 \texttt{GameModel}、\texttt{GameSnapshot} 和 \texttt{GameWidget} 追加字段与分支，最终导致大文件和跨层联动。
+早期提示同时要求双人、生存、Boss、终局、地形、成长和 GUI 表现，却没有规定对象由谁创建、输入状态属于哪层、通知经过哪些对象。为了尽快让程序运行，智能体把 ViewModel 放进窗口以处理生命周期，把定时器放进窗口以推进游戏，又把 ViewModel 指针交给 Widget 以同时完成绘制和输入。这些局部选择单独看都能工作，组合后却形成 \texttt{MainWindow -> GameViewModel -> GameModel} 和 \texttt{GameWidget -> GameViewModel} 的刚性依赖。后续加入功能时，字段和分支继续累积到 \texttt{GameModel}、\texttt{GameSnapshot} 和 \texttt{GameWidget} 中，文件越来越大，改动也更容易跨层。
 
-第二个问题是“生成一个机制”比“证明机制必要”更容易。框架调整过程中先后出现过回调、属性 ID、通知 cookie 和 signal/slot；如果缺少统一规则，智能体会为当前任务增加一套局部可用的接口，却不会自动删除上一套机制。团队因此将课件中的三种绑定写成可检查条目：View 禁止包含具体 ViewModel 头文件，原始键鼠状态留在 View，领域阶段留在 Model，App 只装配，属性只读，命令与通知使用 Qt signal/slot。之后的生成任务都必须先满足这些禁止项。
+框架调整中还出现过另一类问题：添加一套机制很容易，判断旧机制能否删除却常被忽略。项目先后出现过回调、属性 ID、通知 cookie 和 signal/slot。缺少统一规则时，智能体会为当前任务再加一个局部接口，却不会主动清理上一套机制。团队后来把课件中的三种绑定写成检查项：View 不包含具体 ViewModel 头文件，原始键鼠状态留在 View，领域阶段留在 Model，App 只负责装配，属性保持只读，命令和通知使用 Qt signal/slot。后续生成任务先检查这些要求。
 
-第三个问题是生成式修改容易掩盖范围。一次提示可能同时改动二十多个文件，虽然编译通过，但评审者难以判断变化来自规则需求、架构调整还是机械同步。团队在重构中改为“小任务提示 + 主题提交 + 自动回归”：先只移动循环所有权，再只切断 View 头文件依赖，再统一命令，最后统一通知；每步都检查 CMake 构建、Model 测试、ViewModel 信号测试和 GUI smoke。并行重构分支用于探索，当前 \texttt{mvvm} 分支作为唯一验收事实来源，避免把探索代码直接当成最终设计。
+生成式修改还会掩盖实际影响范围。一次提示可能改动二十多个文件，即使能够编译，也很难分清哪些改动来自规则需求，哪些只是架构调整或机械同步。重构时，团队改用“小任务提示、主题提交、自动回归”的节奏：先移动循环所有权，再切断 View 的头文件依赖，之后统一命令和通知。每一步都运行 CMake 构建、Model 测试、ViewModel 信号测试和 GUI smoke。并行重构分支只用于探索，\texttt{mvvm} 分支才作为验收依据。
 
-这次复盘形成了四项使用原则：第一，提示中同时写明允许修改的文件和禁止依赖；第二，要求智能体先引用现有代码证据再提出重构；第三，不接受只靠“能运行”证明架构正确，必须补依赖检查和测试；第四，生成后由成员解释每个对象的所有权、状态来源和通知路径。智能体适合执行受约束的局部任务，也适合帮助搜索旧代码和生成对照材料，但不应在缺少明确验收规则时自行决定整体功能范围或架构。
+这次复盘后，团队在提示中同时写明可修改的文件和禁止依赖，要求智能体先引用现有代码再提出重构建议。“能运行”不再作为架构正确的依据，还要补充依赖检查和测试。生成完成后，由成员说明对象所有权、状态来源和通知路径。智能体适合处理边界明确的局部任务，也适合搜索旧代码和生成对照材料；在没有验收规则时，不让它自行决定整体功能范围或架构。
 
 \section{总体心得与个人感悟}
 
 \subsection{总体心得}
 
-本阶段最重要的经验是先把结构做小、做清楚，再扩展功能。内容数量不能替代工程质量；当 View、ViewModel、Model 的职责和绑定不明确时，新增功能只会扩大修改范围。当前 \texttt{mvvm} 版本通过中期验收，说明一个功能较少但依赖清晰、可构建、可测试的基线更适合继续迭代。多人协作也不能只依靠分工表，还需要分支、主题提交、合并记录、稳定文档和自动化验证共同支撑。
+本阶段最直接的经验是，先把结构缩小并理清责任，再增加功能。View、ViewModel 和 Model 的职责、绑定方式尚未确定时，继续加内容只会扩大修改范围。\texttt{mvvm} 版本虽然功能较少，但依赖明确、可以构建和测试，因而更适合作为后续迭代的起点。多人协作除了分工表，还离不开分支、主题提交、合并记录、架构文档和自动化验证。
 
-\subsection{成员 A：Model 与规则}
+\subsection{成员 A.吕鸣扬：Model 与规则}
 
-通过负责 Model 与规则，我认识到规则层首先要保持独立和可测试。即使当前只包含移动、边界、射击与暂停，也应明确输入、状态更新和快照同步的职责。后续增加新规则时，需要先写清状态变化和测试条件，再通过 ViewModel 对外暴露，避免为了界面效果把规则写入 View。
+负责 Model 与规则后，我更清楚地认识到规则层必须保持独立并能够测试。即使目前只有移动、边界、射击与暂停，也需要分清输入、状态更新和快照同步的责任。以后增加规则时，应先写明状态变化和测试条件，再通过 ViewModel 对外暴露，避免为了界面效果把规则写进 View。
 
-\subsection{成员 B：ViewModel 与界面}
+\subsection{成员 B.吴联闳：ViewModel 与界面}
 
-通过负责 ViewModel 与界面，我认识到界面能运行并不代表绑定合理。View 应只保存局部输入状态、读取属性和发出请求，ViewModel 则协调 Model 并提供显示数据，不能变成第二个规则层。多次调整通知方式也说明，统一使用可读、可测试的 Qt signal/slot 比维护多套自定义机制更可靠。
+负责 ViewModel 与界面后，我认识到界面可以运行并不代表绑定方式合理。View 应保存局部输入状态、读取属性并发出请求；ViewModel 协调 Model、提供显示数据，不能再承担一套规则。通知方式几经调整后，团队最终统一使用可读、可测试的 Qt signal/slot，维护成本低于多套自定义机制。
 
-\subsection{成员 C：工程集成与内容}
+\subsection{成员 C.赵梦磊：工程集成与内容}
 
-通过负责工程集成与内容，我认识到 CMake、对象装配、Git 分支和文档不是开发末尾的附属工作。对象创建顺序、绑定位置、Qt 工具链和合并流程都会影响程序是否可维护。后续应在每次集成时同步记录构建结果和分支状态，并保证架构文档先于大范围代码生成更新。
+负责工程集成与内容后，我认识到 CMake、对象装配、Git 分支和文档不能等到开发末尾再处理。对象创建顺序、绑定位置、Qt 工具链和合并流程都会影响后续维护。每次集成时应记录构建结果和分支状态；大范围改代码前，先更新架构文档。
 
 \section{后续计划与风险}
 
-下一阶段只在当前 \texttt{mvvm} 分支上继续扩展。团队将先增加一种敌人、碰撞、生命值和失败/重开流程，再加入计时、成长和 Boss 阶段，最后根据剩余时间接入本地双人与反转终局。每一项都按“Model 规则与测试、ViewModel 属性/命令/通知、View 展示、App 绑定”纵向完成；旧 \texttt{dev} 分支只保留为历史记录，不直接复制其中耦合较重的实现。
+下一阶段只在 \texttt{mvvm} 分支上扩展。团队先增加一种敌人、碰撞、生命值和失败/重开流程，再加入计时、成长和 Boss 阶段；时间允许时再接入本地双人与反转终局。每项功能都依次完成 Model 规则与测试、ViewModel 属性/命令/通知、View 展示和 App 绑定。旧 \texttt{dev} 分支仅作为历史记录，不直接复制其中耦合较重的实现。
 
-当前主要风险包括功能扩展再次破坏 MVVM 边界、智能体生成范围失控、Windows 与 WSL 使用的 Qt 小版本和编译器不同，以及后续正式素材授权记录仍需补齐。团队将以严格文档约束、小任务提示、主题分支、代码评审和自动化回归控制风险；若时间不足，优先保证单人完整闭环和当前架构质量。
+当前风险包括：功能扩展再次破坏 MVVM 边界，智能体一次改动范围过大，Windows 与 WSL 的 Qt 小版本和编译器不同，以及正式素材的授权记录尚未补齐。团队会通过架构文档、小任务提示、主题分支、代码评审和自动化回归控制这些风险。时间不足时，优先保证单人完整流程和现有架构质量。
 
 \clearpage
 \appendix
