@@ -82,6 +82,58 @@ void testPauseStopsTickProgress()
     require(model.snapshot().hud.elapsedSeconds > 0.0F, "resumed model should advance elapsed time again");
 }
 
+void testEnemySpawnsOverTime()
+{
+    GameConfig config {};
+    config.initialEnemySpawnDelay = 0.1F;
+    config.minimumEnemySpawnInterval = 1.0F;
+
+    GameModel model(config);
+    model.tick(0.11F);
+
+    require(model.snapshot().enemies.size() == 1, "an enemy should spawn after the configured delay");
+    require(model.snapshot().hud.enemyCount == 1, "HUD should report spawned enemies");
+}
+
+void testProjectileDefeatsEnemy()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.enemyRadius = 8.0F;
+    config.chaserHealth = 1;
+    config.chaserMoveSpeed = 0.0F;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 5.0F;
+    config.projectileSpeed = 100.0F;
+
+    GameModel model(config);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    model.tick(0.05F);
+
+    require(model.snapshot().enemies.empty(), "a player projectile should remove an enemy when its health reaches zero");
+    require(model.snapshot().hud.defeatedEnemyCount == 1, "HUD should count defeated enemies");
+}
+
+void testContactDamageCanDefeatPlayer()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.enemyRadius = 8.0F;
+    config.chaserMoveSpeed = 110.0F;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 5.0F;
+    config.playerMaxHealth = 1;
+    config.contactDamage = 1;
+
+    GameModel model(config);
+    model.tick(0.1F);
+
+    require(!model.snapshot().players.front().alive, "contact damage should reduce the player to zero health");
+    require(model.phase() == shooter::GamePhase::defeated, "zero player health should enter the defeated phase");
+}
+
 }  // namespace
 
 int main()
@@ -94,6 +146,9 @@ int main()
         {"p2_projectile_spawns_when_firing", testProjectileSpawnsWhenFiring},
         {"projectile_expires_after_lifetime", testProjectileExpiresAfterLifetime},
         {"pause_stops_tick_progress", testPauseStopsTickProgress},
+        {"enemy_spawns_over_time", testEnemySpawnsOverTime},
+        {"projectile_defeats_enemy", testProjectileDefeatsEnemy},
+        {"contact_damage_can_defeat_player", testContactDamageCanDefeatPlayer},
     };
 
     int passed = 0;

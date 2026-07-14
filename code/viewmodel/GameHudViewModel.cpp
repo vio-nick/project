@@ -50,10 +50,14 @@ void GameHudViewModel::refreshFromSession()
 
     const HudSnapshot* hud = sessionViewModel_->hud();
     const bool newPaused = hud->phase == GamePhase::paused;
-    const QString newStatusMessage = QString("%1P2: Arrows Move | Mouse Aim | Left Click Shoot | P Pause | R Restart | Time: %2 | Projectiles: %3")
-        .arg(newPaused ? "Paused | " : "")
+    const QString phasePrefix = hud->phase == GamePhase::defeated ? "Defeated | " : (newPaused ? "Paused | " : "");
+    const QString newStatusMessage = QString("%1P2: Arrows Move | Mouse Aim | Left Click Shoot | P Pause | R Restart | HP: %2/%3 | Time: %4 | Enemies: %5 | Defeated: %6")
+        .arg(phasePrefix)
+        .arg(hud->playerHealth)
+        .arg(hud->playerMaxHealth)
         .arg(hud->elapsedSeconds, 0, 'f', 1)
-        .arg(hud->projectileCount);
+        .arg(hud->enemyCount)
+        .arg(hud->defeatedEnemyCount);
 
     if (paused_ != newPaused) {
         paused_ = newPaused;

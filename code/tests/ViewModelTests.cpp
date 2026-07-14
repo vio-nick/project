@@ -13,6 +13,7 @@ private slots:
     void pauseStopsTickProgress();
     void restartResetsSceneState();
     void mouseAimControlsProjectileDirection();
+    void enemySpawnUpdatesSceneSnapshot();
 };
 
 void SessionViewModelTests::movesP2ThroughCommands()
@@ -89,6 +90,18 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
 
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());
     QVERIFY(sceneViewModel.scene()->projectiles.front().velocity.y < 0.0F);
+}
+
+void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
+{
+    shooter::GameModel model {};
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+
+    sessionViewModel.advanceFrame(1.0F);
+
+    QVERIFY(!sceneViewModel.scene()->enemies.empty());
+    QCOMPARE(sceneViewModel.scene()->hud.enemyCount, 1);
 }
 
 QTEST_MAIN(SessionViewModelTests)

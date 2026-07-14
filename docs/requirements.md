@@ -14,6 +14,10 @@
 
 其余双人协作、敌人、Boss、成长和反转终局相关内容目前保留在需求目标层，不再作为当前代码基线的一部分；后续如需恢复或扩展，应在新的 MVVM 框架上逐步加回，而不是重新回到原先耦合较高的实现方式。
 
+### 2026-07-14 baseline update
+
+This update supersedes the baseline list above. The current implementation includes a single-player combat loop: player and enemy projectiles, chaser and ranged enemies, time-scaled spawning, collision damage, player/enemy health, a defeated state, restart, combat HUD values, and snapshot-driven rendering. Co-op, upgrades, Boss, and the reversal finale remain pending.
+
 ## 1. 项目定位
 
 - 暂定类型：俯视角单场景时间生存射击 GUI 游戏，预期支持本地双人与 Boss 战后的非对称反转终局。

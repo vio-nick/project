@@ -11,12 +11,23 @@ struct PlayerSnapshot {
     Vec2 position {};
     Vec2 aimDirection {1.0F, 0.0F};
     float radius {12.0F};
+    int health {1};
+    int maxHealth {1};
     bool alive {true};
+};
+
+struct EnemySnapshot {
+    int id {0};
+    EnemyType type {EnemyType::chaser};
+    Vec2 position {};
+    float radius {12.0F};
+    int health {1};
+    int maxHealth {1};
 };
 
 struct ProjectileSnapshot {
     int id {0};
-    PlayerId owner {PlayerId::two};
+    ProjectileFaction faction {ProjectileFaction::player};
     Vec2 position {};
     Vec2 velocity {};
     float radius {4.0F};
@@ -27,10 +38,15 @@ struct HudSnapshot {
     GamePhase phase {GamePhase::playing};
     float elapsedSeconds {0.0F};
     int projectileCount {0};
+    int enemyCount {0};
+    int defeatedEnemyCount {0};
+    int playerHealth {1};
+    int playerMaxHealth {1};
 };
 
 struct GameSnapshot {
     std::vector<PlayerSnapshot> players {};
+    std::vector<EnemySnapshot> enemies {};
     std::vector<ProjectileSnapshot> projectiles {};
     HudSnapshot hud {};
 };

@@ -28,6 +28,22 @@ QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
     return QRectF(topLeft, scaledSize);
 }
 
+void drawHealthBar(QPainter& painter, const QPointF& center, float radius, int health, int maxHealth)
+{
+    if (maxHealth <= 0) {
+        return;
+    }
+
+    const qreal width = radius * 2.0;
+    const QRectF bounds(center.x() - radius, center.y() - radius - 9.0, width, 4.0);
+    const qreal ratio = std::clamp(static_cast<qreal>(health) / maxHealth, 0.0, 1.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(52, 35, 40));
+    painter.drawRect(bounds);
+    painter.setBrush(QColor(86, 218, 122));
+    painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
+}
+
 }  // namespace
 
 GameWidget::GameWidget(QWidget* parent)
@@ -121,10 +137,18 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(QRectF(0.0, 0.0, arenaSize->width(), arenaSize->height()).adjusted(6.0, 6.0, -6.0, -6.0));
 
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(148, 196, 255));
     for (const ProjectileSnapshot& projectile : scene->projectiles) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(projectile.faction == ProjectileFaction::player ? QColor(148, 196, 255) : QColor(255, 114, 98));
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
+    }
+
+    for (const EnemySnapshot& enemy : scene->enemies) {
+        const QColor color = enemy.type == EnemyType::chaser ? QColor(225, 133, 83) : QColor(191, 109, 225);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        drawHealthBar(painter, QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.health, enemy.maxHealth);
     }
 
     for (const PlayerSnapshot& player : scene->players) {
@@ -138,6 +162,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
             player.position.y + player.aimDirection.y * 42.0F);
         painter.drawLine(start, end);
         painter.setPen(Qt::NoPen);
+        drawHealthBar(painter, start, player.radius, player.health, player.maxHealth);
     }
 
     painter.restore();

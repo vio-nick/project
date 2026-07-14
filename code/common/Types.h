@@ -59,6 +59,17 @@ enum class PlayerId {
 enum class GamePhase {
     playing,
     paused,
+    defeated,
+};
+
+enum class EnemyType {
+    chaser,
+    ranged,
+};
+
+enum class ProjectileFaction {
+    player,
+    enemy,
 };
 
 struct PlayerInput {

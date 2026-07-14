@@ -42,12 +42,14 @@ private:
         float radius {0.0F};
         float moveSpeed {0.0F};
         float fireCooldownRemaining {0.0F};
+        int health {0};
+        int maxHealth {0};
         bool alive {true};
     };
 
     struct Projectile {
         int id {0};
-        PlayerId owner {PlayerId::two};
+        ProjectileFaction faction {ProjectileFaction::player};
         Vec2 position {};
         Vec2 velocity {};
         float radius {0.0F};
@@ -56,9 +58,27 @@ private:
         bool alive {true};
     };
 
+    struct Enemy {
+        int id {0};
+        EnemyType type {EnemyType::chaser};
+        Vec2 position {};
+        float radius {0.0F};
+        float moveSpeed {0.0F};
+        int health {0};
+        int maxHealth {0};
+        float contactCooldownRemaining {0.0F};
+        float fireCooldownRemaining {0.0F};
+        bool alive {true};
+    };
+
     void updatePlayer(float deltaSeconds);
+    void updateSpawning(float deltaSeconds);
+    void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
     void spawnProjectile();
+    void spawnEnemy();
+    void spawnEnemyProjectile(const Enemy& enemy);
+    void resolveCollisions();
     void syncSnapshot();
     void notifyObservers();
 
@@ -66,8 +86,13 @@ private:
     GamePhase phase_ {GamePhase::playing};
     float elapsedSeconds_ {0.0F};
     int nextProjectileId_ {1};
+    int nextEnemyId_ {1};
+    int spawnSequence_ {0};
+    int defeatedEnemyCount_ {0};
+    float enemySpawnCooldownRemaining_ {0.0F};
     PlayerInput input_ {};
     Player player_ {};
+    std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
     std::vector<GameModelObserver*> observers_ {};
     GameSnapshot snapshot_ {};

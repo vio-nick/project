@@ -2,7 +2,28 @@
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
-## 2026-07-11
+
+
+## 2026-07-14
+
+### Core combat loop restored
+
+#### Completed
+
+- Restored model-owned chaser/ranged enemies, time-scaled spawning, enemy/player projectiles, contact damage, player health, and the defeated phase.
+- Extended snapshots for enemy state, projectile faction, health, and combat HUD values; the existing Model -> ViewModel -> View notification chain remains unchanged.
+- Added model tests for spawning, projectile kills, and defeat by contact damage, plus a ViewModel snapshot-notification test.
+
+#### Verification
+
+- `cmake --build build-dev-current --config Debug` completed successfully.
+- `cmake --build build-dev-current --config Release` completed successfully.
+- With the Qt/MinGW runtime directories available on `PATH`, `ctest --test-dir build-dev-current -C Debug --output-on-failure` reported `3/3 tests passed`.
+- The same Release test command also reported `3/3 tests passed`.
+
+#### Known limits
+
+- This is the single-player core combat loop. Experience/upgrades, Boss, local co-op, and the reversal finale are still pending and must continue to extend the Model and ViewModel layers rather than adding rules to View.
 
 ## 2026-07-13
 
