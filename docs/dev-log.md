@@ -2,6 +2,29 @@
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
+## 2026-07-14
+
+### WSL Qt 6 构建、测试与报告截图
+
+#### 已完成
+
+- 确认当前 WSL 使用 Ubuntu 系统 Qt 6.4.2，而不是其他成员日志中的 Windows Qt 路径；Qt 安装前缀为 `/usr`，CMake 包入口为 `/usr/lib/x86_64-linux-gnu/cmake/Qt6`。
+- 使用 `Ninja Multi-Config` 重新配置 `build-systemqt`，完成 Debug 和 Release 全目标构建。
+- 在两种配置下分别执行 3 个 CTest 目标，并通过 WSLg 实际启动 Debug GUI smoke。
+- 为中期报告补充游戏运行界面、WSL CTest 结果和 Git 历史图片，替换原截图占位框。
+- 澄清报告中的协商分工与 Git 历史用途：分工描述主责边界，提交图只展示并行分支、主题提交和集成过程；同时补充 `refactor/mvvm-decoupled` 对当前架构说明的来源贡献。
+
+#### 验证
+
+- WSL Ubuntu 24.04、GCC 13.3.0、Qt 6.4.2、CMake 3.28.3：Debug/Release 构建成功。
+- Debug：`3/3` CTest 通过，总耗时 `0.40 s`。
+- Release：`3/3` CTest 通过，总耗时 `0.27 s`。
+- `build-systemqt/code/Debug/survival_view_demo --smoke` 通过 WSLg 启动并正常退出。
+
+#### 已知限制
+
+- WSLg 启动时 Mesa 输出 EGL/Zink 硬件设备探测警告，但 Qt 窗口仍能渲染，进程正常返回成功；当前画面较简单，尚未依赖 GPU 加速特性。
+
 ## 2026-07-11
 
 ## 2026-07-13

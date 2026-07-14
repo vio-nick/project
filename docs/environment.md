@@ -193,11 +193,13 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-Current status as of 2026-07-11:
+Current status as of 2026-07-14:
 
 - Base Linux/WSL C++ tooling is configured for user `uroncha`.
 - The repository's Windows + Qt 6 path has been verified with actual build/test/run commands.
-- Linux / WSL Qt 6 GUI validation still needs an explicit team run record before final delivery.
+- WSL Ubuntu 24.04 has system Qt 6.4.2 installed under `/usr`; its CMake package entry is `/usr/lib/x86_64-linux-gnu/cmake/Qt6`.
+- WSL Debug and Release builds both succeed, Debug and Release each pass `3/3` CTest targets, and the Debug GUI smoke target has been launched through WSLg.
+- WSLg currently prints Mesa EGL/Zink device-probing warnings during GUI startup, but the Qt window renders and the smoke process exits successfully.
 
 ## Windows And Linux Coverage
 

@@ -10,6 +10,21 @@ compile_commands.json
 # vcpkg local state
 vcpkg_installed/
 
+# LaTeX report build intermediates
+docs/report/*.aux
+docs/report/*.bbl
+docs/report/*.bcf
+docs/report/*.blg
+docs/report/*.fdb_latexmk
+docs/report/*.fls
+docs/report/*.lof
+docs/report/*.log
+docs/report/*.lot
+docs/report/*.out
+docs/report/*.run.xml
+docs/report/*.synctex.gz
+docs/report/*.toc
+
 # IDE/editor metadata
 .vscode/
 .idea/

@@ -152,7 +152,7 @@ cmake -S . -B build -G "Ninja Multi-Config"
 cmake --build build --config Debug
 ```
 
-但截至 2026-07-11，本项目当前版本只完成了 Windows + Qt 6 的实机编译运行验证；Linux / WSL 侧基础 C++/CMake 工具已配置，Qt 6 GUI 运行流程仍需组内补一轮实测记录。
+截至 2026-07-14，本项目已完成 Windows + Qt 6 与 WSL + Qt 6 两套验证。当前 WSL 使用 Ubuntu 系统 Qt 6.4.2（CMake 包入口为 `/usr/lib/x86_64-linux-gnu/cmake/Qt6`），Debug/Release 均构建成功，两种配置下均通过 `3/3` CTest，Debug GUI smoke 也已通过 WSLg 实际启动并正常退出。
 
 ## Windows/Linux 覆盖策略
 

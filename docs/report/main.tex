@@ -1,0 +1,356 @@
+% !TeX program = xelatex
+\PassOptionsToPackage{quiet}{fontspec}
+\documentclass[12pt,a4paper,UTF8]{ctexart}
+
+% 版式基于实验报告模板整理，样式文件已收归报告目录，避免依赖模板副本。
+\usepackage{thesis}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{float}
+\graphicspath{{./figures/}}
+
+% -------------------- 报告信息 --------------------
+\newcommand{\reportTitle}{C++ GUI 生存射击游戏项目中期报告}
+\newcommand{\projectName}{俯视角生存射击游戏}
+\newcommand{\courseName}{C++ 项目管理及工程实践}
+\newcommand{\schoolName}{计算机学院}
+
+% 将以下占位内容替换为三位成员的真实姓名、学号和学院。
+\newcommand{\memberAName}{吕鸣扬}
+\newcommand{\memberAId}{学号待填写}
+\newcommand{\memberBName}{吴联闳}
+\newcommand{\memberBId}{学号待填写}
+\newcommand{\memberCName}{赵梦磊}
+\newcommand{\memberCId}{学号待填写}
+\newcommand{\reportDate}{2026 年 7 月 14 日}
+
+% -------------------- 版式设置 --------------------
+\ctexset{
+  section={format={\Large\bfseries\raggedright}},
+  subsection={format={\large\bfseries\raggedright}}
+}
+\setstretch{1.35}
+\setlength{\parskip}{0.35em}
+\setlist[itemize]{leftmargin=2em,itemsep=0.2em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=2em,itemsep=0.2em,topsep=0.3em}
+\hypersetup{
+  hidelinks,
+  pdftitle={C++ GUI 生存射击游戏项目中期报告},
+  pdfauthor={吕鸣扬, 吴联闳, 赵梦磊}
+}
+\classname{\courseName}
+\makepagestyle{吕鸣扬、吴联闳、赵梦磊}{\printclassname}
+\cfoot{\thepage}
+\rfoot{}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\tabcolsep}{7pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% 基于实验报告模板的纵向封面，为三人项目扩展成员信息表。
+\newcommand{\projectcover}{%
+    \begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    \vspace*{-0.7cm}
+    \begin{minipage}{0.86\textwidth}
+      \centering
+      \raisebox{-0.5\height}{\includegraphics[width=0.32\linewidth]{zju_logo.png}}%
+      \hspace{0.4cm}%
+      \raisebox{-0.5\height}{\includegraphics[width=0.65\linewidth]{zju_char.png}}
+    \end{minipage}\par
+
+    \vspace{1.0cm}
+    {\heiti\LARGE\bfseries \courseName\par}
+    \vspace{0.25cm}
+    {\heiti\Huge\bfseries 项目中期报告\par}
+    \vspace{0.25cm}
+    {\kaishu\Large \projectName\par}
+    \vspace{0.65cm}
+
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{C{3.0cm}C{4.0cm}C{4.5cm}}
+      \toprule
+      \textbf{成员} & \textbf{姓名} & \textbf{学号} \\
+      \midrule
+      A & \memberAName & \memberAId \\
+      B & \memberBName & \memberBId \\
+      C & \memberCName & \memberCId \\
+      \bottomrule
+    \end{tabular}
+
+    \vspace{0.5cm}
+    \small
+    \begin{tabular}{rl}
+      \textbf{学院：} & \schoolName \\
+      \textbf{小组人数：} & 3 人 \\
+      \textbf{完成日期：} & \reportDate
+    \end{tabular}
+  \end{titlepage}
+}
+
+% 在尚未加入正式截图时保持图文版面稳定；后续可直接用 \includegraphics 替换方框。
+\newcommand{\screenshotplaceholder}[2]{%
+  \begin{figure}[H]
+    \centering
+    \fbox{%
+      \begin{minipage}[c][5.8cm][c]{0.82\textwidth}
+        \centering
+        \color{gray}\large #1
+      \end{minipage}%
+    }
+    \caption{#2}
+  \end{figure}
+}
+
+\begin{document}
+
+\projectcover
+
+\pagenumbering{Roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% -------------------- 正文 --------------------
+
+\section{项目概述与需求分析}
+
+\subsection{项目定位}
+
+本项目是一款受《Vampire Survivors》启发的俯视角单场景生存射击游戏。玩家需要在持续增强的敌人压力下移动、攻击并生存，通过掉落物或升级强化角色，最终进入 Boss 或终局阶段。课程项目周期较短，因此开发优先级是先完成一局可运行、可测试、可结束的核心循环，再增加内容和表现效果。
+
+完整版目标为本地双人同屏：前期两名玩家合作生存并击败 Boss，随后 P1 转化为终局 Boss，与 P2 进入短时 PvP 收尾战。若时间不足，交付顺序为“单人完整闭环、双人生存、Boss 后角色反转、技能与视觉细节”。项目不考虑联网、数据库、大型地图编辑器或复杂物理引擎。
+
+\subsection{核心功能需求}
+
+\begin{enumerate}
+  \item 提供可启动、可暂停、可重开并具有明确胜负条件的 GUI 游戏流程。
+  \item 支持玩家移动、瞄准与射击，并正确处理场景边界、碰撞、伤害和生命值。
+  \item 按时间生成并强化敌人，至少提供两种可区分的敌人行为。
+  \item 提供经验或掉落机制，以及至少一种局内成长方式。
+  \item 在生存阶段后进入 Boss 或最终阶段，形成完整的开始、战斗、成长和结算闭环。
+  \item 在基础闭环稳定后接入本地双人与 Boss 后反转终局。
+  \item 资源缺失时使用占位绘制或明确提示，避免程序直接崩溃。
+\end{enumerate}
+
+\subsection{非功能需求}
+
+项目应同时考虑 Windows 与 Linux/WSL，使用 CMake 管理构建，避免写入开发者个人路径。核心游戏规则放在不依赖具体窗口的可测试 Model 中；View 仅负责 Qt 窗口、输入和绘制；ViewModel 对 View 暴露只读快照、命令和状态变化通知。最终交付前应验证 Debug 与 Release 构建，并保留至少一个 Windows 环境和一个 Linux/WSL 环境的验证记录。
+
+\section{技术开发规划}
+
+\subsection{MVVM 架构}
+
+项目采用轻量 MVVM，并将程序入口和对象生命周期管理独立放在 App 层。各层职责如下：
+
+\begin{table}[H]
+  \centering
+  \caption{MVVM 各层职责与当前主要模块}
+  \begin{tabularx}{\textwidth}{C{2.4cm}YY}
+    \toprule
+    \textbf{层次} & \textbf{职责} & \textbf{主要模块或输出} \\
+    \midrule
+    Model & 保存游戏状态并执行领域规则，不依赖具体窗口；当前基线实现移动、边界、射击、暂停与重开 & \texttt{GameModel}、\texttt{GameConfig}、只读快照 \\
+    ViewModel & 将输入转成命令，向界面提供只读状态并发出变化通知 & \texttt{GameSessionViewModel}、\texttt{GameSceneViewModel}、\texttt{GameHudViewModel} \\
+    View & 处理窗口、键鼠事件、HUD 和画面绘制，不直接修改 Model & \texttt{MainWindow}、\texttt{GameWidget} \\
+    App & 创建各层对象，完成依赖注入、绑定、游戏循环与生命周期管理 & \texttt{GameApp}、\texttt{GameLoop} \\
+    Common & 保存跨层共享的小型类型和只读快照 & \texttt{Types}、\texttt{GameSnapshot} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+界面先把原始键鼠事件整理为玩家输入数据，再通过 Qt signal/slot 绑定交给会话 ViewModel，由其协调 \texttt{GameModel}。Model 更新领域状态和只读快照后发出变化通知；会话 ViewModel 同步场景与 HUD，场景/HUD 投影视图模型发出具名信号，View 的对应 slot 最后局部刷新。\texttt{GameApp} 只负责创建对象、注入属性指针和建立连接，不承载规则或显示转换。
+
+当前实现特别约束 \texttt{view/} 不包含具体 ViewModel 头文件，View 只持有 App 注入的只读属性地址，并通过绑定信号提交命令。这样的依赖方向既使 Model 规则可以脱离窗口测试，也把对象所有权和绑定生命周期集中在 App 层，降低三条开发线并行时的耦合。
+
+\subsection{迭代计划}
+
+\begin{table}[H]
+  \centering
+  \caption{两周开发阶段安排}
+  \begin{tabularx}{\textwidth}{C{2.3cm}YY}
+    \toprule
+    \textbf{阶段} & \textbf{主要任务} & \textbf{验收结果} \\
+    \midrule
+    工程与架构 & 配置 CMake、Qt 6 与目录结构，建立最小 MVVM 闭环 & 程序可构建、窗口可打开、输入经 ViewModel 更新 Model \\
+    核心玩法 & 接入敌人、子弹、碰撞、生命值、失败状态与刷怪 & 单场景中可完成基础战斗和失败流程 \\
+    生存循环 & 增加计时、难度曲线、掉落、升级和资源显示 & 形成可重复游玩的成长循环 \\
+    终局扩展 & 增加 Boss、本地双人和反转终局 & 形成合作生存到 PvP 收尾的完整流程 \\
+    测试与交付 & 补充规则测试、GUI 烟测、双平台记录和报告材料 & Debug/Release 可构建，演示和文档可复现 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{工具选型}
+
+\begin{table}[H]
+  \centering
+  \caption{主要开发工具及选型理由}
+  \begin{tabularx}{\textwidth}{C{3.2cm}C{3.2cm}Y}
+    \toprule
+    \textbf{类别} & \textbf{选择} & \textbf{理由} \\
+    \midrule
+    编程语言 & C++20 & 满足课程要求，并提供现代类型、容器和语言特性 \\
+    GUI 框架 & Qt 6 Widgets & 跨平台，窗口、事件循环、绘制、测试和资源机制完整 \\
+    绘制方式 & QPainter & 适合当前单场景、轻量对象数量和自定义 HUD 绘制 \\
+    构建系统 & CMake & 能统一 Windows 与 Linux/WSL 的工程配置 \\
+    构建生成器 & Ninja Multi-Config & 同一构建目录可管理 Debug 与 Release，构建速度较快 \\
+    依赖管理 & vcpkg（预留） & 本地已有环境脚本；后续新增第三方依赖时使用 manifest 声明，当前 Qt 采用官方安装包验证 \\
+    版本控制 & Git + Pull Request & 支持个人分支、代码评审与稳定分支管理 \\
+    自动化验证 & CTest + Qt Test & 覆盖 Model 规则、ViewModel 行为与 GUI 启动烟测 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{三人小组分工}
+
+小组共三人。按照 \texttt{docs/team-assignment.md} 协商确定的主责方案，A 负责 Model 与规则，B 负责 ViewModel 与界面，C 负责工程集成、内容和文档。该方案用于明确任务接口、评审重点和后续维护责任，不要求 Git 提交作者与目录或成员角色严格一一对应；框架调整、联调和验收阶段允许成员跨层修改。基础类型、只读快照、命令语义和验收标准由三人共同确认，以减少跨模块联调时的接口反复变动。
+
+\begin{table}[H]
+  \centering
+  \caption{三人分工与主要交付物}
+  \begin{tabularx}{\textwidth}{C{1.4cm}C{3.5cm}YY}
+    \toprule
+    \textbf{成员} & \textbf{负责方向} & \textbf{主要工作} & \textbf{主要交付物} \\
+    \midrule
+    A & Model 与规则 & 实现状态推进、移动、战斗和阶段规则；维护 Model 回归测试和 Linux/WSL 侧验证 & \texttt{model/}、规则测试、稳定领域快照 \\
+    B & ViewModel 与界面 & 实现会话/场景/HUD ViewModel、Qt 窗口、绘制、输入映射和 Windows GUI 验证 & \texttt{viewmodel/}、\texttt{view/}、GUI 烟测 \\
+    C & 工程集成与内容 & 维护 CMake、App 装配、资源规范、日志和验收材料，组织跨模块联调 & \texttt{app/}、构建入口、文档与演示材料 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+为保证三条工作线可以并行推进，三人先冻结最小共享契约。A 可用假输入独立推进规则，B 可用 mock snapshot 和 stub command 推进界面，C 可用空实现完成 CMake 和 App 装配。到联调节点后只替换真实状态来源，不一次合并多个主题。测试不是某一人的独占模块：规则负责人维护 Model 测试，界面负责人维护 ViewModel 测试和 GUI 烟测，C 汇总构建与验收记录。根据教师对早期版本的反馈，当前开发与维护统一在 \texttt{mvvm} 分支进行，后续成果以该分支为准。
+
+\section{中期总结}
+
+\subsection{阶段性成果}
+
+根据教师对早期 \texttt{dev} 分支的反馈，该版本存在 MVVM 层间职责不清、内容过多、修改牵连范围大等问题，继续维护的成本较高。团队因此停止将 \texttt{dev} 作为实现基线，另行建立并持续维护 \texttt{mvvm} 分支。本文所有“已完成”内容均指当前 \texttt{mvvm} 分支，不使用旧分支中的功能作为中期成果。
+
+\begin{table}[H]
+  \centering
+  \caption{\texttt{mvvm} 分支的框架迭代记录}
+  \begin{tabularx}{\textwidth}{C{2.1cm}C{2.2cm}YY}
+    \toprule
+    \textbf{日期} & \textbf{提交} & \textbf{主要工作} & \textbf{阶段结果} \\
+    \midrule
+    7 月 11 日 & \texttt{e59b3cc} & 建立最小 MVVM 框架，只保留能够验证分层的 P2 移动与射击闭环 & 得到可独立维护的新基线 \\
+    7 月 11 日 & \texttt{008303d}、\texttt{fd68000} & 调整 App、命令、通知、输入归属和跨层传参 & View、ViewModel、Model 职责进一步分离 \\
+    7 月 11 日 & \texttt{f166cc1}、\texttt{0a7a0f8} & 结合课件与反馈重写架构规范，修正过度限制 & 三种绑定形成统一验收依据 \\
+    7 月 11 日 & \texttt{2ab0f3d} & 按新架构文档微调实现和公共类型边界 & 代码与文档保持一致 \\
+    7 月 13--14 日 & \texttt{4c86448}、\texttt{d918cc0} & 将 UI 通知和命令统一为 Qt signal/slot & 当前中期验收版本完成 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+当前版本支持 P2 单角色移动、鼠标瞄准与射击，能够暂停、继续和重开；子弹具有发射冷却、运动方向和生命周期，玩家位置受竞技场边界限制。\texttt{GameLoop} 在 App 层驱动帧更新，\texttt{MainWindow} 保存局部键鼠状态并发出用户请求，\texttt{GameModel} 保存状态和执行规则。\texttt{GameSessionViewModel} 负责会话命令与 Model 协作，\texttt{GameSceneViewModel} 和 \texttt{GameHudViewModel} 分别提供场景与 HUD 展示属性。
+
+View 不包含具体 ViewModel 头文件，也不直接调用 Model。App 负责注入稳定的只读属性指针，并使用 \texttt{QObject::connect} 建立输入命令和刷新通知。Model 状态变化经过 \texttt{Model -> ViewModel -> View} 通知链到达界面；ViewModel 测试使用 \texttt{QSignalSpy} 验证场景、状态栏和暂停信号。当前共有 4 个 Model 用例、5 个 ViewModel 用例和 1 个 GUI 自动退出烟测，CMake 将其注册为 3 个 CTest 目标。
+
+Windows 环境已经使用 Qt 6.8.3、MinGW 13.1.0、Ninja Multi-Config 和 CMake 4.3.2 完成 Debug 构建、3/3 CTest 与 \texttt{--smoke} 启动验证。2026 年 7 月 14 日又在 WSL Ubuntu 24.04 中使用系统 Qt 6.4.2、GCC 13.3.0 和 CMake 3.28.3 完成 Debug/Release 构建、两种配置下的 3/3 CTest，并通过 WSLg 实际启动 GUI。当前 \texttt{mvvm} 分支已经通过中期验收，是后续开发和报告描述的唯一有效基线。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{game_demo_wsl.png}
+  \caption{WSL Qt 6.4.2 实际渲染的当前 \texttt{mvvm} 分支运行界面}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{ctest_wsl_debug.png}
+  \caption{WSL Debug 配置下 3/3 CTest 通过记录}
+\end{figure}
+
+\subsection{技术难点及解决方式}
+
+\begin{enumerate}
+  \item \textbf{根据反馈重新控制范围。} 早期分支同时承载较多内容，层间调用和状态结构难以整体调整。教师指出 MVVM 框架问题后，团队没有继续在原实现上局部修补，而是新建 \texttt{mvvm} 基线，只保留移动、瞄准、射击、暂停和重开等足以验证架构的功能。这样可以逐个检查依赖和通知路径，也避免无关内容干扰框架验收。
+  \item \textbf{“有目录”不等于真正分层。} 当前实现将循环从窗口移到 App 管理的 \texttt{GameLoop}，将会话、场景和 HUD 拆为三个 ViewModel，并让 \texttt{GameApp} 成为唯一同时了解 View 与 ViewModel 的组合根。\texttt{view/} 只依赖自己的绑定契约和公共数据，不包含具体 ViewModel 头文件，因而界面绘制无法越层修改规则。
+  \item \textbf{Qt Widgets 中的三种绑定需要统一。} 属性绑定使用稳定的只读属性指针，命令与通知绑定使用具名 Qt signal/slot。\texttt{MainWindow} 发出输入、暂停和重开请求，\texttt{GameSessionViewModel} 的 slot 协调 Model；场景和 HUD ViewModel 再发出小粒度刷新信号。统一后删除了自定义属性 ID、通知 cookie 和回调列表，减少重复机制及解绑风险。
+  \item \textbf{通知链既要完整又要避免 App 承载逻辑。} Model 变化后先通知会话 ViewModel，展示 ViewModel 更新或转发只读属性，再通知 View 刷新。App 只负责建立连接，不在连接 lambda 中转换数据或实现规则。团队通过 \texttt{QSignalSpy} 对这条链路进行自动化验证，避免界面“能刷新”但架构无法说明。
+  \item \textbf{跨层借用关系需要明确生命周期。} 当前 View 借用 App 注入的属性指针，各 ViewModel 借用其上游对象。团队根据对象声明和析构顺序审查拥有者与借用者，保证窗口先销毁，随后销毁 ViewModel，最后销毁 Model；Qt 连接也由对象生命周期自动断开。
+  \item \textbf{跨平台 Qt 工具链存在 ABI 和包发现冲突。} Windows 机器曾同时存在 Anaconda Qt 与官方 Qt，容易让 CMake 找到不匹配的库。团队最终记录 Qt 6.8.3 与配套 MinGW 13.1.0 的组合，通过 \texttt{CMAKE\_PREFIX\_PATH} 指定 Qt，并在必要时用 \texttt{CMAKE\_IGNORE\_PREFIX\_PATH} 排除 Anaconda。构建文件不写死个人路径，机器差异只进入环境文档和本地命令。
+\end{enumerate}
+
+\subsection{团队协作与版本管理}
+
+Git 历史用于展示本项目的并行分支、主题提交、同步与集成过程，不用于把提交作者机械映射为 A/B/C 分工。分工是团队协商确定的主责边界，实际联调中一个提交可能同时修改 Model、ViewModel、View 和 App。仓库曾创建 \texttt{memberA}、\texttt{memberB}、\texttt{wlh} 等个人或功能分支，并出现 Pull Request \#1 至 \#6 的合并记录；7 月 9 日还存在两次 \texttt{dev} 同步合并。教师反馈后，团队把维护重点转移到 \texttt{mvvm} 分支，该分支从 7 月 11 日起连续提交框架、文档、命令、通知和传参调整，并通过提交 \texttt{1ca99ac} 完成一次远程修改同步。当前 HEAD 与远程 \texttt{origin/mvvm} 均指向 \texttt{d918cc0}。
+
+从提交图可以看到，团队通过分支提交、拉取同步和合并保留不同阶段的修改。图中的并行重构分支先形成了 MVVM 框架实现及说明，提交 \texttt{b45ab55}、\texttt{06a9052} 和 \texttt{a7e038f} 提供了后续架构讨论与文档调整的参考；团队随后在当前 \texttt{mvvm} 基线上结合教师反馈和课件要求继续整理 \path{docs/mvvm-architecture.md}，并以该分支的实际实现为最终验收对象。代码与文档采用不同主题的小提交，例如“最小 MVVM 框架”“修改命令与通知细节”“统一通信机制”，便于定位某次调整影响了哪一层。集成后使用统一的 CMake、CTest 和 GUI 烟测验证结果。
+
+协作中暴露出的主要问题是早期分支目标过大、公共接口变化较频繁，合并后很难继续优化架构。转到 \texttt{mvvm} 后，团队吸收并行重构分支的框架说明，用 \path{docs/mvvm-architecture.md} 统一依赖方向和三种绑定规则，并明确 \texttt{mvvm} 为唯一维护基线。下一阶段仍需加强 PR 描述和评审记录，在修改公共契约前先说明影响范围，同时保持每次提交只解决一个主题。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{git_history.png}
+  \caption{Git 并行分支、主题提交与集成历史（分工以协商方案为准）}
+\end{figure}
+
+\section{智能体的使用}
+
+项目中使用智能体辅助读取课件与仓库文档、生成框架初稿、补充测试、检查依赖方向和整理开发日志。它在快速搭建代码骨架、查找重复问题和生成验证步骤方面效率较高，但不能代替教师反馈、团队设计和人工评审。
+
+本阶段最明显的问题是智能体容易一次写入过多内容，倾向于把功能、接口和抽象同时铺开。代码表面上完成得快，但随后不容易精简、优化和解耦；当提示中缺少严格边界时，还可能自行增加层次、公共类型或通知机制，使局部实现偏离课程要求。早期分支难以维护，与这种“先扩张、后整理”的使用方式也有关系。
+
+为降低风险，团队要求智能体在修改前完整阅读智能体规则、需求文档和 MVVM 架构规范，并把当前 \texttt{mvvm} 分支作为唯一事实来源；任务提示需要限定文件范围、层次职责和禁止依赖，生成后再按 MVVM 验收清单逐项人工检查。架构修改必须保持小步提交，并通过构建、CTest 和 GUI 烟测验证。实践表明，智能体适合执行受约束的局部任务，不适合在缺少明确文档时自行决定整体架构或功能范围。
+
+\section{总体心得与个人感悟}
+
+\subsection{总体心得}
+
+本阶段最重要的经验是先把结构做小、做清楚，再扩展功能。内容数量不能替代工程质量；当 View、ViewModel、Model 的职责和绑定不明确时，新增功能只会扩大修改范围。当前 \texttt{mvvm} 版本通过中期验收，说明一个功能较少但依赖清晰、可构建、可测试的基线更适合继续迭代。多人协作也不能只依靠分工表，还需要分支、主题提交、合并记录、稳定文档和自动化验证共同支撑。
+
+\subsection{成员 A：Model 与规则}
+
+通过负责 Model 与规则，我认识到规则层首先要保持独立和可测试。即使当前只包含移动、边界、射击与暂停，也应明确输入、状态更新和快照同步的职责。后续增加新规则时，需要先写清状态变化和测试条件，再通过 ViewModel 对外暴露，避免为了界面效果把规则写入 View。
+
+\subsection{成员 B：ViewModel 与界面}
+
+通过负责 ViewModel 与界面，我认识到界面能运行并不代表绑定合理。View 应只保存局部输入状态、读取属性和发出请求，ViewModel 则协调 Model 并提供显示数据，不能变成第二个规则层。多次调整通知方式也说明，统一使用可读、可测试的 Qt signal/slot 比维护多套自定义机制更可靠。
+
+\subsection{成员 C：工程集成与内容}
+
+通过负责工程集成与内容，我认识到 CMake、对象装配、Git 分支和文档不是开发末尾的附属工作。对象创建顺序、绑定位置、Qt 工具链和合并流程都会影响程序是否可维护。后续应在每次集成时同步记录构建结果和分支状态，并保证架构文档先于大范围代码生成更新。
+
+\section{后续计划与风险}
+
+下一阶段只在当前 \texttt{mvvm} 分支上继续扩展。团队将先增加一种敌人、碰撞、生命值和失败/重开流程，再加入计时、成长和 Boss 阶段，最后根据剩余时间接入本地双人与反转终局。每一项都按“Model 规则与测试、ViewModel 属性/命令/通知、View 展示、App 绑定”纵向完成；旧 \texttt{dev} 分支只保留为历史记录，不直接复制其中耦合较重的实现。
+
+当前主要风险包括功能扩展再次破坏 MVVM 边界、智能体生成范围失控、Windows 与 WSL 使用的 Qt 小版本和编译器不同，以及后续正式素材授权记录仍需补齐。团队将以严格文档约束、小任务提示、主题分支、代码评审和自动化回归控制风险；若时间不足，优先保证单人完整闭环和当前架构质量。
+
+\appendix
+\section{中期验证命令}
+
+WSL 当前已验证流程如下，Qt 6.4.2 由 Ubuntu 系统包提供，其 CMake 包入口为 \texttt{/usr/lib/x86\_64-linux-gnu/cmake/Qt6}：
+
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\footnotesize,aboveskip=0.4em,belowskip=0.4em,caption={WSL 配置、构建与测试命令}]
+. scripts/vcpkg-vars.sh
+cmake -S . -B build-systemqt -G "Ninja Multi-Config" \
+  -DCMAKE_PREFIX_PATH=/usr/lib/x86_64-linux-gnu/cmake/Qt6
+cmake --build build-systemqt --config Debug
+cmake --build build-systemqt --config Release
+QT_QPA_PLATFORM=offscreen ctest --test-dir build-systemqt \
+  -C Debug --output-on-failure
+build-systemqt/code/Debug/survival_view_demo --smoke
+\end{lstlisting}
+
+Windows 当前已验证流程如下，Qt 安装路径应按本机环境调整，不写入项目构建文件：
+
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\footnotesize,aboveskip=0.4em,belowskip=0.4em,caption={CMake 配置、构建与测试命令}]
+cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" \
+  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 \
+  -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe
+cmake --build build-qt6-mingw1310 --config Debug
+ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure
+build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke
+\end{lstlisting}
+
+% 当前报告未引用外部文献，因此不输出空的参考文献页。
+% 添加真实参考文献后，可在此处启用：\reference
+
+\end{document}
