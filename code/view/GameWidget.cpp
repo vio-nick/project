@@ -16,6 +16,7 @@ QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
         return {};
     }
 
+    // 统一缩放并居中，防止窗口比例变化时拉伸游戏场地。
     const qreal scale = std::min(
         bounds.width() / contentSize.width(),
         bounds.height() / contentSize.height());
@@ -103,6 +104,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
 
     painter.fillRect(viewport, QColor(20, 28, 38));
     painter.save();
+    // 以下绘制命令使用游戏场地坐标；裁剪可避免内容画到留白区域。
     painter.setClipRect(viewport);
     painter.translate(viewport.topLeft());
     painter.scale(viewport.width() / arenaSize_->width(), viewport.height() / arenaSize_->height());

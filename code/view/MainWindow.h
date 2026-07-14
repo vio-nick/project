@@ -16,16 +16,19 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget* parent = nullptr);
 
+    // 属性绑定入口：窗口不复制 ViewModel 数据，只保留用于显示的只读属性。
     void setScene(SceneProperty scene);
     void setArenaSize(ArenaSizeProperty arenaSize);
     void setWindowTitleProperty(TextProperty windowTitle);
     void setStatusMessage(TextProperty statusMessage);
 public slots:
+    // 通信回调：收到 ViewModel 的变更通知后，重新读取已经绑定的属性并刷新界面。
     void refreshScene();
     void refreshArenaSize();
     void refreshHud();
 
 signals:
+    // 命令绑定出口：把 View 收集到的用户操作发送给 ViewModel 执行。
     void playerInputRequested(const PlayerInput& input);
     void pauseRequested();
     void restartRequested();
