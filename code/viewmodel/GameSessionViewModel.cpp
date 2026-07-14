@@ -9,6 +9,7 @@ GameSessionViewModel::GameSessionViewModel(
     , model_(model)
 {
     if (model_ != nullptr) {
+        // 模型变化后立即更新缓存快照，并通过信号通知各个界面 ViewModel。
         connect(model_, &GameModel::stateChanged, this, &GameSessionViewModel::onModelChanged);
         arenaSize_ = QSizeF(model_->config().arenaWidth, model_->config().arenaHeight);
     }
@@ -89,6 +90,7 @@ void GameSessionViewModel::refreshState()
 
     const QSizeF nextArenaSize(model_->config().arenaWidth, model_->config().arenaHeight);
     const bool arenaSizeActuallyChanged = arenaSize_ != nextArenaSize;
+    // View 只读取快照，避免在绘制期间直接依赖会继续变化的模型状态。
     scene_ = model_->snapshot();
     hud_ = scene_.hud;
     arenaSize_ = nextArenaSize;

@@ -91,6 +91,7 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
 void MainWindow::syncPlayerInput()
 {
     PlayerInput input {};
+    // 相反方向相减，按下左右或上下两组按键时会自然抵消为 0。
     input.moveX = static_cast<float>(static_cast<int>(inputState_.moveRight) - static_cast<int>(inputState_.moveLeft));
     input.moveY = static_cast<float>(static_cast<int>(inputState_.moveDown) - static_cast<int>(inputState_.moveUp));
     input.firing = inputState_.firing;
@@ -156,6 +157,7 @@ void MainWindow::updateAimDirectionFromWorldPosition(const QPointF* worldPositio
         static_cast<float>(worldPosition->x()),
         static_cast<float>(worldPosition->y()),
     };
+    // 鼠标位置先映射到场地坐标，再换算成从玩家指向目标的单位方向。
     const Vec2 aimDirection = normalized(worldTarget - playerPosition);
     if (lengthSquared(aimDirection) <= 0.0001F) {
         return;
