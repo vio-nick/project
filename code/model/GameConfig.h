@@ -36,6 +36,21 @@ struct GameConfig {
     float initialEnemySpawnDelay {0.8F};
     float minimumEnemySpawnInterval {0.35F};
     float enemySpawnIntervalReductionPerSecond {0.012F};
+
+    float bossAppearSeconds {45.0F};
+    float bossRadius {28.0F};
+    int bossHealth {40};
+    float bossMoveSpeed {78.0F};
+    int bossContactDamage {2};
+    int bossProjectileDamage {2};
+    float bossFireCooldown {0.8F};
+    float bossProjectileSpeed {285.0F};
+    float bossBurstCooldown {2.2F};
+    int bossBurstProjectileCount {3};
+    float bossBurstSpreadRadians {0.28F};
+    float bossChargeCooldown {3.5F};
+    float bossChargeDuration {0.55F};
+    float bossChargeSpeedMultiplier {3.0F};
 };
 
 }  // namespace shooter

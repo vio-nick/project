@@ -30,6 +30,7 @@ struct EnemySnapshot {
     float radius {12.0F};
     int health {1};
     int maxHealth {1};
+    bool isCharging {false};
 };
 
 struct ProjectileSnapshot {

@@ -6,6 +6,61 @@
 
 ## 2026-07-14
 
+### P1 淘汰后继续生存
+
+#### 已完成
+
+- 将失败结算规则调整为仅检查 `P2` 存活状态：`P1` 生命归零后不会再切换到失败阶段，`P2` 生命归零仍会立即失败。
+- 已淘汰的 `P1` 停止处理移动输入和自动攻击；敌人原有的最近存活玩家选取逻辑会继续选择 `P2`。
+- 新增模型测试覆盖 P1 淘汰后仍保持战斗阶段，以及 P2 淘汰后必定失败。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：Debug 与 Release 的 `cmake --build build-dev-current --config <配置>` 均构建成功。
+- 设置 Qt/MinGW 运行时 `PATH` 后，Debug 与 Release 的 `ctest --test-dir build-dev-current -C <配置> --output-on-failure` 均为 `3/3 tests passed`。
+- Release `survival_view_demo --smoke` 已单独通过；Debug smoke test 由 Debug `ctest` 执行通过。
+
+## 2026-07-14
+
+### Boss 扇形弹幕与蓄力冲锋
+
+#### 已完成
+
+- 为协作 Boss 增加三发扇形弹幕：按独立冷却向当前最近存活玩家发射，弹数与散射角均由 `GameConfig` 配置。
+- 为 Boss 增加蓄力冲锋：按独立冷却锁定冲锋方向，在持续时间内以独立倍率高速移动；所有移动、弹道、伤害和冷却规则仍位于 `GameModel`。
+- `EnemySnapshot` 新增只读 `isCharging` 状态，`GameHudViewModel` 将其转换为 Boss 冲锋状态文本，`GameWidget` 仅绘制金色冲锋外圈；View 未参与技能触发或结算。
+- 新增模型测试验证扇形弹幕数量和冲锋加速，新增 ViewModel 测试验证冲锋状态可沿 Model -> ViewModel -> View 通知链到达 HUD。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：Debug 与 Release 的 `cmake --build build-dev-current --config <配置>` 均构建成功。
+- 设置 Qt/MinGW 运行时 `PATH` 后，Debug 与 Release 的 `ctest --test-dir build-dev-current -C <配置> --output-on-failure` 均为 `3/3 tests passed`。
+- Release `survival_view_demo --smoke` 已单独通过；Debug smoke test 由 Debug `ctest` 执行通过。
+
+## 2026-07-14
+
+### 双人协作 Boss 战
+
+#### 已完成
+
+- 新增 `bossFight` 和 `victory` 游戏阶段；生存时间达到 `GameConfig::bossAppearSeconds` 后停止常规刷怪并生成唯一 Boss。
+- Boss 使用独立的半径、生命、移动、接触伤害、远程伤害、射速和弹速配置，仍由 `GameModel` 负责目标选择、移动、攻击、碰撞和结算。
+- Boss 被击败后进入胜利状态；暂停与恢复会保留原本的普通战斗或 Boss 战阶段。
+- 快照沿用稳定的 `EnemyType::boss` 跨层契约；HUD 显示 Boss 战和胜利状态，场景以红色绘制 Boss 及其生命条。
+- 新增模型测试覆盖 Boss 出场与击败胜利，ViewModel 测试覆盖 Boss 阶段进入场景/HUD 的通知链。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：Debug 与 Release 的 `cmake --build build-dev-current --config <配置>` 均构建成功。
+- 设置 Qt/MinGW 运行时 `PATH` 后，Debug 与 Release 的 `ctest --test-dir build-dev-current -C <配置> --output-on-failure` 均为 `3/3 tests passed`。
+- Release `survival_view_demo --smoke` 已单独通过；Debug smoke test 由 Debug `ctest` 执行通过。
+
+#### 已知限制
+
+- 当前 Boss 被击败后直接胜利；`P1` 化身 Boss 的反转终局、独立技能键位和 PvP 结算留待下一阶段。
+
+## 2026-07-14
+
 ### P2 专属经验与随机升级
 
 #### 已完成

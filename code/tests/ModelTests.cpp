@@ -167,7 +167,7 @@ void testProjectileDefeatsEnemy()
     require(model.snapshot().hud.defeatedEnemyCount == 1, "HUD should count defeated enemies");
 }
 
-void testContactDamageCanDefeatPlayer()
+void testP1DeathDoesNotDefeatGame()
 {
     GameConfig config {};
     config.arenaWidth = 100.0F;
@@ -183,7 +183,29 @@ void testContactDamageCanDefeatPlayer()
     model.tick(0.1F);
 
     require(!playerSnapshot(model.snapshot(), PlayerId::one).alive, "contact damage should reduce the targeted player to zero health");
-    require(model.phase() == shooter::GamePhase::defeated, "zero player health should enter the defeated phase");
+    require(playerSnapshot(model.snapshot(), PlayerId::two).alive, "P2 should remain alive after P1 is defeated");
+    require(model.phase() == shooter::GamePhase::playing, "P1 death should not end the game");
+}
+
+void testP2DeathDefeatsGame()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.enemyRadius = 8.0F;
+    config.chaserMoveSpeed = 0.0F;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 5.0F;
+    config.playerMaxHealth = 1;
+    config.contactDamage = 1;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {14.0F, 66.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 14.0F});
+    model.tick(0.01F);
+
+    require(!playerSnapshot(model.snapshot(), PlayerId::two).alive, "contact damage should reduce P2 to zero health");
+    require(model.phase() == shooter::GamePhase::defeated, "P2 death must end the game");
 }
 
 void testPlayersMoveIndependently()
@@ -249,6 +271,86 @@ void testRestartRestoresBothPlayers()
     require(playerSnapshot(snapshot, PlayerId::one).alive, "restart should restore P1 health");
     require(playerSnapshot(snapshot, PlayerId::two).alive, "restart should restore P2 health");
     require(snapshot.projectiles.empty(), "restart should remove active projectiles");
+}
+
+void testBossFightStartsAfterSurvivalTime()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.1F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossFireCooldown = 100.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+
+    GameModel model(config);
+    model.tick(0.1F);
+
+    require(model.phase() == shooter::GamePhase::bossFight, "survival target should enter the boss fight phase");
+    require(model.snapshot().enemies.size() == 1, "boss phase should spawn exactly one boss");
+    require(model.snapshot().enemies.front().type == shooter::EnemyType::boss, "boss phase should expose a boss enemy");
+    require(model.snapshot().enemies.front().health == config.bossHealth, "boss should use its configured health");
+}
+
+void testDefeatingBossProducesVictory()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.01F;
+    config.bossHealth = 1;
+    config.bossMoveSpeed = 0.0F;
+    config.bossContactDamage = 0;
+    config.bossFireCooldown = 100.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {14.0F, 66.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.tick(0.01F);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    model.tick(0.05F);
+
+    require(model.phase() == shooter::GamePhase::victory, "defeating the boss should enter the victory phase");
+    require(model.snapshot().enemies.empty(), "defeated boss should be removed from the scene");
+}
+
+void testBossSkillsCreateBurstAndCharge()
+{
+    GameConfig config {};
+    config.arenaWidth = 200.0F;
+    config.arenaHeight = 160.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.01F;
+    config.bossMoveSpeed = 20.0F;
+    config.bossFireCooldown = 100.0F;
+    config.bossBurstCooldown = 0.0F;
+    config.bossBurstProjectileCount = 3;
+    config.bossChargeCooldown = 0.0F;
+    config.bossChargeDuration = 0.5F;
+    config.bossChargeSpeedMultiplier = 3.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {14.0F, 146.0F});
+    model.setPlayerPosition(PlayerId::two, {100.0F, 130.0F});
+    model.tick(0.01F);
+
+    const auto enemyProjectileCount = std::count_if(
+        model.snapshot().projectiles.cbegin(),
+        model.snapshot().projectiles.cend(),
+        [](const shooter::ProjectileSnapshot& projectile) {
+            return projectile.faction == shooter::ProjectileFaction::enemy;
+        });
+    require(enemyProjectileCount == 3, "boss burst should create the configured number of enemy projectiles");
+    require(model.snapshot().enemies.front().isCharging, "boss should expose its charge state while preparing the dash");
+
+    model.tick(0.2F);
+    require(
+        model.snapshot().enemies.front().position.y > config.bossRadius + config.bossMoveSpeed * 0.5F,
+        "boss charge should move faster than its normal chase speed");
 }
 
 void testExperienceOrbsOnlyIncreaseP2Experience()
@@ -334,11 +436,15 @@ int main()
         {"pause_stops_tick_progress", testPauseStopsTickProgress},
         {"enemy_spawns_over_time", testEnemySpawnsOverTime},
         {"projectile_defeats_enemy", testProjectileDefeatsEnemy},
-        {"contact_damage_can_defeat_player", testContactDamageCanDefeatPlayer},
+        {"p1_death_does_not_defeat_game", testP1DeathDoesNotDefeatGame},
+        {"p2_death_defeats_game", testP2DeathDefeatsGame},
         {"players_move_independently", testPlayersMoveIndependently},
         {"player_one_automatically_targets_enemy", testPlayerOneAutomaticallyTargetsEnemy},
         {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
         {"restart_restores_both_players", testRestartRestoresBothPlayers},
+        {"boss_fight_starts_after_survival_time", testBossFightStartsAfterSurvivalTime},
+        {"defeating_boss_produces_victory", testDefeatingBossProducesVictory},
+        {"boss_skills_create_burst_and_charge", testBossSkillsCreateBurstAndCharge},
         {"experience_orbs_only_increase_p2_experience", testExperienceOrbsOnlyIncreaseP2Experience},
         {"p2_upgrade_changes_exactly_one_p2_attribute", testP2UpgradeChangesExactlyOneP2Attribute},
         {"restart_resets_p2_growth_and_fixed_upgrade_sequence", testRestartResetsP2GrowthAndFixedUpgradeSequence},

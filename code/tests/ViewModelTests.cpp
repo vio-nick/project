@@ -14,6 +14,8 @@ private slots:
     void restartResetsSceneState();
     void mouseAimControlsProjectileDirection();
     void enemySpawnUpdatesSceneSnapshot();
+    void bossPhaseUpdatesSceneAndHud();
+    void bossChargeStateReachesHud();
     void hudExposesP2GrowthState();
     void signalNotificationsReachBoundViewModels();
 };
@@ -111,6 +113,45 @@ void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
 
     QVERIFY(!sceneViewModel.scene()->enemies.empty());
     QCOMPARE(sceneViewModel.scene()->hud.enemyCount, 1);
+}
+
+void SessionViewModelTests::bossPhaseUpdatesSceneAndHud()
+{
+    shooter::GameConfig config {};
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.1F;
+    config.bossMoveSpeed = 0.0F;
+    config.bossFireCooldown = 100.0F;
+    shooter::GameModel model(config);
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+
+    sessionViewModel.advanceFrame(0.1F);
+
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::bossFight);
+    QCOMPARE(sceneViewModel.scene()->enemies.size(), 1U);
+    QCOMPARE(sceneViewModel.scene()->enemies.front().type, shooter::EnemyType::boss);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Fight |"));
+}
+
+void SessionViewModelTests::bossChargeStateReachesHud()
+{
+    shooter::GameConfig config {};
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.1F;
+    config.bossFireCooldown = 100.0F;
+    config.bossBurstCooldown = 100.0F;
+    config.bossChargeCooldown = 0.0F;
+    shooter::GameModel model(config);
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+
+    sessionViewModel.advanceFrame(0.1F);
+
+    QVERIFY(sceneViewModel.scene()->enemies.front().isCharging);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Charging |"));
 }
 
 void SessionViewModelTests::hudExposesP2GrowthState()

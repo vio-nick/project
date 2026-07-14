@@ -163,10 +163,17 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     for (const EnemySnapshot& enemy : scene_->enemies) {
-        const QColor color = enemy.type == EnemyType::chaser ? QColor(225, 133, 83) : QColor(191, 109, 225);
+        const QColor color = enemy.type == EnemyType::chaser
+            ? QColor(225, 133, 83)
+            : (enemy.type == EnemyType::ranged ? QColor(191, 109, 225) : QColor(224, 70, 77));
         painter.setPen(Qt::NoPen);
         painter.setBrush(color);
         painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        if (enemy.type == EnemyType::boss && enemy.isCharging) {
+            painter.setPen(QPen(QColor(255, 221, 104), 3.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius + 5.0F, enemy.radius + 5.0F);
+        }
         drawHealthBar(painter, QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.health, enemy.maxHealth);
     }
 

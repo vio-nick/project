@@ -58,13 +58,16 @@ enum class PlayerId {
 
 enum class GamePhase {
     playing,
+    bossFight,
     paused,
     defeated,
+    victory,
 };
 
 enum class EnemyType {
     chaser,
     ranged,
+    boss,
 };
 
 enum class ProjectileFaction {

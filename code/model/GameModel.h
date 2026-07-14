@@ -72,8 +72,14 @@ private:
         float moveSpeed {0.0F};
         int health {0};
         int maxHealth {0};
+        int contactDamage {0};
+        int projectileDamage {0};
         float contactCooldownRemaining {0.0F};
         float fireCooldownRemaining {0.0F};
+        float burstCooldownRemaining {0.0F};
+        float chargeCooldownRemaining {0.0F};
+        float chargeDurationRemaining {0.0F};
+        Vec2 chargeDirection {};
         bool alive {true};
     };
 
@@ -88,11 +94,14 @@ private:
     void updatePlayers(float deltaSeconds);
     void updatePlayerOneAutoFire();
     void updateSpawning(float deltaSeconds);
+    void updateBossPhase();
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
     void spawnProjectile(Player& player);
     void spawnEnemy();
-    void spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId);
+    void spawnBoss();
+    void spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId, Vec2 direction);
+    void spawnBossBurst(const Enemy& boss, PlayerId targetId, const Vec2& direction);
     void spawnExperienceOrb(const Vec2& position);
     void collectExperienceOrbs();
     void grantExperience(Player& player, int amount);
@@ -107,6 +116,7 @@ private:
 
     GameConfig config_ {};
     GamePhase phase_ {GamePhase::playing};
+    GamePhase phaseBeforePause_ {GamePhase::playing};
     float elapsedSeconds_ {0.0F};
     int nextProjectileId_ {1};
     int nextEnemyId_ {1};
@@ -114,6 +124,7 @@ private:
     int spawnSequence_ {0};
     int defeatedEnemyCount_ {0};
     float enemySpawnCooldownRemaining_ {0.0F};
+    bool bossSpawned_ {false};
     std::array<PlayerInput, 2> inputs_ {};
     std::array<Player, 2> players_ {};
     std::vector<Enemy> enemies_ {};

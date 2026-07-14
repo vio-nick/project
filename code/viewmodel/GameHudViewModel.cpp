@@ -68,7 +68,24 @@ void GameHudViewModel::refreshFromSession()
     const HudSnapshot* hud = sessionViewModel_->hud();
     const GameSnapshot* scene = sessionViewModel_->scene();
     const bool newPaused = hud->phase == GamePhase::paused;
-    const QString phasePrefix = hud->phase == GamePhase::defeated ? "Defeated | " : (newPaused ? "Paused | " : "");
+    QString phasePrefix {};
+    switch (hud->phase) {
+    case GamePhase::bossFight:
+        phasePrefix = "Boss Fight | ";
+        break;
+    case GamePhase::paused:
+        phasePrefix = "Paused | ";
+        break;
+    case GamePhase::defeated:
+        phasePrefix = "Defeated | ";
+        break;
+    case GamePhase::victory:
+        phasePrefix = "Victory | ";
+        break;
+    case GamePhase::playing:
+    default:
+        break;
+    }
     int playerOneHealth = 0;
     int playerOneMaxHealth = 0;
     int playerTwoHealth = 0;
@@ -80,6 +97,7 @@ void GameHudViewModel::refreshFromSession()
     float playerTwoFireCooldown = 0.0F;
     float playerTwoMoveSpeed = 0.0F;
     UpgradeType playerTwoLastUpgrade = UpgradeType::none;
+    bool bossCharging = false;
     if (scene != nullptr) {
         for (const PlayerSnapshot& player : scene->players) {
             if (player.id == PlayerId::one) {
@@ -97,6 +115,13 @@ void GameHudViewModel::refreshFromSession()
                 playerTwoLastUpgrade = player.lastUpgrade;
             }
         }
+        for (const EnemySnapshot& enemy : scene->enemies) {
+            bossCharging = bossCharging || (enemy.type == EnemyType::boss && enemy.isCharging);
+        }
+    }
+
+    if (hud->phase == GamePhase::bossFight && bossCharging) {
+        phasePrefix = "Boss Charging | ";
     }
 
     const QString newStatusMessage = QString("%1P1: WASD Auto Fire HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
