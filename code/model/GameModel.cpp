@@ -8,6 +8,11 @@ namespace {
 
 constexpr float kEpsilon = 0.0001F;
 
+constexpr std::size_t playerIndex(PlayerId id)
+{
+    return id == PlayerId::one ? 0U : 1U;
+}
+
 Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
 {
     return {
@@ -39,12 +44,21 @@ void GameModel::restart()
     spawnSequence_ = 0;
     defeatedEnemyCount_ = 0;
     enemySpawnCooldownRemaining_ = config_.initialEnemySpawnDelay;
-    input_ = PlayerInput {};
+    inputs_ = {};
     projectiles_.clear();
     enemies_.clear();
-    player_ = Player {
+    players_[playerIndex(PlayerId::one)] = Player {
+        .id = PlayerId::one,
+        .position = {config_.arenaWidth * 0.42F, config_.arenaHeight * 0.5F},
+        .aimDirection = {1.0F, 0.0F},
+        .radius = config_.playerRadius,
+        .moveSpeed = config_.playerMoveSpeed,
+        .health = config_.playerMaxHealth,
+        .maxHealth = config_.playerMaxHealth,
+    };
+    players_[playerIndex(PlayerId::two)] = Player {
         .id = PlayerId::two,
-        .position = {config_.arenaWidth * 0.5F, config_.arenaHeight * 0.5F},
+        .position = {config_.arenaWidth * 0.58F, config_.arenaHeight * 0.5F},
         .aimDirection = {1.0F, 0.0F},
         .radius = config_.playerRadius,
         .moveSpeed = config_.playerMoveSpeed,
@@ -87,10 +101,13 @@ void GameModel::tick(float deltaSeconds)
     }
 
     elapsedSeconds_ += deltaSeconds;
-    player_.fireCooldownRemaining = std::max(0.0F, player_.fireCooldownRemaining - deltaSeconds);
+    for (Player& player : players_) {
+        player.fireCooldownRemaining = std::max(0.0F, player.fireCooldownRemaining - deltaSeconds);
+    }
 
-    updatePlayer(deltaSeconds);
+    updatePlayers(deltaSeconds);
     updateSpawning(deltaSeconds);
+    updatePlayerOneAutoFire();
     updateEnemies(deltaSeconds);
     updateProjectiles(deltaSeconds);
     resolveCollisions();
@@ -99,11 +116,7 @@ void GameModel::tick(float deltaSeconds)
 
 void GameModel::setPlayerInput(PlayerId id, const PlayerInput& input)
 {
-    if (id != PlayerId::two) {
-        return;
-    }
-
-    input_ = input;
+    inputs_[playerIndex(id)] = input;
 }
 
 const GameConfig& GameModel::config() const
@@ -123,31 +136,58 @@ const GameSnapshot& GameModel::snapshot() const
 
 void GameModel::setPlayerPosition(PlayerId id, Vec2 position)
 {
-    if (id != PlayerId::two) {
+    Player* player = playerById(id);
+    if (player == nullptr) {
         return;
     }
 
-    player_.position = clampToArena(position, player_.radius, config_.arenaWidth, config_.arenaHeight);
+    player->position = clampToArena(position, player->radius, config_.arenaWidth, config_.arenaHeight);
     syncSnapshot();
 }
 
-void GameModel::updatePlayer(float deltaSeconds)
+void GameModel::updatePlayers(float deltaSeconds)
 {
-    const Vec2 desiredDirection = normalized({input_.moveX, input_.moveY});
-    player_.position = clampToArena(
-        player_.position + desiredDirection * (player_.moveSpeed * deltaSeconds),
-        player_.radius,
-        config_.arenaWidth,
-        config_.arenaHeight);
-
-    if (lengthSquared(input_.aimDirection) > kEpsilon) {
-        player_.aimDirection = normalized(input_.aimDirection);
+    for (Player& player : players_) {
+        const PlayerInput& input = inputs_[playerIndex(player.id)];
+        const Vec2 desiredDirection = normalized({input.moveX, input.moveY});
+        player.position = clampToArena(
+            player.position + desiredDirection * (player.moveSpeed * deltaSeconds),
+            player.radius,
+            config_.arenaWidth,
+            config_.arenaHeight);
     }
 
-    if (input_.firing && player_.fireCooldownRemaining <= kEpsilon) {
-        spawnProjectile();
-        player_.fireCooldownRemaining = config_.playerFireCooldown;
+    Player& playerTwo = players_[playerIndex(PlayerId::two)];
+    const PlayerInput& playerTwoInput = inputs_[playerIndex(PlayerId::two)];
+    if (lengthSquared(playerTwoInput.aimDirection) > kEpsilon) {
+        playerTwo.aimDirection = normalized(playerTwoInput.aimDirection);
     }
+
+    if (playerTwoInput.firing && playerTwo.fireCooldownRemaining <= kEpsilon) {
+        spawnProjectile(playerTwo);
+        playerTwo.fireCooldownRemaining = config_.playerFireCooldown;
+    }
+}
+
+void GameModel::updatePlayerOneAutoFire()
+{
+    Player& playerOne = players_[playerIndex(PlayerId::one)];
+    if (!playerOne.alive || playerOne.fireCooldownRemaining > kEpsilon) {
+        return;
+    }
+
+    const Enemy* target = nearestLivingEnemy(playerOne.position);
+    if (target == nullptr) {
+        return;
+    }
+
+    playerOne.aimDirection = normalized(target->position - playerOne.position);
+    if (lengthSquared(playerOne.aimDirection) <= kEpsilon) {
+        return;
+    }
+
+    spawnProjectile(playerOne);
+    playerOne.fireCooldownRemaining = config_.playerOneAutoFireCooldown;
 }
 
 void GameModel::updateProjectiles(float deltaSeconds)
@@ -183,7 +223,12 @@ void GameModel::updateEnemies(float deltaSeconds)
         enemy.contactCooldownRemaining = std::max(0.0F, enemy.contactCooldownRemaining - deltaSeconds);
         enemy.fireCooldownRemaining = std::max(0.0F, enemy.fireCooldownRemaining - deltaSeconds);
 
-        const Vec2 direction = normalized(player_.position - enemy.position);
+        Player* target = nearestLivingPlayer(enemy.position);
+        if (target == nullptr) {
+            continue;
+        }
+
+        const Vec2 direction = normalized(target->position - enemy.position);
         enemy.position = clampToArena(
             enemy.position + direction * (enemy.moveSpeed * deltaSeconds),
             enemy.radius,
@@ -191,20 +236,20 @@ void GameModel::updateEnemies(float deltaSeconds)
             config_.arenaHeight);
 
         if (enemy.type == EnemyType::ranged && enemy.fireCooldownRemaining <= kEpsilon) {
-            spawnEnemyProjectile(enemy);
+            spawnEnemyProjectile(enemy, target->id);
             enemy.fireCooldownRemaining = config_.rangedFireCooldown;
         }
     }
 }
 
-void GameModel::spawnProjectile()
+void GameModel::spawnProjectile(Player& player)
 {
-    const Vec2 spawnOffset = player_.aimDirection * (player_.radius + config_.projectileRadius + 2.0F);
+    const Vec2 spawnOffset = player.aimDirection * (player.radius + config_.projectileRadius + 2.0F);
     projectiles_.push_back(Projectile {
         .id = nextProjectileId_++,
         .faction = ProjectileFaction::player,
-        .position = player_.position + spawnOffset,
-        .velocity = player_.aimDirection * config_.projectileSpeed,
+        .position = player.position + spawnOffset,
+        .velocity = player.aimDirection * config_.projectileSpeed,
         .radius = config_.projectileRadius,
         .lifetimeRemaining = config_.projectileLifetime,
         .damage = config_.projectileDamage,
@@ -245,9 +290,14 @@ void GameModel::spawnEnemy()
     });
 }
 
-void GameModel::spawnEnemyProjectile(const Enemy& enemy)
+void GameModel::spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId)
 {
-    const Vec2 direction = normalized(player_.position - enemy.position);
+    const Player* target = playerById(targetId);
+    if (target == nullptr || !target->alive) {
+        return;
+    }
+
+    const Vec2 direction = normalized(target->position - enemy.position);
     if (lengthSquared(direction) <= kEpsilon) {
         return;
     }
@@ -260,6 +310,7 @@ void GameModel::spawnEnemyProjectile(const Enemy& enemy)
         .radius = config_.projectileRadius,
         .lifetimeRemaining = config_.rangedProjectileLifetime,
         .damage = config_.contactDamage,
+        .target = targetId,
     });
 }
 
@@ -284,21 +335,32 @@ void GameModel::resolveCollisions()
                 }
             }
         } else {
-            const float collisionRadius = projectile.radius + player_.radius;
-            if (player_.alive && lengthSquared(projectile.position - player_.position) <= collisionRadius * collisionRadius) {
-                player_.health = std::max(0, player_.health - projectile.damage);
-                player_.alive = player_.health > 0;
+            Player* target = playerById(projectile.target);
+            if (target == nullptr || !target->alive) {
+                projectile.alive = false;
+                continue;
+            }
+
+            const float collisionRadius = projectile.radius + target->radius;
+            if (lengthSquared(projectile.position - target->position) <= collisionRadius * collisionRadius) {
+                target->health = std::max(0, target->health - projectile.damage);
+                target->alive = target->health > 0;
                 projectile.alive = false;
             }
         }
     }
 
     for (Enemy& enemy : enemies_) {
-        const float collisionRadius = enemy.radius + player_.radius;
-        if (enemy.alive && player_.alive && enemy.contactCooldownRemaining <= kEpsilon
-            && lengthSquared(enemy.position - player_.position) <= collisionRadius * collisionRadius) {
-            player_.health = std::max(0, player_.health - config_.contactDamage);
-            player_.alive = player_.health > 0;
+        Player* target = nearestLivingPlayer(enemy.position);
+        if (target == nullptr) {
+            continue;
+        }
+
+        const float collisionRadius = enemy.radius + target->radius;
+        if (enemy.alive && enemy.contactCooldownRemaining <= kEpsilon
+            && lengthSquared(enemy.position - target->position) <= collisionRadius * collisionRadius) {
+            target->health = std::max(0, target->health - config_.contactDamage);
+            target->alive = target->health > 0;
             enemy.contactCooldownRemaining = config_.enemyContactCooldown;
         }
     }
@@ -314,22 +376,74 @@ void GameModel::resolveCollisions()
         }),
         projectiles_.end());
 
-    if (!player_.alive) {
+    if (std::any_of(players_.cbegin(), players_.cend(), [](const Player& player) {
+            return !player.alive;
+        })) {
         phase_ = GamePhase::defeated;
     }
 }
 
+GameModel::Player* GameModel::playerById(PlayerId id)
+{
+    return &players_[playerIndex(id)];
+}
+
+const GameModel::Player* GameModel::playerById(PlayerId id) const
+{
+    return &players_[playerIndex(id)];
+}
+
+GameModel::Player* GameModel::nearestLivingPlayer(const Vec2& position)
+{
+    Player* nearest = nullptr;
+    float nearestDistanceSquared = 0.0F;
+    for (Player& player : players_) {
+        if (!player.alive) {
+            continue;
+        }
+
+        const float distanceSquared = lengthSquared(player.position - position);
+        if (nearest == nullptr || distanceSquared < nearestDistanceSquared) {
+            nearest = &player;
+            nearestDistanceSquared = distanceSquared;
+        }
+    }
+    return nearest;
+}
+
+const GameModel::Enemy* GameModel::nearestLivingEnemy(const Vec2& position) const
+{
+    const Enemy* nearest = nullptr;
+    float nearestDistanceSquared = 0.0F;
+    for (const Enemy& enemy : enemies_) {
+        if (!enemy.alive) {
+            continue;
+        }
+
+        const float distanceSquared = lengthSquared(enemy.position - position);
+        if (nearest == nullptr || distanceSquared < nearestDistanceSquared) {
+            nearest = &enemy;
+            nearestDistanceSquared = distanceSquared;
+        }
+    }
+    return nearest;
+}
+
 void GameModel::syncSnapshot()
 {
-    snapshot_.players = {PlayerSnapshot {
-        .id = player_.id,
-        .position = player_.position,
-        .aimDirection = player_.aimDirection,
-        .radius = player_.radius,
-        .health = player_.health,
-        .maxHealth = player_.maxHealth,
-        .alive = player_.alive,
-    }};
+    snapshot_.players.clear();
+    snapshot_.players.reserve(players_.size());
+    for (const Player& player : players_) {
+        snapshot_.players.push_back(PlayerSnapshot {
+            .id = player.id,
+            .position = player.position,
+            .aimDirection = player.aimDirection,
+            .radius = player.radius,
+            .health = player.health,
+            .maxHealth = player.maxHealth,
+            .alive = player.alive,
+        });
+    }
 
     snapshot_.projectiles.clear();
     snapshot_.projectiles.reserve(projectiles_.size());
@@ -363,8 +477,8 @@ void GameModel::syncSnapshot()
         .projectileCount = static_cast<int>(snapshot_.projectiles.size()),
         .enemyCount = static_cast<int>(snapshot_.enemies.size()),
         .defeatedEnemyCount = defeatedEnemyCount_,
-        .playerHealth = player_.health,
-        .playerMaxHealth = player_.maxHealth,
+        .playerHealth = players_[playerIndex(PlayerId::two)].health,
+        .playerMaxHealth = players_[playerIndex(PlayerId::two)].maxHealth,
     };
 
     emit stateChanged();

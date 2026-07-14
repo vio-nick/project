@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <QObject>
 #include <vector>
 
@@ -51,6 +52,7 @@ private:
         float radius {0.0F};
         float lifetimeRemaining {0.0F};
         int damage {0};
+        PlayerId target {PlayerId::two};
         bool alive {true};
     };
 
@@ -67,15 +69,21 @@ private:
         bool alive {true};
     };
 
-    void updatePlayer(float deltaSeconds);
+    void updatePlayers(float deltaSeconds);
+    void updatePlayerOneAutoFire();
     void updateSpawning(float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
-    void spawnProjectile();
+    void spawnProjectile(Player& player);
     void spawnEnemy();
-    void spawnEnemyProjectile(const Enemy& enemy);
+    void spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId);
     void resolveCollisions();
     void syncSnapshot();
+
+    Player* playerById(PlayerId id);
+    const Player* playerById(PlayerId id) const;
+    Player* nearestLivingPlayer(const Vec2& position);
+    const Enemy* nearestLivingEnemy(const Vec2& position) const;
 
     GameConfig config_ {};
     GamePhase phase_ {GamePhase::playing};
@@ -85,8 +93,8 @@ private:
     int spawnSequence_ {0};
     int defeatedEnemyCount_ {0};
     float enemySpawnCooldownRemaining_ {0.0F};
-    PlayerInput input_ {};
-    Player player_ {};
+    std::array<PlayerInput, 2> inputs_ {};
+    std::array<Player, 2> players_ {};
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
     GameSnapshot snapshot_ {};

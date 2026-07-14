@@ -17,6 +17,26 @@
 
 ## 2026-07-14
 
+### 双人协作生存模式
+
+#### 已完成
+
+- 将 `GameModel` 从单一 `P2` 状态扩展为按 `PlayerId` 管理的 P1/P2 双人状态和输入；重开时两名玩家分别出生于竞技场中心左右两侧。
+- `P1` 使用 `WASD` 移动并以较慢射速自动锁定最近敌人；`P2` 使用方向键移动、鼠标瞄准和左键射击。
+- 敌人接触攻击与远程攻击均选择最近存活玩家；远程子弹记录目标玩家，避免命中错误对象。任一玩家生命归零即进入失败状态。
+- View 仅保存两套局部输入状态并发出带 `PlayerId` 的信号；`GameSessionViewModel` 转发命令至 Model。场景按玩家 ID 以不同颜色绘制 P1/P2，HUD 同时显示两人生命。
+- 新增双人移动、P1 自动射击、远程敌人目标选择和双人重开模型测试，并更新 ViewModel 命令测试。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：`cmake --build build-dev-current --config Debug` 和 `cmake --build build-dev-current --config Release` 均构建成功。
+- 在 `PATH` 包含 Qt/MinGW 运行时目录的环境中，Debug 与 Release 均执行 `ctest --test-dir build-dev-current -C <配置> --output-on-failure`，结果均为 `3/3 tests passed`。
+- `survival_model_tests.exe` 通过 `11` 项模型测试；两种配置下的 `survival_view_demo --smoke` 均通过。
+
+#### 已知限制
+
+- 当前范围仅为双人协作生存，尚未加入经验/升级、Boss、反转终局或复活机制；协作阶段任一玩家死亡即失败。
+
 ### 恢复核心战斗闭环
 
 #### 已完成

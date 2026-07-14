@@ -9,7 +9,7 @@ class SessionViewModelTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void movesP2ThroughCommands();
+    void movesPlayersThroughPlayerIdCommands();
     void pauseStopsTickProgress();
     void restartResetsSceneState();
     void mouseAimControlsProjectileDirection();
@@ -17,21 +17,27 @@ private slots:
     void signalNotificationsReachBoundViewModels();
 };
 
-void SessionViewModelTests::movesP2ThroughCommands()
+void SessionViewModelTests::movesPlayersThroughPlayerIdCommands()
 {
     shooter::GameModel model {};
     shooter::GameSessionViewModel sessionViewModel(&model);
     shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
     shooter::GameHudViewModel hudViewModel(&sessionViewModel);
-    const float startX = sceneViewModel.scene()->players.front().position.x;
+    const float playerOneStartX = sceneViewModel.scene()->players.at(0).position.x;
+    const float playerTwoStartX = sceneViewModel.scene()->players.at(1).position.x;
 
-    const shooter::PlayerInput input {
+    const shooter::PlayerInput playerOneInput {
+        .moveX = -1.0F,
+    };
+    const shooter::PlayerInput playerTwoInput {
         .moveX = 1.0F,
     };
-    sessionViewModel.applyPlayerInput(input);
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::one, playerOneInput);
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::two, playerTwoInput);
     sessionViewModel.advanceFrame(0.5F);
 
-    QVERIFY(sceneViewModel.scene()->players.front().position.x > startX);
+    QVERIFY(sceneViewModel.scene()->players.at(0).position.x < playerOneStartX);
+    QVERIFY(sceneViewModel.scene()->players.at(1).position.x > playerTwoStartX);
 }
 
 void SessionViewModelTests::pauseStopsTickProgress()
@@ -56,22 +62,23 @@ void SessionViewModelTests::restartResetsSceneState()
     shooter::GameSessionViewModel sessionViewModel(&model);
     shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
     shooter::GameHudViewModel hudViewModel(&sessionViewModel);
-    const float initialX = sceneViewModel.scene()->players.front().position.x;
+    const float initialPlayerTwoX = sceneViewModel.scene()->players.at(1).position.x;
 
     const shooter::PlayerInput input {
         .moveX = 1.0F,
         .firing = true,
     };
-    sessionViewModel.applyPlayerInput(input);
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::two, input);
     sessionViewModel.advanceFrame(0.4F);
-    QVERIFY(sceneViewModel.scene()->players.front().position.x > initialX);
+    QVERIFY(sceneViewModel.scene()->players.at(1).position.x > initialPlayerTwoX);
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());
 
     sessionViewModel.restart();
 
     QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::playing);
     QCOMPARE(sceneViewModel.scene()->hud.elapsedSeconds, 0.0F);
-    QCOMPARE(sceneViewModel.scene()->players.front().position.x, initialX);
+    QCOMPARE(sceneViewModel.scene()->players.size(), 2U);
+    QCOMPARE(sceneViewModel.scene()->players.at(1).position.x, initialPlayerTwoX);
     QVERIFY(sceneViewModel.scene()->projectiles.empty());
 }
 
@@ -86,7 +93,7 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
         .firing = true,
         .aimDirection = {0.0F, -1.0F},
     };
-    sessionViewModel.applyPlayerInput(input);
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::two, input);
     sessionViewModel.advanceFrame(0.05F);
 
     QVERIFY(!sceneViewModel.scene()->projectiles.empty());

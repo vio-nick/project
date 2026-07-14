@@ -47,12 +47,31 @@ void GameHudViewModel::refreshFromSession()
     }
 
     const HudSnapshot* hud = sessionViewModel_->hud();
+    const GameSnapshot* scene = sessionViewModel_->scene();
     const bool newPaused = hud->phase == GamePhase::paused;
     const QString phasePrefix = hud->phase == GamePhase::defeated ? "Defeated | " : (newPaused ? "Paused | " : "");
-    const QString newStatusMessage = QString("%1P2: Arrows Move | Mouse Aim | Left Click Shoot | P Pause | R Restart | HP: %2/%3 | Time: %4 | Enemies: %5 | Defeated: %6")
+    int playerOneHealth = 0;
+    int playerOneMaxHealth = 0;
+    int playerTwoHealth = 0;
+    int playerTwoMaxHealth = 0;
+    if (scene != nullptr) {
+        for (const PlayerSnapshot& player : scene->players) {
+            if (player.id == PlayerId::one) {
+                playerOneHealth = player.health;
+                playerOneMaxHealth = player.maxHealth;
+            } else if (player.id == PlayerId::two) {
+                playerTwoHealth = player.health;
+                playerTwoMaxHealth = player.maxHealth;
+            }
+        }
+    }
+
+    const QString newStatusMessage = QString("%1P1: WASD Auto Fire HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 | P Pause | R Restart | Time: %6 | Enemies: %7 | Defeated: %8")
         .arg(phasePrefix)
-        .arg(hud->playerHealth)
-        .arg(hud->playerMaxHealth)
+        .arg(playerOneHealth)
+        .arg(playerOneMaxHealth)
+        .arg(playerTwoHealth)
+        .arg(playerTwoMaxHealth)
         .arg(hud->elapsedSeconds, 0, 'f', 1)
         .arg(hud->enemyCount)
         .arg(hud->defeatedEnemyCount);

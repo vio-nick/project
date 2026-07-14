@@ -1,5 +1,7 @@
 #include "view/MainWindow.h"
 
+#include <algorithm>
+
 #include <QKeyEvent>
 #include <QStatusBar>
 
@@ -18,8 +20,8 @@ MainWindow::MainWindow(QWidget* parent)
         updateAimDirectionFromWorldPosition(&worldPosition);
     });
     connect(gameWidget_, &GameWidget::firingChanged, this, [this](bool firing) {
-        inputState_.firing = firing;
-        syncPlayerInput();
+        playerTwoInputState_.firing = firing;
+        syncPlayerInput(PlayerId::two);
     });
 }
 
@@ -88,35 +90,52 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event)
     handleActionKey(event->key(), false);
 }
 
-void MainWindow::syncPlayerInput()
+void MainWindow::syncPlayerInput(PlayerId id)
 {
+    InputState& inputState = id == PlayerId::one ? playerOneInputState_ : playerTwoInputState_;
     PlayerInput input {};
     // 相反方向相减，按下左右或上下两组按键时会自然抵消为 0。
-    input.moveX = static_cast<float>(static_cast<int>(inputState_.moveRight) - static_cast<int>(inputState_.moveLeft));
-    input.moveY = static_cast<float>(static_cast<int>(inputState_.moveDown) - static_cast<int>(inputState_.moveUp));
-    input.firing = inputState_.firing;
-    input.aimDirection = inputState_.aimDirectionPtr != nullptr ? *inputState_.aimDirectionPtr : Vec2 {1.0F, 0.0F};
-    emit playerInputRequested(input);
+    input.moveX = static_cast<float>(static_cast<int>(inputState.moveRight) - static_cast<int>(inputState.moveLeft));
+    input.moveY = static_cast<float>(static_cast<int>(inputState.moveDown) - static_cast<int>(inputState.moveUp));
+    input.firing = inputState.firing;
+    input.aimDirection = inputState.aimDirectionPtr != nullptr ? *inputState.aimDirectionPtr : Vec2 {1.0F, 0.0F};
+    emit playerInputRequested(id, input);
 }
 
 void MainWindow::handleMovementKey(int key, bool pressed)
 {
     switch (key) {
+    case Qt::Key_W:
+        playerOneInputState_.moveUp = pressed;
+        syncPlayerInput(PlayerId::one);
+        break;
+    case Qt::Key_S:
+        playerOneInputState_.moveDown = pressed;
+        syncPlayerInput(PlayerId::one);
+        break;
+    case Qt::Key_A:
+        playerOneInputState_.moveLeft = pressed;
+        syncPlayerInput(PlayerId::one);
+        break;
+    case Qt::Key_D:
+        playerOneInputState_.moveRight = pressed;
+        syncPlayerInput(PlayerId::one);
+        break;
     case Qt::Key_Up:
-        inputState_.moveUp = pressed;
-        syncPlayerInput();
+        playerTwoInputState_.moveUp = pressed;
+        syncPlayerInput(PlayerId::two);
         break;
     case Qt::Key_Down:
-        inputState_.moveDown = pressed;
-        syncPlayerInput();
+        playerTwoInputState_.moveDown = pressed;
+        syncPlayerInput(PlayerId::two);
         break;
     case Qt::Key_Left:
-        inputState_.moveLeft = pressed;
-        syncPlayerInput();
+        playerTwoInputState_.moveLeft = pressed;
+        syncPlayerInput(PlayerId::two);
         break;
     case Qt::Key_Right:
-        inputState_.moveRight = pressed;
-        syncPlayerInput();
+        playerTwoInputState_.moveRight = pressed;
+        syncPlayerInput(PlayerId::two);
         break;
     default:
         break;
@@ -135,7 +154,8 @@ void MainWindow::handleActionKey(int key, bool pressed)
         break;
     case Qt::Key_R:
         emit restartRequested();
-        syncPlayerInput();
+        syncPlayerInput(PlayerId::one);
+        syncPlayerInput(PlayerId::two);
         break;
     default:
         break;
@@ -148,11 +168,14 @@ void MainWindow::updateAimDirectionFromWorldPosition(const QPointF* worldPositio
         return;
     }
 
-    if (scene_->players.empty()) {
+    const auto playerTwo = std::find_if(scene_->players.cbegin(), scene_->players.cend(), [](const PlayerSnapshot& player) {
+        return player.id == PlayerId::two;
+    });
+    if (playerTwo == scene_->players.cend()) {
         return;
     }
 
-    const Vec2 playerPosition = scene_->players.front().position;
+    const Vec2 playerPosition = playerTwo->position;
     const Vec2 worldTarget {
         static_cast<float>(worldPosition->x()),
         static_cast<float>(worldPosition->y()),
@@ -163,8 +186,8 @@ void MainWindow::updateAimDirectionFromWorldPosition(const QPointF* worldPositio
         return;
     }
 
-    aimDirection_ = aimDirection;
-    syncPlayerInput();
+    playerTwoAimDirection_ = aimDirection;
+    syncPlayerInput(PlayerId::two);
 }
 
 }  // namespace shooter

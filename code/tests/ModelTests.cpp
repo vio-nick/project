@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -25,6 +26,15 @@ bool nearlyEqual(float lhs, float rhs, float epsilon = 0.05F)
     return std::fabs(lhs - rhs) <= epsilon;
 }
 
+const shooter::PlayerSnapshot& playerSnapshot(const shooter::GameSnapshot& snapshot, PlayerId id)
+{
+    const auto player = std::find_if(snapshot.players.cbegin(), snapshot.players.cend(), [id](const shooter::PlayerSnapshot& value) {
+        return value.id == id;
+    });
+    require(player != snapshot.players.cend(), "expected player snapshot was not found");
+    return *player;
+}
+
 void testPlayerMovementAndClamp()
 {
     GameConfig config {};
@@ -36,7 +46,7 @@ void testPlayerMovementAndClamp()
     model.setPlayerInput(PlayerId::two, PlayerInput {.moveX = 1.0F});
     model.tick(1.0F);
 
-    const auto& player = model.snapshot().players.front();
+    const auto& player = playerSnapshot(model.snapshot(), PlayerId::two);
     require(
         nearlyEqual(player.position.x, config.arenaWidth - config.playerRadius),
         "P2 should clamp to the right arena boundary");
@@ -130,8 +140,73 @@ void testContactDamageCanDefeatPlayer()
     GameModel model(config);
     model.tick(0.1F);
 
-    require(!model.snapshot().players.front().alive, "contact damage should reduce the player to zero health");
+    require(!playerSnapshot(model.snapshot(), PlayerId::one).alive, "contact damage should reduce the targeted player to zero health");
     require(model.phase() == shooter::GamePhase::defeated, "zero player health should enter the defeated phase");
+}
+
+void testPlayersMoveIndependently()
+{
+    GameModel model {};
+    const float initialPlayerOneX = playerSnapshot(model.snapshot(), PlayerId::one).position.x;
+    const float initialPlayerTwoX = playerSnapshot(model.snapshot(), PlayerId::two).position.x;
+
+    model.setPlayerInput(PlayerId::one, PlayerInput {.moveX = -1.0F});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.moveX = 1.0F});
+    model.tick(0.25F);
+
+    require(playerSnapshot(model.snapshot(), PlayerId::one).position.x < initialPlayerOneX, "P1 should move from its own input");
+    require(playerSnapshot(model.snapshot(), PlayerId::two).position.x > initialPlayerTwoX, "P2 should move from its own input");
+}
+
+void testPlayerOneAutomaticallyTargetsEnemy()
+{
+    GameConfig config {};
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 5.0F;
+
+    GameModel model(config);
+    model.tick(0.05F);
+
+    const auto& playerOne = playerSnapshot(model.snapshot(), PlayerId::one);
+    require(playerOne.aimDirection.y < 0.0F, "P1 should aim toward the spawned enemy");
+    require(!model.snapshot().projectiles.empty(), "P1 should automatically fire at its target");
+}
+
+void testRangedEnemyTargetsNearestPlayer()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.enemyRadius = 8.0F;
+    config.chaserMoveSpeed = 0.0F;
+    config.rangedMoveSpeed = 0.0F;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 0.01F;
+    config.rangedFireCooldown = 0.0F;
+    config.rangedProjectileSpeed = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {14.0F, 40.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.tick(0.03F);
+
+    require(playerSnapshot(model.snapshot(), PlayerId::one).health == config.playerMaxHealth, "ranged fire should not damage the farther player");
+    require(playerSnapshot(model.snapshot(), PlayerId::two).health < config.playerMaxHealth, "ranged fire should target the nearest player");
+}
+
+void testRestartRestoresBothPlayers()
+{
+    GameModel model {};
+    model.setPlayerInput(PlayerId::one, PlayerInput {.moveX = -1.0F});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.moveX = 1.0F, .firing = true});
+    model.tick(0.25F);
+    model.restart();
+
+    const auto& snapshot = model.snapshot();
+    require(snapshot.players.size() == 2, "restart should restore both players");
+    require(playerSnapshot(snapshot, PlayerId::one).alive, "restart should restore P1 health");
+    require(playerSnapshot(snapshot, PlayerId::two).alive, "restart should restore P2 health");
+    require(snapshot.projectiles.empty(), "restart should remove active projectiles");
 }
 
 }  // namespace
@@ -149,6 +224,10 @@ int main()
         {"enemy_spawns_over_time", testEnemySpawnsOverTime},
         {"projectile_defeats_enemy", testProjectileDefeatsEnemy},
         {"contact_damage_can_defeat_player", testContactDamageCanDefeatPlayer},
+        {"players_move_independently", testPlayersMoveIndependently},
+        {"player_one_automatically_targets_enemy", testPlayerOneAutomaticallyTargetsEnemy},
+        {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
+        {"restart_restores_both_players", testRestartRestoresBothPlayers},
     };
 
     int passed = 0;

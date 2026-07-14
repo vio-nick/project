@@ -10,6 +10,7 @@ struct GameConfig {
     int playerMaxHealth {12};
     float playerMoveSpeed {220.0F};
     float playerFireCooldown {0.18F};
+    float playerOneAutoFireCooldown {0.32F};
 
     float projectileRadius {5.0F};
     float projectileSpeed {420.0F};

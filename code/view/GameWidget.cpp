@@ -144,10 +144,10 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     for (const PlayerSnapshot& player : scene_->players) {
-        painter.setBrush(QColor(84, 170, 255));
+        painter.setBrush(player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255));
         painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
 
-        painter.setPen(QPen(QColor(208, 232, 255), 2.0));
+        painter.setPen(QPen(player.id == PlayerId::one ? QColor(208, 255, 218) : QColor(208, 232, 255), 2.0));
         const QPointF start(player.position.x, player.position.y);
         const QPointF end(
             player.position.x + player.aimDirection.x * 42.0F,

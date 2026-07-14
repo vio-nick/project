@@ -14,9 +14,9 @@
 
 其余双人协作、敌人、Boss、成长和反转终局相关内容目前保留在需求目标层，不再作为当前代码基线的一部分；后续如需恢复或扩展，应在新的 MVVM 框架上逐步加回，而不是重新回到原先耦合较高的实现方式。
 
-### 2026-07-14 baseline update
+### 2026-07-14 当前基线更新
 
-This update supersedes the baseline list above. The current implementation includes a single-player combat loop: player and enemy projectiles, chaser and ranged enemies, time-scaled spawning, collision damage, player/enemy health, a defeated state, restart, combat HUD values, and snapshot-driven rendering. Co-op, upgrades, Boss, and the reversal finale remain pending.
+本更新取代上方的单人基线说明。当前实现为本地双人协作生存：`P1` 使用 `WASD` 移动并自动锁定最近敌人射击，`P2` 使用方向键移动、鼠标瞄准和左键射击；两名玩家共享现有敌人、刷怪、碰撞、伤害、生命、失败、重开与快照绘制闭环。经验/升级、Boss 和反转终局仍待后续阶段实现。
 
 ## 1. 项目定位
 

@@ -28,7 +28,7 @@ private slots:
 
 private:
     GameSessionViewModel* sessionViewModel_ {nullptr};
-    QString windowTitle_ {"P2 MVVM Movement and Shooting Demo"};
+    QString windowTitle_ {"Two-Player Cooperative Survival Demo"};
     QString statusMessage_ {};
     bool paused_ {false};
 };

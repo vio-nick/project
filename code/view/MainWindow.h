@@ -29,7 +29,7 @@ public slots:
 
 signals:
     // 命令绑定出口：把 View 收集到的用户操作发送给 ViewModel 执行。
-    void playerInputRequested(const PlayerInput& input);
+    void playerInputRequested(PlayerId id, const PlayerInput& input);
     void pauseRequested();
     void restartRequested();
 protected:
@@ -47,7 +47,7 @@ private:
         Vec2* aimDirectionPtr {nullptr};
     };
 
-    void syncPlayerInput();
+    void syncPlayerInput(PlayerId id);
     void handleMovementKey(int key, bool pressed);
     void handleActionKey(int key, bool pressed);
     void updateAimDirectionFromWorldPosition(const QPointF* worldPosition);
@@ -56,8 +56,9 @@ private:
     SceneProperty scene_ {nullptr};
     TextProperty windowTitle_ {nullptr};
     TextProperty statusMessage_ {nullptr};
-    Vec2 aimDirection_ {1.0F, 0.0F};
-    InputState inputState_ {.aimDirectionPtr = &aimDirection_};
+    Vec2 playerTwoAimDirection_ {1.0F, 0.0F};
+    InputState playerOneInputState_ {};
+    InputState playerTwoInputState_ {.aimDirectionPtr = &playerTwoAimDirection_};
 };
 
 }  // namespace shooter
