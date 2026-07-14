@@ -375,7 +375,7 @@ if (paused_) {
 
 \subsection{团队协作与版本管理}
 
-Git 历史用于展示本项目的并行分支、主题提交、同步与集成过程，不用于把提交作者机械映射为 A/B/C 分工。分工是团队协商确定的主责边界，实际联调中一个提交可能同时修改 Model、ViewModel、View 和 App。仓库曾创建 \texttt{memberA}、\texttt{memberB}、\texttt{wlh} 等个人或功能分支，并出现 Pull Request \#1 至 \#6 的合并记录；7 月 9 日还存在两次 \texttt{dev} 同步合并。教师反馈后，团队把维护重点转移到 \texttt{mvvm} 分支，该分支从 7 月 11 日起连续提交框架、文档、命令、通知和传参调整，并通过提交 \texttt{1ca99ac} 完成一次远程修改同步。当前 HEAD 与远程 \texttt{origin/mvvm} 均指向 \texttt{d918cc0}。
+Git 历史用于展示本项目的并行分支、主题提交、同步与集成过程，不用于把提交作者机械映射为 A/B/C 分工。分工是团队协商确定的主责边界，实际联调中一个提交可能同时修改 Model、ViewModel、View 和 App。仓库曾创建 \texttt{memberA}、\texttt{memberB}、\texttt{wlh} 等个人或功能分支，并出现 Pull Request \#1 至 \#6 的合并记录；7 月 9 日还存在两次 \texttt{dev} 同步合并。教师反馈后，团队把维护重点转移到 \texttt{mvvm} 分支，该分支从 7 月 11 日起连续提交框架、文档、命令、通知和传参调整，并通过提交 \texttt{1ca99ac} 完成一次远程修改同步。本报告将 \texttt{d918cc0} 固定为中期代码验收基线；其后的 \texttt{mid-term} 分支提交仅用于整理报告、验证材料和构建忽略规则，不纳入中期功能统计。
 
 从提交图可以看到，团队通过分支提交、拉取同步和合并保留不同阶段的修改。图中的并行重构分支先形成了 MVVM 框架实现及说明，提交 \texttt{b45ab55}、\texttt{06a9052} 和 \texttt{a7e038f} 提供了后续架构讨论与文档调整的参考；团队随后在当前 \texttt{mvvm} 基线上结合教师反馈和课件要求继续整理 \path{docs/mvvm-architecture.md}，并以该分支的实际实现为最终验收对象。代码与文档采用不同主题的小提交，例如“最小 MVVM 框架”“修改命令与通知细节”“统一通信机制”，便于定位某次调整影响了哪一层。集成后使用统一的 CMake、CTest 和 GUI 烟测验证结果。
 
