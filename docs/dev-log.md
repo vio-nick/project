@@ -2,28 +2,39 @@
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
-
+> 语言约定：本日志的标题、说明、结论和后续记录一律使用中文；代码标识符、命令、路径和产品名称保留原文。新更新的日志插入到本文开头。
 
 ## 2026-07-14
 
-### Core combat loop restored
+### 使用 Qt signal/slot 统一 UI 属性通知
 
-#### Completed
+#### 已完成
 
-- Restored model-owned chaser/ranged enemies, time-scaled spawning, enemy/player projectiles, contact damage, player health, and the defeated phase.
-- Extended snapshots for enemy state, projectile faction, health, and combat HUD values; the existing Model -> ViewModel -> View notification chain remains unchanged.
-- Added model tests for spawning, projectile kills, and defeat by contact damage, plus a ViewModel snapshot-notification test.
+- 使用具名 Qt 信号与槽替换自定义的 `PropertyTrigger` / `ViewPropertyId` 通知链。
+- `GameSessionViewModel` 现在发出场景、HUD 和竞技场尺寸变更信号；场景和 HUD 投影 ViewModel 转发或派生各自面向展示的信号。
+- `GameApp` 将 ViewModel 信号直接连接至 `MainWindow` 刷新槽；ViewModel 测试使用 `QSignalSpy` 验证通知链。
+- 删除废弃的 `PropertyBinding` 源文件，并将 Qt signal/slot 记录为新增 View/ViewModel 通知的项目约定。
 
-#### Verification
+## 2026-07-14
 
-- `cmake --build build-dev-current --config Debug` completed successfully.
-- `cmake --build build-dev-current --config Release` completed successfully.
-- With the Qt/MinGW runtime directories available on `PATH`, `ctest --test-dir build-dev-current -C Debug --output-on-failure` reported `3/3 tests passed`.
-- The same Release test command also reported `3/3 tests passed`.
+### 恢复核心战斗闭环
 
-#### Known limits
+#### 已完成
 
-- This is the single-player core combat loop. Experience/upgrades, Boss, local co-op, and the reversal finale are still pending and must continue to extend the Model and ViewModel layers rather than adding rules to View.
+- 恢复由模型负责的追踪/远程敌人、按时间缩短间隔的刷怪、敌我子弹、接触伤害、玩家生命和失败阶段。
+- 扩展敌人状态、弹道阵营、生命和战斗 HUD 快照字段；既有的 `Model -> ViewModel -> View` 通知链保持不变。
+- 新增生成、子弹击杀和接触伤害致败的模型测试，以及 ViewModel 快照通知测试。
+
+#### 验证
+
+- `cmake --build build-dev-current --config Debug` 构建成功。
+- `cmake --build build-dev-current --config Release` 构建成功。
+- 在 `PATH` 包含 Qt/MinGW 运行时目录的环境中，`ctest --test-dir build-dev-current -C Debug --output-on-failure` 报告 `3/3 tests passed`。
+- 相同的 Release 测试命令同样报告 `3/3 tests passed`。
+
+#### 已知限制
+
+- 当前为单人核心战斗闭环。经验/升级、Boss、本地双人和反转终局仍待实现，后续必须继续扩展 Model 和 ViewModel 层，而不能将规则加入 View。
 
 ## 2026-07-13
 
@@ -78,65 +89,65 @@
 
 - 本次发现的 `common/` 单层辅助函数问题已修正；后续新增公共类型时仍需按跨层实际使用情况审查。
 
-### MVVM command ownership and notification chain adjustment
+### MVVM 命令归属与通知链调整
 
-#### Completed
+#### 已完成
 
-- Rewrote `docs/mvvm-architecture.md` in clean UTF-8 Chinese and folded in four clarified project rules:
-  - concrete commands must not live in `common/`
-  - the project must keep a full `Model -> ViewModel -> View` notification chain
-  - raw keyboard/mouse input state belongs to `view/`, not `viewmodel/`
-  - cross-layer binding interfaces should prefer pointers over references
-- Removed `code/common/Commands.h` and moved command ownership back to concrete `ViewModel` / `Model` methods.
-- Added a model observer interface in `code/model/GameModel.h` so `GameModel` can actively notify `GameSessionViewModel` after state changes.
-- Refactored `GameSessionViewModel` to stop storing raw key/mouse state; it now accepts prepared `PlayerInput` data and refreshes itself from model notifications.
-- Refactored `GameWidget` and `MainWindow` to hold injected viewmodel pointers, keep input state in the view layer, and read scene data through pointers instead of copying snapshots into widgets.
-- Simplified `GameApp` back to object creation + dependency injection.
+- 以规范 UTF-8 中文重写 `docs/mvvm-architecture.md`，并纳入四项澄清后的项目规则：
+  - 具体命令不得放在 `common/` 中。
+  - 项目必须保持完整的 `Model -> ViewModel -> View` 通知链。
+  - 原始键盘/鼠标输入状态属于 `view/`，不属于 `viewmodel/`。
+  - 跨层绑定接口应优先使用指针而非引用。
+- 删除 `code/common/Commands.h`，将命令归属移回具体的 `ViewModel` / `Model` 方法。
+- 在 `code/model/GameModel.h` 新增模型观察者接口，使 `GameModel` 在状态变化后能主动通知 `GameSessionViewModel`。
+- 重构 `GameSessionViewModel`，使其不再保存原始键鼠状态；它现在接收已整理的 `PlayerInput` 数据，并根据模型通知刷新自身状态。
+- 重构 `GameWidget` 和 `MainWindow`，使其持有注入的 ViewModel 指针、在 View 层保存输入状态，并通过指针读取场景数据而不是将快照复制到控件中。
+- 将 `GameApp` 简化回对象创建和依赖注入职责。
 
-### View no longer includes viewmodel headers
+### View 不再包含 ViewModel 头文件
 
-#### Completed
+#### 已完成
 
-- Removed the remaining direct `view -> viewmodel` header dependency from `code/view/MainWindow.*` and `code/view/GameWidget.*`.
-- Added `code/view/ViewBindings.h` as a view-local binding contract for read-only accessors and command entry points, instead of letting `view/` know concrete `ViewModel` classes.
-- Moved all `ViewModel -> View` signal connections back into `code/app/GameApp.cpp`, so `app/` is now the only layer that sees both sides of the binding.
-- Updated `docs/mvvm-architecture.md` to explicitly state that `view/` must not include `viewmodel/` headers and should only receive app-bound read-only properties, commands, and notification entries.
+- 移除 `code/view/MainWindow.*` 和 `code/view/GameWidget.*` 中剩余的 `view -> viewmodel` 直接头文件依赖。
+- 新增 `code/view/ViewBindings.h`，作为 View 层本地的只读访问器和命令入口绑定契约，避免让 `view/` 了解具体 `ViewModel` 类。
+- 将全部 `ViewModel -> View` 信号连接移回 `code/app/GameApp.cpp`，使 `app/` 成为唯一同时了解绑定两端的层。
+- 更新 `docs/mvvm-architecture.md`，明确 `view/` 不得包含 `viewmodel/` 头文件，只能接收 App 绑定的只读属性、命令和通知入口。
 
-#### Verification
+#### 验证
 
-- Ran `cmake --build build-qt6-mingw1310 --config Debug`
-- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
-- Test result: `3/3 tests passed`
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug`。
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`。
+- 测试结果：`3/3 tests passed`。
 
-#### Verification
+#### 验证
 
-- Ran `cmake --build build-qt6-mingw1310 --config Debug`
-- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
-- Test result: `3/3 tests passed`
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug`。
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`。
+- 测试结果：`3/3 tests passed`。
 
-### MVVM binding cleanup for app/view/viewmodel boundaries
+### App/View/ViewModel 边界的 MVVM 绑定清理
 
-#### Completed
+#### 已完成
 
-- In an intermediate iteration, runtime binding responsibility was moved back into `code/app/GameApp.cpp` to separate assembly from rendering logic; this was later refined again in the pointer-injection pass recorded above.
-- Refactored `GameSessionViewModel` into the single gameplay-facing source viewmodel for model state projection and commands; it now owns the read-only scene snapshot, HUD snapshot, and arena metadata emitted to the rest of the UI layer.
-- Converted `GameSceneViewModel` and `GameHudViewModel` from writable caches into read-only projection viewmodels that observe `GameSessionViewModel` instead of being mutated by it.
-- At that stage, `GameWidget` and `MainWindow` were switched to setter-based scene refresh and injected commands; this design has since been superseded by the later removal of `code/common/Commands.h` and the switch to pointer-based injection.
-- At that stage, `MoveIntent` was introduced as an intermediate command representation; it has since been removed together with the command-in-common approach.
-- Moved pause/resume ownership from `GameSessionViewModel` into `GameModel`, so gameplay phase now lives in the domain layer instead of being simulated in the viewmodel layer.
-- Updated `code/tests/ViewModelTests.cpp` to reflect the new construction and binding flow.
-- Added a model-level pause/resume regression test in `code/tests/ModelTests.cpp`.
+- 在一次中间迭代中，运行时绑定职责被收回至 `code/app/GameApp.cpp`，以分离装配与绘制逻辑；随后又按上文记录的指针注入方案进一步优化。
+- 将 `GameSessionViewModel` 重构为面向游戏玩法的唯一源 ViewModel，负责投射模型状态并暴露命令；它现在持有供其余 UI 层使用的只读场景快照、HUD 快照和竞技场元数据。
+- 将 `GameSceneViewModel` 和 `GameHudViewModel` 从可写缓存改为只读投影视图模型，它们观察 `GameSessionViewModel`，不再由其直接修改。
+- 当时，`GameWidget` 和 `MainWindow` 切换为基于 setter 的场景刷新和注入命令；该设计后来已被删除 `code/common/Commands.h` 并改为指针注入的方案取代。
+- 当时引入 `MoveIntent` 作为中间命令表示；它已连同放置在 `common/` 中的命令方案一起删除。
+- 将暂停/继续的归属从 `GameSessionViewModel` 移至 `GameModel`，使游戏阶段位于领域层，而非由 ViewModel 层模拟。
+- 更新 `code/tests/ViewModelTests.cpp`，以反映新的创建和绑定流程。
+- 在 `code/tests/ModelTests.cpp` 中新增模型层暂停/继续回归测试。
 
-#### Verification
+#### 验证
 
-- Ran `cmake --build build-qt6-mingw1310 --config Debug`
-- Ran `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`
-- Test result: `3/3 tests passed`
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug`。
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure`。
+- 测试结果：`3/3 tests passed`。
 
-#### Known limits
+#### 已知限制
 
-- `GameSessionViewModel` is now the authoritative gameplay viewmodel, while `GameSceneViewModel` and `GameHudViewModel` are thin projections. This keeps the current minimal demo scope and the MVVM boundary cleaner, but it does not yet introduce a larger `GamePart` composition object.
-- The garbled `docs/mvvm-architecture.md` copy has since been replaced by a rewritten UTF-8 version in the later adjustment recorded above.
+- `GameSessionViewModel` 现在是权威的玩法 ViewModel，而 `GameSceneViewModel` 和 `GameHudViewModel` 是轻量投影。这保持了当前最小演示范围和更清晰的 MVVM 边界，但尚未引入更大的 `GamePart` 组合对象。
+- `docs/mvvm-architecture.md` 的乱码副本已在上文记录的后续调整中被重写的 UTF-8 版本替换。
 
 ### MVVM 框架重构为最小 P2 演示
 
@@ -677,13 +688,4 @@
 ### 验证
 
 - 本次仅修改文档，未运行 CMake 构建。
-## 2026-07-14
 
-### Unified UI property notifications with Qt signal/slot
-
-#### Completed
-
-- Replaced the custom `PropertyTrigger` / `ViewPropertyId` notification chain with named Qt signals and slots.
-- `GameSessionViewModel` now emits scene, HUD, and arena-size changes; the scene and HUD projection ViewModels forward or derive their own presentation-specific signals.
-- `GameApp` connects ViewModel signals directly to `MainWindow` refresh slots, and ViewModel tests use `QSignalSpy` to verify the notification chain.
-- Removed the obsolete `PropertyBinding` source files and documented Qt signal/slot as the project convention for new View/ViewModel notifications.
