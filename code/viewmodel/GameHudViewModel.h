@@ -13,22 +13,20 @@ class GameHudViewModel : public QObject {
     Q_OBJECT
 
 public:
-    GameHudViewModel(
-        GameSessionViewModel* sessionViewModel,
-        QObject* parent = nullptr);
+    explicit GameHudViewModel(GameSessionViewModel* sessionViewModel, QObject* parent = nullptr);
 
     const QString* windowTitle() const;
     const QString* statusMessage() const;
     bool paused() const;
 
 signals:
-    void windowTitleChanged();
     void statusMessageChanged();
     void pausedChanged();
 
-private:
+private slots:
     void refreshFromSession();
 
+private:
     GameSessionViewModel* sessionViewModel_ {nullptr};
     QString windowTitle_ {"P2 MVVM Movement and Shooting Demo"};
     QString statusMessage_ {};

@@ -27,6 +27,21 @@
 
 ## 2026-07-13
 
+### 属性绑定改为课件 PropertyTrigger 形式
+
+#### 已完成
+
+- 撤销此前未提交的 `Q_PROPERTY` 绑定改动，按 `Slides/SJDXQcourseware-src/lesson2` 示例新增 `PropertyTrigger`、`ViewPropertyId` 与可取消订阅的通知 cookie。
+- `GameSessionViewModel` 发布场景、HUD 和竞技场尺寸属性 ID；`GameSceneViewModel`、`GameHudViewModel` 订阅后转发各自的显示属性通知。
+- `GameApp` 改为直接向 `MainWindow` 注入稳定的只读属性指针，并注册窗口通知回调；View 根据属性 ID 局部刷新，命令绑定继续使用 Qt signal/slot。
+- 为 ViewModel 测试新增属性通知链路覆盖，验证场景、状态栏文本和暂停状态能到达订阅端。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：`cmake --build build-qt6-mingw1310 --config Debug` 成功。
+- `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure` 通过 `3/3` 测试，包含属性通知链路测试和 GUI smoke test。
+- `build-qt6-mingw1310\\code\\Debug\\survival_view_demo.exe --smoke` 成功启动并自动退出。
+
 ### 命令绑定统一为 Qt signal/slot
 
 #### 已完成
@@ -180,7 +195,7 @@
 #### 已知限制
 
 - 当前文档给出的是“严格按 MVVM 校正现有代码”的落地方案，还没有同步完成对应代码重构；后续真正实施时，需要按文档中的分步顺序推进，避免一次性大范围改动导致 Demo 中断。
-- 由于项目当前使用 Qt Widgets 而非 QML，属性绑定方案将以 `Q_PROPERTY + NOTIFY` 或等价的 Widgets 绑定方式为主，而不是直接照搬 QML 式声明式绑定写法。
+- 当前属性绑定已按课件示例落实为 `PropertyTrigger + ViewPropertyId + 属性指针`；Qt Widgets 仅用于 View 与命令 signal/slot，不使用 `Q_PROPERTY` 作为属性绑定机制。
 
 ### 补充 Windows Qt6 编译运行文档
 
@@ -662,3 +677,13 @@
 ### 验证
 
 - 本次仅修改文档，未运行 CMake 构建。
+## 2026-07-14
+
+### Unified UI property notifications with Qt signal/slot
+
+#### Completed
+
+- Replaced the custom `PropertyTrigger` / `ViewPropertyId` notification chain with named Qt signals and slots.
+- `GameSessionViewModel` now emits scene, HUD, and arena-size changes; the scene and HUD projection ViewModels forward or derive their own presentation-specific signals.
+- `GameApp` connects ViewModel signals directly to `MainWindow` refresh slots, and ViewModel tests use `QSignalSpy` to verify the notification chain.
+- Removed the obsolete `PropertyBinding` source files and documented Qt signal/slot as the project convention for new View/ViewModel notifications.

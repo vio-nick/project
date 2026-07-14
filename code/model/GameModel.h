@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QObject>
 #include <vector>
 
 #include "common/GameSnapshot.h"
@@ -7,20 +8,12 @@
 
 namespace shooter {
 
-class GameModelObserver {
+class GameModel : public QObject {
+    Q_OBJECT
+
 public:
-    virtual ~GameModelObserver() = default;
-
-    virtual void onModelChanged() = 0;
-};
-
-class GameModel {
-public:
-    GameModel();
-    explicit GameModel(GameConfig config);
-
-    void addObserver(GameModelObserver* observer);
-    void removeObserver(GameModelObserver* observer);
+    explicit GameModel(QObject* parent = nullptr);
+    explicit GameModel(GameConfig config, QObject* parent = nullptr);
 
     void restart();
     void pause();
@@ -33,6 +26,9 @@ public:
     const GameSnapshot& snapshot() const;
 
     void setPlayerPosition(PlayerId id, Vec2 position);
+
+signals:
+    void stateChanged();
 
 private:
     struct Player {
@@ -80,7 +76,6 @@ private:
     void spawnEnemyProjectile(const Enemy& enemy);
     void resolveCollisions();
     void syncSnapshot();
-    void notifyObservers();
 
     GameConfig config_ {};
     GamePhase phase_ {GamePhase::playing};
@@ -94,7 +89,6 @@ private:
     Player player_ {};
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
-    std::vector<GameModelObserver*> observers_ {};
     GameSnapshot snapshot_ {};
 };
 

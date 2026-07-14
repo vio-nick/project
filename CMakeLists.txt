@@ -12,9 +12,7 @@ set(CMAKE_AUTOUIC ON)
 
 include(CTest)
 
-find_package(QT NAMES Qt6 Qt5 QUIET COMPONENTS Core Widgets Test)
-if(QT_FOUND)
-    find_package(Qt${QT_VERSION_MAJOR} QUIET COMPONENTS Core Widgets Test)
-endif()
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Widgets Test)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Widgets Test)
 
 add_subdirectory(code)

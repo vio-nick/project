@@ -11,12 +11,8 @@ class GameSessionViewModel;
 
 class GameSceneViewModel : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QSizeF arenaSize READ arenaSize NOTIFY arenaSizeChanged)
-
 public:
-    GameSceneViewModel(
-        GameSessionViewModel* sessionViewModel,
-        QObject* parent = nullptr);
+    explicit GameSceneViewModel(GameSessionViewModel* sessionViewModel, QObject* parent = nullptr);
 
     const GameSnapshot* scene() const;
     const QSizeF* arenaSize() const;

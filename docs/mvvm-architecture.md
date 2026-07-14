@@ -29,6 +29,8 @@ App：创建对象、建立绑定、管理生命周期
 
 属性绑定回答“View 要读什么”。`ViewModel` 向 `View` 暴露只读、可绘制的数据；`View` 只读取它们来绘制或更新控件。
 
+本项目使用稳定的只读属性指针提供绘制数据，`App` 在启动时将其注入 View；属性变化由 ViewModel 的具名 Qt signal 通知，`GameApp` 用 `QObject::connect` 将信号连接到 View 的局部刷新 slot。该机制不使用 `Q_PROPERTY`、`PropertyTrigger` 或属性 ID 分发器。
+
 ```text
 Model 数据
   -> ViewModel 选择、组合或转换
@@ -61,7 +63,7 @@ Model 状态/可绘制数据变化
   -> View 刷新
 ```
 
-`Model -> ViewModel` 可用纯 C++ 观察者、回调或轻量事件；`ViewModel -> View` 在 Qt Widgets 中可用 signal/slot。只有“待处理输入”改变、但尚未改变任何已暴露场景/HUD 数据时，不要求抢先发送刷新通知；实际 `tick()` 或规则执行后必须通知。
+`Model -> ViewModel` 可保留纯 C++ 观察者、回调或轻量事件；所有 Qt View/ViewModel 间的 UI 状态通知使用具名 Qt signal/slot。只有“待处理输入”改变、但尚未改变任何已暴露场景/HUD 数据时，不要求抢先发送刷新通知；实际 `tick()` 或规则执行后必须通知。
 
 `App` 可以建立 `ViewModel -> View` 的连接，但不能成为业务通知的接收者、翻译者或规则执行者。
 
@@ -113,7 +115,7 @@ tests -> model / viewmodel / common
 
 `view/` 负责 Qt 控件、布局、绘制、坐标换算和局部输入状态。它可以读取已绑定的只读属性，根据鼠标位置和场景属性计算瞄准方向，并把输入组织为 `PlayerInput`。
 
-`view/` 不得包含 `model/` 或具体 `viewmodel/` 头文件，不得直接修改 `Model`，不得在 `paintEvent` 中实现游戏规则。它只能保存由 `App` 注入的属性访问器、命令入口和通知连接。
+`view/` 不得包含 `model/` 或具体 `viewmodel/` 头文件，不得直接修改 `Model`，不得在 `paintEvent` 中实现游戏规则。它只能保存由 `App` 注入的属性指针、命令入口和刷新 slot。
 
 ### 3.4 App
 
@@ -128,18 +130,19 @@ tests -> model / viewmodel / common
 - 值类型和数学类型：`Vec2`；
 - ID、枚举和跨层输入数据：`PlayerId`、`GamePhase`、`PlayerInput`；
 - 只读快照：`GameSnapshot`、`HudSnapshot`；
-- 跨层通用的通知、属性 ID 或通用命令基类（若项目确有多个层共同使用）。
+- 跨层通用的轻量数据或通用命令基类（若项目确有多个层共同使用）。
 
 不得放入只被一个模块使用的游戏规则、仅某个 ViewModel 使用的具体命令、Qt 视图对象，或为未来猜测而预建的类型。通用命令接口可以在 `common/`，具体命令及其专属参数应在所属 `ViewModel` 附近；带明确签名的 `std::function` 不需要额外抽象接口。
 
-## 10. 当前 Qt 命令绑定实现
+## 10. 当前 Qt signal/slot 绑定实现
 
-为统一 Qt Widgets 代码中的绑定方式，当前项目将 **View 到 ViewModel 的命令绑定** 固定为 Qt signal/slot：
+为统一 Qt Widgets 代码中的绑定方式，当前项目将 **View/ ViewModel 间的命令与 UI 状态通知** 固定为 Qt signal/slot：
 
 - `MainWindow` 声明 `playerInputRequested`、`pauseRequested` 和 `restartRequested` 信号；View 只负责把键鼠状态整理为 `PlayerInput` 后发出信号。
 - `GameSessionViewModel` 将 `applyPlayerInput`、`togglePause`、`restart` 声明为 public slot；这些 slot 协调 `GameModel`，但不处理原始 Qt 键鼠事件。
 - `GameApp` 作为组合根，以 `QObject::connect` 建立 `MainWindow -> GameSessionViewModel` 连接；App 不在 lambda 或回调中实现暂停、重开或输入规则。
-- `ViewModel -> View` 的场景/HUD 刷新同样使用 signal/slot。只读绘制数据继续以访问器注入，原因是绘制时由 View 主动读取快照，而不是一次用户命令。
+- `GameSessionViewModel` 发出场景、HUD 和竞技场尺寸信号；`GameSceneViewModel` 转发场景/尺寸信号，`GameHudViewModel` 生成状态栏文本后发出状态与暂停信号。
+- `GameApp` 将 Scene/HUD 的只读属性地址注入 `MainWindow`，并以 `QObject::connect` 把每个 ViewModel 信号连接到对应刷新 slot。View 通过 slot 调用 `update()` 或刷新相应 HUD 控件。
 
 因此，`view/` 不包含具体 ViewModel 头文件，也不持有 ViewModel 指针；命令的业务实现仍位于 ViewModel/Model，而 App 仅负责对象装配和连接。
 
@@ -207,3 +210,11 @@ GameLoop / App 帧触发
 - ex4 是 MVC：View 直接持有 Model。
 - ex5/ex6 的 Book、Meitu 展示了属性、命令、通知三种绑定；它们是本项目最直接的绑定参考。
 - ex5/ex6 的 Plane 使用课件所称的 MVFM 思路：地图数据可视作功能模型、精灵图片由 ViewModel 暴露。它说明“数据可绘制时无需强制转换”，但不要求本项目删除独立的规则 Model。
+## Qt signal/slot notification policy (2026-07-14)
+
+This project standardizes all ViewModel-to-View and ViewModel-to-ViewModel UI-state notifications on Qt signals and slots. Do not add `PropertyTrigger`, callback lists, notification cookies, or a `ViewPropertyId` dispatcher for new UI properties.
+
+- ViewModels that publish UI changes inherit from `QObject`, declare a narrow signal for each observable concern (for example, `sceneChanged()`, `arenaSizeChanged()`, or `statusMessageChanged()`), and emit it after their exposed state has changed.
+- Views expose focused refresh slots. `GameApp`, as the composition root, connects the signal to its target slot with `QObject::connect`; it does not implement gameplay rules inside a connection lambda.
+- Use separate signals when different parts of the View can update independently. A generic "property changed" signal is reserved for cases where the changed property cannot be expressed more clearly.
+- Qt signal/slot is the required notification mechanism for new Qt View/ViewModel communication. The Model remains free of QWidget or concrete View dependencies; its existing domain observer boundary is not a UI property-binding mechanism.

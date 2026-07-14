@@ -1,7 +1,5 @@
 #include "view/MainWindow.h"
 
-#include <utility>
-
 #include <QKeyEvent>
 #include <QStatusBar>
 
@@ -25,25 +23,25 @@ MainWindow::MainWindow(QWidget* parent)
     });
 }
 
-void MainWindow::setSceneAccessor(SceneAccessor accessor)
+void MainWindow::setScene(SceneProperty scene)
 {
-    sceneAccessor_ = accessor;
-    gameWidget_->setSceneAccessor(std::move(accessor));
+    scene_ = scene;
+    gameWidget_->setScene(scene_);
 }
 
-void MainWindow::setArenaSizeAccessor(ArenaSizeAccessor accessor)
+void MainWindow::setArenaSize(ArenaSizeProperty arenaSize)
 {
-    gameWidget_->setArenaSizeAccessor(std::move(accessor));
+    gameWidget_->setArenaSize(arenaSize);
 }
 
-void MainWindow::setWindowTitleAccessor(TextAccessor accessor)
+void MainWindow::setWindowTitleProperty(TextProperty windowTitle)
 {
-    windowTitleAccessor_ = std::move(accessor);
+    windowTitle_ = windowTitle;
 }
 
-void MainWindow::setStatusMessageAccessor(TextAccessor accessor)
+void MainWindow::setStatusMessage(TextProperty statusMessage)
 {
-    statusMessageAccessor_ = std::move(accessor);
+    statusMessage_ = statusMessage;
 }
 
 void MainWindow::refreshScene()
@@ -58,19 +56,13 @@ void MainWindow::refreshArenaSize()
 
 void MainWindow::refreshHud()
 {
-    if (windowTitleAccessor_) {
-        const QString* windowTitle = windowTitleAccessor_();
-        if (windowTitle != nullptr) {
-            setWindowTitle(*windowTitle);
-        }
+    if (windowTitle_ != nullptr) {
+        setWindowTitle(*windowTitle_);
     }
 
-    if (statusMessageAccessor_) {
-        const QString* statusMessage = statusMessageAccessor_();
-        if (statusMessage != nullptr) {
-            statusBar()->showMessage(*statusMessage);
-            return;
-        }
+    if (statusMessage_ != nullptr) {
+        statusBar()->showMessage(*statusMessage_);
+        return;
     }
 
     statusBar()->clearMessage();
@@ -151,16 +143,15 @@ void MainWindow::handleActionKey(int key, bool pressed)
 
 void MainWindow::updateAimDirectionFromWorldPosition(const QPointF* worldPosition)
 {
-    if (worldPosition == nullptr || !sceneAccessor_) {
+    if (worldPosition == nullptr || scene_ == nullptr) {
         return;
     }
 
-    const GameSnapshot* scene = sceneAccessor_();
-    if (scene == nullptr || scene->players.empty()) {
+    if (scene_->players.empty()) {
         return;
     }
 
-    const Vec2 playerPosition = scene->players.front().position;
+    const Vec2 playerPosition = scene_->players.front().position;
     const Vec2 worldTarget {
         static_cast<float>(worldPosition->x()),
         static_cast<float>(worldPosition->y()),

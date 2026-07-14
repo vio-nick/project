@@ -16,11 +16,11 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget* parent = nullptr);
 
-    void setSceneAccessor(SceneAccessor accessor);
-    void setArenaSizeAccessor(ArenaSizeAccessor accessor);
-    void setWindowTitleAccessor(TextAccessor accessor);
-    void setStatusMessageAccessor(TextAccessor accessor);
-
+    void setScene(SceneProperty scene);
+    void setArenaSize(ArenaSizeProperty arenaSize);
+    void setWindowTitleProperty(TextProperty windowTitle);
+    void setStatusMessage(TextProperty statusMessage);
+public slots:
     void refreshScene();
     void refreshArenaSize();
     void refreshHud();
@@ -50,9 +50,9 @@ private:
     void updateAimDirectionFromWorldPosition(const QPointF* worldPosition);
 
     GameWidget* gameWidget_ {nullptr};
-    SceneAccessor sceneAccessor_ {};
-    TextAccessor windowTitleAccessor_ {};
-    TextAccessor statusMessageAccessor_ {};
+    SceneProperty scene_ {nullptr};
+    TextProperty windowTitle_ {nullptr};
+    TextProperty statusMessage_ {nullptr};
     Vec2 aimDirection_ {1.0F, 0.0F};
     InputState inputState_ {.aimDirectionPtr = &aimDirection_};
 };

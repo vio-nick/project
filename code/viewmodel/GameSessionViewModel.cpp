@@ -9,18 +9,11 @@ GameSessionViewModel::GameSessionViewModel(
     , model_(model)
 {
     if (model_ != nullptr) {
-        model_->addObserver(this);
+        connect(model_, &GameModel::stateChanged, this, &GameSessionViewModel::onModelChanged);
         arenaSize_ = QSizeF(model_->config().arenaWidth, model_->config().arenaHeight);
     }
 
     refreshState();
-}
-
-GameSessionViewModel::~GameSessionViewModel()
-{
-    if (model_ != nullptr) {
-        model_->removeObserver(this);
-    }
 }
 
 const GameSnapshot* GameSessionViewModel::scene() const

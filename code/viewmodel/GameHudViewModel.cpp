@@ -13,9 +13,7 @@ GameHudViewModel::GameHudViewModel(
     refreshFromSession();
 
     if (sessionViewModel_ != nullptr) {
-        connect(sessionViewModel_, &GameSessionViewModel::hudChanged, this, [this]() {
-            refreshFromSession();
-        });
+        connect(sessionViewModel_, &GameSessionViewModel::hudChanged, this, &GameHudViewModel::refreshFromSession);
     }
 }
 
