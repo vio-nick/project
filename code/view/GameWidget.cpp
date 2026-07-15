@@ -1,10 +1,13 @@
 #include "view/GameWidget.h"
 
 #include <algorithm>
+#include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPen>
+#include <QPixmap>
+#include <QSet>
 
 namespace shooter {
 
@@ -25,6 +28,47 @@ QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
         bounds.left() + (bounds.width() - scaledSize.width()) * 0.5,
         bounds.top() + (bounds.height() - scaledSize.height()) * 0.5);
     return QRectF(topLeft, scaledSize);
+}
+
+int playerDirectionRow(const shooter::Vec2& direction)
+{
+    if (std::abs(direction.x) < 0.35F) {
+        return direction.y < 0.0F ? 5 : 0;
+    }
+    if (direction.x < 0.0F) {
+        return direction.y < 0.0F ? 2 : 1;
+    }
+    return direction.y < 0.0F ? 4 : 3;
+}
+
+bool drawSpriteFrame(
+    QPainter& painter,
+    const QPixmap& sheet,
+    const QSize& frameSize,
+    int frameCount,
+    int row,
+    int frameIndex,
+    const QRectF& target,
+    bool flipHorizontal = false)
+{
+    if (sheet.isNull() || frameSize.isEmpty() || frameCount <= 0) {
+        return false;
+    }
+
+    const int safeFrame = frameIndex % frameCount;
+    const QRect source(safeFrame * frameSize.width(), row * frameSize.height(), frameSize.width(), frameSize.height());
+    if (!sheet.rect().contains(source)) {
+        return false;
+    }
+
+    painter.save();
+    if (flipHorizontal) {
+        painter.translate(target.left() + target.right(), 0.0);
+        painter.scale(-1.0, 1.0);
+    }
+    painter.drawPixmap(target, sheet, source);
+    painter.restore();
+    return true;
 }
 
 void drawHealthBar(QPainter& painter, const QPointF& center, float radius, int health, int maxHealth)
@@ -100,6 +144,24 @@ GameWidget::GameWidget(QWidget* parent)
 {
     setMinimumSize(960, 540);
     setMouseTracking(true);
+
+    const QPixmap floorSheet(":/assets/arena/floor.png");
+    if (!floorSheet.isNull()) {
+        arenaFloorTile_ = floorSheet.copy(320, 16, 16, 16).scaled(32, 32, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    }
+    const QPixmap borderSheet(":/assets/arena/border.png");
+    if (!borderSheet.isNull()) {
+        arenaBorderTile_ = borderSheet.copy(16, 16, 16, 16).scaled(32, 32, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    }
+    playerOneSprite_.load(":/assets/characters/p1_support.png");
+    playerOneWalkSprite_.load(":/assets/characters/p1_support_walk.png");
+    playerTwoSprite_.load(":/assets/characters/p2_survivor.png");
+    playerTwoWalkSprite_.load(":/assets/characters/p2_survivor_walk.png");
+    finalBossSprite_.load(":/assets/characters/p1_final_boss.png");
+    chaserSprite_.load(":/assets/enemies/chaser.png");
+    rangedSprite_.load(":/assets/enemies/ranged.png");
+    stageBossSprite_.load(":/assets/enemies/stage_boss.png");
+    summonedMinionSprite_.load(":/assets/enemies/summoned_minion.png");
 }
 
 void GameWidget::setScene(SceneProperty scene)
@@ -114,12 +176,60 @@ void GameWidget::setArenaSize(ArenaSizeProperty arenaSize)
 
 void GameWidget::refreshScene()
 {
+    updateMotionState();
     update();
 }
 
 void GameWidget::refreshArenaSize()
 {
     update();
+}
+
+void GameWidget::updateMotionState()
+{
+    if (scene_ == nullptr) {
+        playerPositionKnown_.fill(false);
+        playerMoving_.fill(false);
+        previousEnemyPositions_.clear();
+        enemyFacingLeft_.clear();
+        return;
+    }
+
+    for (const PlayerSnapshot& player : scene_->players) {
+        const std::size_t index = static_cast<std::size_t>(player.id);
+        if (index >= playerMoving_.size()) {
+            continue;
+        }
+
+        const QPointF current(player.position.x, player.position.y);
+        playerMoving_[index] = playerPositionKnown_[index]
+            && QLineF(previousPlayerPositions_[index], current).length() > 0.05;
+        previousPlayerPositions_[index] = current;
+        playerPositionKnown_[index] = true;
+    }
+
+    QSet<int> currentEnemyIds;
+    for (const EnemySnapshot& enemy : scene_->enemies) {
+        currentEnemyIds.insert(enemy.id);
+        const QPointF current(enemy.position.x, enemy.position.y);
+        const auto previous = previousEnemyPositions_.constFind(enemy.id);
+        if (previous != previousEnemyPositions_.cend()) {
+            const qreal deltaX = current.x() - previous->x();
+            if (std::abs(deltaX) > 0.05) {
+                enemyFacingLeft_[enemy.id] = deltaX < 0.0;
+            }
+        }
+        previousEnemyPositions_[enemy.id] = current;
+    }
+
+    for (auto iterator = previousEnemyPositions_.begin(); iterator != previousEnemyPositions_.end();) {
+        if (!currentEnemyIds.contains(iterator.key())) {
+            enemyFacingLeft_.remove(iterator.key());
+            iterator = previousEnemyPositions_.erase(iterator);
+        } else {
+            ++iterator;
+        }
+    }
 }
 
 QRectF GameWidget::arenaViewport() const
@@ -157,6 +267,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
     painter.fillRect(rect(), QColor(12, 16, 22));
 
     if (scene_ == nullptr || arenaSize_ == nullptr) {
@@ -168,14 +279,16 @@ void GameWidget::paintEvent(QPaintEvent* event)
         return;
     }
 
-    painter.fillRect(viewport, QColor(20, 28, 38));
+    painter.fillRect(viewport, arenaFloorTile_.isNull() ? QBrush(QColor(20, 28, 38)) : QBrush(arenaFloorTile_));
     painter.save();
     // 以下绘制命令使用游戏场地坐标；裁剪可避免内容画到留白区域。
     painter.setClipRect(viewport);
     painter.translate(viewport.topLeft());
     painter.scale(viewport.width() / arenaSize_->width(), viewport.height() / arenaSize_->height());
 
-    painter.setPen(QPen(QColor(104, 124, 148), 2.0));
+    painter.setPen(arenaBorderTile_.isNull()
+            ? QPen(QColor(104, 124, 148), 2.0)
+            : QPen(QBrush(arenaBorderTile_), 10.0));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(QRectF(0.0, 0.0, arenaSize_->width(), arenaSize_->height()).adjusted(6.0, 6.0, -6.0, -6.0));
 
@@ -191,8 +304,15 @@ void GameWidget::paintEvent(QPaintEvent* event)
             ? QColor(67, 76, 89)
             : (healthRatio > 0.25 ? QColor(104, 86, 74) : QColor(111, 68, 68));
         painter.setPen(QPen(borderColor, 1.5));
-        painter.setBrush(fillColor);
+        painter.setBrush(arenaBorderTile_.isNull() ? QBrush(fillColor) : QBrush(arenaBorderTile_));
         painter.drawRoundedRect(bounds, 6.0, 6.0);
+        if (!arenaBorderTile_.isNull() && healthRatio <= 0.5) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fillColor);
+            painter.setOpacity(healthRatio > 0.25 ? 0.35 : 0.6);
+            painter.drawRoundedRect(bounds, 6.0, 6.0);
+            painter.setOpacity(1.0);
+        }
         painter.setPen(QPen(QColor(96, 108, 123), 1.0));
         painter.drawLine(bounds.topLeft() + QPointF(8.0, 8.0), bounds.bottomRight() - QPointF(8.0, 8.0));
         painter.drawLine(QPointF(bounds.left() + 8.0, bounds.bottom() - 8.0), QPointF(bounds.right() - 8.0, bounds.top() + 8.0));
@@ -216,28 +336,81 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.drawEllipse(QPointF(projectile.position.x, projectile.position.y), projectile.radius, projectile.radius);
     }
 
+    const int animationFrame = static_cast<int>(scene_->hud.elapsedSeconds * 8.0F);
     for (const EnemySnapshot& enemy : scene_->enemies) {
         const QColor color = enemy.isSummoned
             ? QColor(245, 198, 86)
             : (enemy.type == EnemyType::chaser
                 ? QColor(225, 133, 83)
                 : (enemy.type == EnemyType::ranged ? QColor(191, 109, 225) : QColor(224, 70, 77)));
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(color);
-        painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        const QPixmap* enemySprite = enemy.isSummoned
+            ? &summonedMinionSprite_
+            : (enemy.type == EnemyType::chaser ? &chaserSprite_ : (enemy.type == EnemyType::ranged ? &rangedSprite_ : &stageBossSprite_));
+        const qreal spriteSize = enemy.type == EnemyType::boss ? 80.0 : 48.0;
+        const QRectF spriteTarget(
+            enemy.position.x - spriteSize * 0.5,
+            enemy.position.y - spriteSize * 0.5,
+            spriteSize,
+            spriteSize);
+        const bool spriteDrawn = drawSpriteFrame(
+            painter,
+            *enemySprite,
+            QSize(64, 64),
+            6,
+            0,
+            animationFrame,
+            spriteTarget,
+            enemyFacingLeft_.value(enemy.id, false));
+        if (!spriteDrawn) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color);
+            painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
+        }
+        if (enemy.isSummoned) {
+            painter.setPen(QPen(QColor(245, 198, 86), 2.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius + 3.0F, enemy.radius + 3.0F);
+        }
         if (enemy.type == EnemyType::boss && enemy.isCharging) {
             painter.setPen(QPen(QColor(255, 221, 104), 3.0));
             painter.setBrush(Qt::NoBrush);
             painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius + 5.0F, enemy.radius + 5.0F);
         }
-        drawHealthBar(painter, QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.health, enemy.maxHealth);
+        drawHealthBar(painter, QPointF(enemy.position.x, enemy.position.y - enemy.radius), enemy.radius, enemy.health, enemy.maxHealth);
     }
 
     for (const PlayerSnapshot& player : scene_->players) {
         const bool isFinalBoss = player.form == PlayerForm::finalBoss;
-        painter.setBrush(isFinalBoss ? QColor(224, 70, 77) : (player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255)));
-        painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
-
+        const std::size_t playerIndex = static_cast<std::size_t>(player.id);
+        const bool isMoving = playerIndex < playerMoving_.size() && playerMoving_[playerIndex];
+        const QPixmap& playerSprite = isFinalBoss
+            ? finalBossSprite_
+            : (player.id == PlayerId::one
+                    ? (isMoving ? playerOneWalkSprite_ : playerOneSprite_)
+                    : (isMoving ? playerTwoWalkSprite_ : playerTwoSprite_));
+        const QSize frameSize = isFinalBoss ? QSize(64, 64) : QSize(48, 64);
+        const int frameCount = isFinalBoss ? 6 : 8;
+        const int directionRow = isFinalBoss ? 0 : playerDirectionRow(player.aimDirection);
+        const qreal spriteWidth = isFinalBoss ? 80.0 : 60.0;
+        const qreal spriteHeight = isFinalBoss ? 80.0 : 80.0;
+        const QRectF spriteTarget(
+            player.position.x - spriteWidth * 0.5,
+            player.position.y - spriteHeight * 0.5,
+            spriteWidth,
+            spriteHeight);
+        const bool spriteDrawn = drawSpriteFrame(
+            painter,
+            playerSprite,
+            frameSize,
+            frameCount,
+            directionRow,
+            animationFrame,
+            spriteTarget);
+        if (!spriteDrawn) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(isFinalBoss ? QColor(224, 70, 77) : (player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255)));
+            painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
+        }
         if (isFinalBoss && player.isCharging) {
             painter.setPen(QPen(QColor(255, 221, 104), 3.0));
             painter.setBrush(Qt::NoBrush);
@@ -251,7 +424,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
             player.position.y + player.aimDirection.y * 42.0F);
         painter.drawLine(start, end);
         painter.setPen(Qt::NoPen);
-        drawHealthBar(painter, start, player.radius, player.health, player.maxHealth);
+        drawHealthBar(painter, start - QPointF(0.0, 30.0), player.radius, player.health, player.maxHealth);
         if (player.id == PlayerId::two) {
             drawExperienceBar(painter, start, player.radius, player.experience, player.experienceToNextLevel);
         }

@@ -56,6 +56,7 @@ set(viewmodel_sources
         app/GameLoop.cpp
         app/GameApp.h
         app/GameApp.cpp
+        assets/assets.qrc
         main.cpp
     )
 

@@ -6,6 +6,61 @@
 
 ## 2026-07-15
 
+### 第二批子弹、特效与 HUD 素材筛选
+
+#### 已完成
+
+- 从 BDragon1727 的 16x16 Effect and Bullet 图集中选入绿色玩家弹幕 atlas 和火焰敌方弹幕 atlas，保留完整图集供后续实现选择具体单元格与动画范围。
+- 从 750 Effect and FX 免费包中按语义筛选 7 张图集，分别用于障碍破碎、召唤、玩家/敌人受击、升级、P1 变身和敌人生成；未将约 57 MB 的完整素材包提交到正式目录。
+- 追加选用 `Free/Part 9/448.png` 作为两类 Boss 的冲锋启动特效：图集为 10 帧 x 9 色行的 64x64 单元，建议协作 Boss 使用棕/灰扬尘行、最终 Boss 使用红/紫能量行，并在约第 4 帧最大爆发时开始实际前冲。
+- 从 ElvGames Free Inventory 中选入普通生命条、Boss 生命条和经验条的框体与填充素材，并将要求署名的原始授权说明保存到 `code/assets/source/licenses/`。
+- `assets.json` 为每张编号特效图记录了原始 Part/编号、单元格规格、来源页面和授权复核要求，方便后续实现者准确裁剪。
+- 冲锋同步需要规则层提供短暂 wind-up 状态；仅播放 View 动画无法延迟当前实际位移，本轮只记录交接约束，不修改实现。
+- 本轮只整理正式资源候选，没有把新素材加入 Qt `.qrc`，也没有修改 View、Model 或 ViewModel。
+
+#### 验证
+
+- 已执行 `cmake -P scripts/validate-assets.cmake`，结果为 28 项 ready、39 项 planned、0 个错误。
+- 已执行 `git diff --check`；本次未修改 C++ 或构建目标，因此未重新编译游戏。
+
+### 首批像素素材接入
+
+#### 已完成
+
+- 使用 Qt `.qrc` 将首批 9 个运行时素材嵌入 `survival_view_demo`，避免依赖启动目录或开发者本机绝对路径。
+- P1/P2 使用 sscary 男女冒险者六方向 Idle/Walk 图集；View 比较连续场景快照中的位置判断走动状态，根据瞄准方向选择对应行，并按游戏时间推进动画帧。
+- 普通追踪敌人、远程敌人、召唤物、协作 Boss 和 P1 最终 Boss 使用 Anokolisa Pixel Crawler 的兽人/骷髅动画图集；召唤物与冲锋状态继续保留轮廓提示。
+- 敌人图集缺少完整方向帧，View 会根据连续位置变化进行水平镜像，使左右追踪方向与移动一致；上下移动继续沿用素材原始朝向。
+- 场地使用 Anokolisa 地面 tile 平铺，边界和可破坏障碍使用墙体 tile 纹理；障碍低耐久时叠加原有损坏色彩反馈。
+- 移除玩家周围外显的圆形判定圈，将角色显示尺寸略微放大，并让人物躯干/武器视觉中心、瞄准线起点与 Model 的玩家逻辑中心对齐；本次未改变碰撞或子弹生成规则。
+- 所有贴图加载和帧裁剪均保留几何图形回退，资源异常时仍能显示可玩场景。
+- `assets.json` 已将 11 项改为 ready 并记录来源与许可证；Anokolisa 条款原文保存于 `code/assets/source/licenses/`，sscary 条款标记为发布前必须复核。
+
+#### 验证
+
+- 已执行 `cmake -P scripts/validate-assets.cmake`，结果为 11 项 ready、56 项 planned、0 个错误。
+- WSL Qt 6.4.2 + GCC 13.3.0：Debug 构建成功，Qt AUTORCC 正常生成并链接资源代码。
+- 已执行 Debug CTest，模型、ViewModel 和 GUI smoke 共 `3/3` 测试通过。
+- Release 构建成功，Release CTest 同样为 `3/3` 测试通过。
+- 已通过 WSLg xcb 软件渲染运行 `survival_view_demo --smoke`，进程正常退出。
+
+### 美术素材准备清单
+
+#### 已完成
+
+- 根据当前 `code/` 中已经实现的玩家形态、敌人类型、投射物、经验、障碍、Boss 技能、升级和阶段界面，新增 `docs/art-assets-checklist.md`。
+- 清单按核心画面、战斗特效、HUD、键位和可选动画分级，并为每项素材固定建议文件名、保存路径、规格、来源链接和许可证填写位置。
+- 明确当前 `960 x 540` 场地及碰撞尺寸基准，避免素材制作后因锚点、比例或资源路径不一致而返工。
+- 创建 `code/assets/` 运行时素材和源文件目录，以 `.gitkeep` 保留空目录，并新增包含 65 个预期文件的 `assets.json` 来源与许可证清单。
+- 新增 `scripts/validate-assets.cmake`，检查清单结构、路径、状态、URL、文件存在性、ready 素材必填信息以及未登记文件。
+- 在项目根目录约定忽略的 `tmp/` 作为本地素材下载和评估工作区，避免压缩包、预览图及未筛选资源被误提交。
+
+#### 验证
+
+- 已人工核对清单与 `GameConfig`、`GameSnapshot`、`GameWidget` 和升级/Boss 技能枚举的一致性。
+- 已执行 `cmake -P scripts/validate-assets.cmake`，初始结果为 65 项 planned、0 项 ready、0 个错误。
+- 本次未修改 C++ 源码或构建目标，因此未重新编译游戏。
+
 ### 可破坏墙体与子弹撞墙落地
 
 #### 已完成
@@ -896,4 +951,3 @@
 ### 验证
 
 - 本次仅修改文档，未运行 CMake 构建。
-

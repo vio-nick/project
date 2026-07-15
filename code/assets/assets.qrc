@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/assets">
+        <file alias="arena/floor.png">images/arena/arena_floor.png</file>
+        <file alias="arena/border.png">images/arena/arena_border.png</file>
+        <file alias="characters/p1_support.png">images/characters/player_p1_support.png</file>
+        <file alias="characters/p1_support_walk.png">images/characters/player_p1_support_walk.png</file>
+        <file alias="characters/p2_survivor.png">images/characters/player_p2_survivor.png</file>
+        <file alias="characters/p2_survivor_walk.png">images/characters/player_p2_survivor_walk.png</file>
+        <file alias="characters/p1_final_boss.png">images/characters/player_p1_final_boss.png</file>
+        <file alias="enemies/chaser.png">images/enemies/enemy_chaser.png</file>
+        <file alias="enemies/ranged.png">images/enemies/enemy_ranged.png</file>
+        <file alias="enemies/stage_boss.png">images/enemies/enemy_stage_boss.png</file>
+        <file alias="enemies/summoned_minion.png">images/enemies/enemy_summoned_minion.png</file>
+    </qresource>
+</RCC>
