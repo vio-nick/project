@@ -23,6 +23,16 @@ Vec2 clampToArena(const Vec2& position, float radius, float width, float height)
     };
 }
 
+Vec2 separationDirection(const Vec2& from, const Vec2& to)
+{
+    const Vec2 delta = to - from;
+    if (lengthSquared(delta) > kEpsilon) {
+        return normalized(delta);
+    }
+
+    return {1.0F, 0.0F};
+}
+
 }  // namespace
 
 GameModel::GameModel(QObject* parent)
@@ -740,6 +750,60 @@ void GameModel::resolveCollisions()
             playerTwo.health = std::max(0, playerTwo.health - finalBoss.contactDamage);
             playerTwo.alive = playerTwo.health > 0;
             finalBoss.contactCooldownRemaining = config_.finalBossContactCooldown;
+        }
+    }
+
+    auto separateActors = [this](Vec2& firstPosition, float firstRadius, Vec2& secondPosition, float secondRadius) {
+        const Vec2 direction = separationDirection(firstPosition, secondPosition);
+        const float distance = length(secondPosition - firstPosition);
+        const float minimumDistance = firstRadius + secondRadius;
+        if (distance + kEpsilon >= minimumDistance) {
+            return;
+        }
+
+        const float overlap = minimumDistance - distance;
+        const Vec2 offset = direction * (overlap * 0.5F + 0.01F);
+        firstPosition = clampToArena(firstPosition - offset, firstRadius, config_.arenaWidth, config_.arenaHeight);
+        secondPosition = clampToArena(secondPosition + offset, secondRadius, config_.arenaWidth, config_.arenaHeight);
+    };
+
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t firstIndex = 0; firstIndex < players_.size(); ++firstIndex) {
+            for (std::size_t secondIndex = firstIndex + 1; secondIndex < players_.size(); ++secondIndex) {
+                Player& first = players_[firstIndex];
+                Player& second = players_[secondIndex];
+                if (!first.alive || !second.alive) {
+                    continue;
+                }
+
+                separateActors(first.position, first.radius, second.position, second.radius);
+            }
+        }
+
+        for (Player& player : players_) {
+            if (!player.alive) {
+                continue;
+            }
+
+            for (Enemy& enemy : enemies_) {
+                if (!enemy.alive) {
+                    continue;
+                }
+
+                separateActors(player.position, player.radius, enemy.position, enemy.radius);
+            }
+        }
+
+        for (std::size_t firstIndex = 0; firstIndex < enemies_.size(); ++firstIndex) {
+            for (std::size_t secondIndex = firstIndex + 1; secondIndex < enemies_.size(); ++secondIndex) {
+                Enemy& first = enemies_[firstIndex];
+                Enemy& second = enemies_[secondIndex];
+                if (!first.alive || !second.alive) {
+                    continue;
+                }
+
+                separateActors(first.position, first.radius, second.position, second.radius);
+            }
         }
     }
 

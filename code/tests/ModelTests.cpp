@@ -289,6 +289,51 @@ void testPlayersMoveIndependently()
     require(playerSnapshot(model.snapshot(), PlayerId::two).position.x > initialPlayerTwoX, "P2 should move from its own input");
 }
 
+void testPlayersDoNotRemainOverlapped()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.playerMoveSpeed = 0.0F;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {50.0F, 40.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.tick(0.01F);
+
+    const auto& playerOne = playerSnapshot(model.snapshot(), PlayerId::one);
+    const auto& playerTwo = playerSnapshot(model.snapshot(), PlayerId::two);
+    const float minimumDistance = playerOne.radius + playerTwo.radius;
+    const float actualDistance = shooter::length(playerTwo.position - playerOne.position);
+    require(actualDistance + 0.05F >= minimumDistance, "players should be pushed apart after overlapping");
+}
+
+void testPlayerAndEnemyDoNotRemainOverlapped()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.playerRadius = 5.0F;
+    config.enemyRadius = 5.0F;
+    config.playerMoveSpeed = 0.0F;
+    config.chaserMoveSpeed = 0.0F;
+    config.contactDamage = 0;
+    config.initialEnemySpawnDelay = 0.01F;
+    config.minimumEnemySpawnInterval = 5.0F;
+    config.randomEnemySpawnPositions = false;
+
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::two, {50.0F, 5.0F});
+    model.tick(0.01F);
+
+    require(model.snapshot().enemies.size() == 1, "expected exactly one enemy for overlap resolution test");
+    const auto& playerTwo = playerSnapshot(model.snapshot(), PlayerId::two);
+    const auto& enemy = model.snapshot().enemies.front();
+    const float minimumDistance = playerTwo.radius + enemy.radius;
+    const float actualDistance = shooter::length(enemy.position - playerTwo.position);
+    require(actualDistance + 0.05F >= minimumDistance, "player and enemy should be pushed apart after overlapping");
+}
+
 void testPlayerOneAutomaticallyTargetsEnemy()
 {
     GameConfig config {};
@@ -561,6 +606,8 @@ int main()
         {"p1_death_does_not_defeat_game", testP1DeathDoesNotDefeatGame},
         {"p2_death_defeats_game", testP2DeathDefeatsGame},
         {"players_move_independently", testPlayersMoveIndependently},
+        {"players_do_not_remain_overlapped", testPlayersDoNotRemainOverlapped},
+        {"player_and_enemy_do_not_remain_overlapped", testPlayerAndEnemyDoNotRemainOverlapped},
         {"player_one_automatically_targets_enemy", testPlayerOneAutomaticallyTargetsEnemy},
         {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
         {"restart_restores_both_players", testRestartRestoresBothPlayers},
