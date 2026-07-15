@@ -6,6 +6,17 @@
 
 ## 2026-07-15
 
+### 阶段提示遮罩与横幅
+
+#### 已完成
+
+- 在 `GameWidget` 中补充了仅依赖只读快照的阶段提示层：协作 Boss 战与终局 PvP 会显示顶部横幅，暂停、失败和胜利会显示居中半透明遮罩与操作提示。
+- 本次改动仅发生在 View 绘制层，未将规则判断下沉到界面；阶段来源仍完全由 `GameSnapshot::hud.phase` 驱动，保持现有 MVVM 责任边界不变。
+
+#### 验证
+
+- 已执行 `cmake --build build-dev-current --config Debug`、`ctest --test-dir build-dev-current -C Debug --output-on-failure`，并在验证后直接启动 Debug 游戏进行界面确认。
+
 ### 终局 P1 冲撞距离下调
 
 #### 已完成

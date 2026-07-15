@@ -33,6 +33,7 @@ protected:
 private:
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
+    void drawPhaseOverlay(QPainter& painter, const QRectF& viewport) const;
 
     SceneProperty scene_ {nullptr};
     ArenaSizeProperty arenaSize_ {nullptr};

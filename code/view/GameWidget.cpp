@@ -59,6 +59,25 @@ void drawExperienceBar(QPainter& painter, const QPointF& center, float radius, i
     painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
 }
 
+QString phaseHeadline(shooter::GamePhase phase)
+{
+    switch (phase) {
+    case shooter::GamePhase::bossFight:
+        return "Boss Fight";
+    case shooter::GamePhase::finalBattle:
+        return "Final Battle";
+    case shooter::GamePhase::paused:
+        return "Paused";
+    case shooter::GamePhase::defeated:
+        return "Defeated";
+    case shooter::GamePhase::victory:
+        return "Victory";
+    case shooter::GamePhase::playing:
+    default:
+        return {};
+    }
+}
+
 }  // namespace
 
 GameWidget::GameWidget(QWidget* parent)
@@ -204,6 +223,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     painter.restore();
+    drawPhaseOverlay(painter, viewport);
 }
 
 void GameWidget::mouseMoveEvent(QMouseEvent* event)
@@ -239,6 +259,84 @@ void GameWidget::mouseReleaseEvent(QMouseEvent* event)
     }
 
     QWidget::mouseReleaseEvent(event);
+}
+
+void GameWidget::drawPhaseOverlay(QPainter& painter, const QRectF& viewport) const
+{
+    if (scene_ == nullptr) {
+        return;
+    }
+
+    const GamePhase phase = scene_->hud.phase;
+    if (phase == GamePhase::playing) {
+        return;
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    if (phase == GamePhase::bossFight || phase == GamePhase::finalBattle) {
+        const QRectF banner(
+            viewport.left() + 24.0,
+            viewport.top() + 22.0,
+            std::min(310.0, viewport.width() - 48.0),
+            50.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(8, 12, 18, 188));
+        painter.drawRoundedRect(banner, 12.0, 12.0);
+
+        painter.setPen(phase == GamePhase::finalBattle ? QColor(255, 208, 115) : QColor(255, 156, 156));
+        QFont titleFont = painter.font();
+        titleFont.setPointSize(14);
+        titleFont.setBold(true);
+        painter.setFont(titleFont);
+        painter.drawText(banner.adjusted(16.0, 7.0, -16.0, -20.0), Qt::AlignLeft | Qt::AlignVCenter, phaseHeadline(phase));
+
+        painter.setPen(QColor(220, 228, 236));
+        QFont detailFont = painter.font();
+        detailFont.setPointSize(9);
+        detailFont.setBold(false);
+        painter.setFont(detailFont);
+        const QString detail = phase == GamePhase::finalBattle
+            ? "P1 uses F / G / H, P2 survives and finishes the duel"
+            : "Cooperate to defeat the boss";
+        painter.drawText(banner.adjusted(16.0, 22.0, -16.0, -6.0), Qt::AlignLeft | Qt::AlignVCenter, detail);
+        painter.restore();
+        return;
+    }
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(6, 10, 14, 176));
+    painter.drawRoundedRect(viewport.adjusted(80.0, 80.0, -80.0, -80.0), 18.0, 18.0);
+
+    painter.setPen(phase == GamePhase::victory ? QColor(120, 255, 168) : QColor(255, 196, 128));
+    QFont titleFont = painter.font();
+    titleFont.setPointSize(26);
+    titleFont.setBold(true);
+    painter.setFont(titleFont);
+    painter.drawText(viewport.adjusted(40.0, 120.0, -40.0, -140.0), Qt::AlignCenter, phaseHeadline(phase));
+
+    painter.setPen(QColor(226, 232, 240));
+    QFont bodyFont = painter.font();
+    bodyFont.setPointSize(12);
+    bodyFont.setBold(false);
+    painter.setFont(bodyFont);
+    QString bodyText {};
+    switch (phase) {
+    case GamePhase::paused:
+        bodyText = "Press P to continue";
+        break;
+    case GamePhase::defeated:
+        bodyText = "P2 was defeated. Press R to restart";
+        break;
+    case GamePhase::victory:
+        bodyText = "P2 defeated the final boss. Press R to play again";
+        break;
+    default:
+        break;
+    }
+    painter.drawText(viewport.adjusted(40.0, 200.0, -40.0, -60.0), Qt::AlignCenter, bodyText);
+    painter.restore();
 }
 
 }  // namespace shooter
