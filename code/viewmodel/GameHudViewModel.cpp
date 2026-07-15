@@ -73,6 +73,9 @@ void GameHudViewModel::refreshFromSession()
     case GamePhase::bossFight:
         phasePrefix = "Boss Fight | ";
         break;
+    case GamePhase::finalBattle:
+        phasePrefix = "Final Battle | ";
+        break;
     case GamePhase::paused:
         phasePrefix = "Paused | ";
         break;
@@ -98,11 +101,19 @@ void GameHudViewModel::refreshFromSession()
     float playerTwoMoveSpeed = 0.0F;
     UpgradeType playerTwoLastUpgrade = UpgradeType::none;
     bool bossCharging = false;
+    bool finalBossCharging = false;
+    float finalBossFanCooldown = 0.0F;
+    float finalBossDashCooldown = 0.0F;
+    float finalBossSummonCooldown = 0.0F;
     if (scene != nullptr) {
         for (const PlayerSnapshot& player : scene->players) {
             if (player.id == PlayerId::one) {
                 playerOneHealth = player.health;
                 playerOneMaxHealth = player.maxHealth;
+                finalBossCharging = player.form == PlayerForm::finalBoss && player.isCharging;
+                finalBossFanCooldown = player.bossFanCooldownRemaining;
+                finalBossDashCooldown = player.bossDashCooldownRemaining;
+                finalBossSummonCooldown = player.bossSummonCooldownRemaining;
             } else if (player.id == PlayerId::two) {
                 playerTwoHealth = player.health;
                 playerTwoMaxHealth = player.maxHealth;
@@ -122,9 +133,18 @@ void GameHudViewModel::refreshFromSession()
 
     if (hud->phase == GamePhase::bossFight && bossCharging) {
         phasePrefix = "Boss Charging | ";
+    } else if (hud->phase == GamePhase::finalBattle && finalBossCharging) {
+        phasePrefix = "Final Boss Charging | ";
     }
 
-    const QString newStatusMessage = QString("%1P1: WASD Auto Fire HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
+    const QString finalBossStatus = hud->phase == GamePhase::finalBattle
+        ? QString(" | P1 Boss F:%1 G:%2 H:%3")
+              .arg(finalBossFanCooldown, 0, 'f', 1)
+              .arg(finalBossDashCooldown, 0, 'f', 1)
+              .arg(finalBossSummonCooldown, 0, 'f', 1)
+        : QString {};
+
+    const QString newStatusMessage = QString("%1P1 HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
         .arg(phasePrefix)
         .arg(playerOneHealth)
         .arg(playerOneMaxHealth)
@@ -139,7 +159,8 @@ void GameHudViewModel::refreshFromSession()
         .arg(upgradeText(playerTwoLastUpgrade))
         .arg(hud->elapsedSeconds, 0, 'f', 1)
         .arg(hud->enemyCount)
-        .arg(hud->defeatedEnemyCount);
+        .arg(hud->defeatedEnemyCount)
+        + finalBossStatus;
 
     if (paused_ != newPaused) {
         paused_ = newPaused;

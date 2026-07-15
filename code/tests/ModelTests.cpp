@@ -11,6 +11,7 @@ namespace {
 
 using shooter::GameConfig;
 using shooter::GameModel;
+using shooter::BossAbility;
 using shooter::PlayerId;
 using shooter::PlayerInput;
 
@@ -76,6 +77,33 @@ void earnFirstP2Upgrade(GameModel& model)
     defeatSpawnAndCollect(model, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}}, {95.0F, 40.0F});
     model.tick(0.42F);
     defeatSpawnAndCollect(model, PlayerInput {.firing = true, .aimDirection = {0.0F, 1.0F}}, {50.0F, 75.0F});
+}
+
+GameConfig finalBattleTestConfig()
+{
+    GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.01F;
+    config.bossHealth = 2;
+    config.bossMoveSpeed = 0.0F;
+    config.bossContactDamage = 0;
+    config.bossFireCooldown = 100.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+    config.finalBossContactDamage = 0;
+    return config;
+}
+
+void enterFinalBattle(GameModel& model)
+{
+    model.setPlayerPosition(PlayerId::one, {14.0F, 66.0F});
+    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
+    model.tick(0.01F);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    model.tick(0.05F);
+    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    require(model.phase() == shooter::GamePhase::finalBattle, "defeating the cooperative boss should start the final battle");
 }
 
 void testPlayerMovementAndClamp()
@@ -334,28 +362,80 @@ void testBossFightStartsAfterSurvivalTime()
     require(model.snapshot().enemies.front().health == config.bossHealth, "boss should use its configured health");
 }
 
-void testDefeatingBossProducesVictory()
+void testDefeatingBossStartsFinalBattle()
 {
-    GameConfig config {};
-    config.arenaWidth = 100.0F;
-    config.arenaHeight = 80.0F;
-    config.initialEnemySpawnDelay = 10.0F;
-    config.bossAppearSeconds = 0.01F;
-    config.bossHealth = 1;
-    config.bossMoveSpeed = 0.0F;
-    config.bossContactDamage = 0;
-    config.bossFireCooldown = 100.0F;
-    config.playerOneAutoFireCooldown = 100.0F;
-
+    GameConfig config = finalBattleTestConfig();
     GameModel model(config);
-    model.setPlayerPosition(PlayerId::one, {14.0F, 66.0F});
-    model.setPlayerPosition(PlayerId::two, {50.0F, 40.0F});
-    model.tick(0.01F);
-    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
-    model.tick(0.05F);
+    enterFinalBattle(model);
 
-    require(model.phase() == shooter::GamePhase::victory, "defeating the boss should enter the victory phase");
-    require(model.snapshot().enemies.empty(), "defeated boss should be removed from the scene");
+    const auto& playerOne = playerSnapshot(model.snapshot(), PlayerId::one);
+    const auto& playerTwo = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(model.snapshot().enemies.empty(), "final battle should clear cooperative enemies");
+    require(model.snapshot().projectiles.empty(), "final battle should clear cooperative projectiles");
+    require(model.snapshot().experienceOrbs.empty(), "final battle should clear experience orbs");
+    require(playerOne.form == shooter::PlayerForm::finalBoss && playerOne.alive, "P1 should revive as the final boss");
+    require(playerOne.health == config.finalBossMaxHealth, "P1 final boss should start at full configured health");
+    require(playerTwo.alive && playerTwo.health == playerTwo.maxHealth, "P2 should enter the final battle at full health");
+}
+
+void testFinalBossAbilitiesAndSummonedMinions()
+{
+    GameConfig config = finalBattleTestConfig();
+    config.finalBossMinionHealth = 1;
+    GameModel model(config);
+    model.activateBossAbility(BossAbility::fanBurst);
+    require(model.snapshot().projectiles.empty(), "boss abilities should not activate outside the final battle");
+
+    enterFinalBattle(model);
+    model.activateBossAbility(BossAbility::fanBurst);
+    const auto hostileProjectileCount = std::count_if(
+        model.snapshot().projectiles.cbegin(),
+        model.snapshot().projectiles.cend(),
+        [](const shooter::ProjectileSnapshot& projectile) {
+            return projectile.faction == shooter::ProjectileFaction::enemy;
+        });
+    require(hostileProjectileCount == config.finalBossFanProjectileCount, "F should create the configured fan projectile count");
+
+    const float playerOneStartX = playerSnapshot(model.snapshot(), PlayerId::one).position.x;
+    model.activateBossAbility(BossAbility::dash);
+    require(playerSnapshot(model.snapshot(), PlayerId::one).isCharging, "G should expose the P1 dash state");
+    model.tick(0.1F);
+    require(
+        playerSnapshot(model.snapshot(), PlayerId::one).position.x > playerOneStartX + config.finalBossMoveSpeed * 0.1F,
+        "G dash should move P1 faster than normal movement");
+
+    model.activateBossAbility(BossAbility::summon);
+    require(model.snapshot().enemies.size() == static_cast<std::size_t>(config.finalBossSummonCount), "H should summon the configured number of minions");
+    const auto minion = std::find_if(model.snapshot().enemies.cbegin(), model.snapshot().enemies.cend(), [](const shooter::EnemySnapshot& enemy) {
+        return enemy.isSummoned;
+    });
+    require(minion != model.snapshot().enemies.cend(), "summon should expose a minion snapshot");
+
+    model.setPlayerPosition(PlayerId::two, {minion->position.x + 30.0F, minion->position.y});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {-1.0F, 0.0F}});
+    model.tick(0.05F);
+    require(model.snapshot().experienceOrbs.empty(), "defeated summoned minions should not drop experience");
+}
+
+void testFinalBattleVictoryAndP2Defeat()
+{
+    GameConfig victoryConfig = finalBattleTestConfig();
+    victoryConfig.finalBossMaxHealth = 1;
+    GameModel victoryModel(victoryConfig);
+    enterFinalBattle(victoryModel);
+    victoryModel.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {-1.0F, 0.0F}});
+    victoryModel.tick(0.05F);
+    require(victoryModel.phase() == shooter::GamePhase::victory, "P2 should win by defeating the P1 final boss");
+
+    GameConfig defeatConfig = finalBattleTestConfig();
+    defeatConfig.playerMaxHealth = 1;
+    defeatConfig.finalBossContactDamage = 1;
+    GameModel defeatModel(defeatConfig);
+    enterFinalBattle(defeatModel);
+    const auto& finalBoss = playerSnapshot(defeatModel.snapshot(), PlayerId::one);
+    defeatModel.setPlayerPosition(PlayerId::two, finalBoss.position);
+    defeatModel.tick(0.01F);
+    require(defeatModel.phase() == shooter::GamePhase::defeated, "P2 death should take priority during the final battle");
 }
 
 void testBossSkillsCreateBurstAndCharge()
@@ -485,7 +565,9 @@ int main()
         {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
         {"restart_restores_both_players", testRestartRestoresBothPlayers},
         {"boss_fight_starts_after_survival_time", testBossFightStartsAfterSurvivalTime},
-        {"defeating_boss_produces_victory", testDefeatingBossProducesVictory},
+        {"defeating_boss_starts_final_battle", testDefeatingBossStartsFinalBattle},
+        {"final_boss_abilities_and_summoned_minions", testFinalBossAbilitiesAndSummonedMinions},
+        {"final_battle_victory_and_p2_defeat", testFinalBattleVictoryAndP2Defeat},
         {"boss_skills_create_burst_and_charge", testBossSkillsCreateBurstAndCharge},
         {"experience_orbs_only_increase_p2_experience", testExperienceOrbsOnlyIncreaseP2Experience},
         {"p2_upgrade_changes_exactly_one_p2_attribute", testP2UpgradeChangesExactlyOneP2Attribute},

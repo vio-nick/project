@@ -5,6 +5,40 @@
 #include "viewmodel/GameSceneViewModel.h"
 #include "viewmodel/GameSessionViewModel.h"
 
+namespace {
+
+shooter::GameConfig finalBattleViewModelTestConfig()
+{
+    shooter::GameConfig config {};
+    config.arenaWidth = 100.0F;
+    config.arenaHeight = 80.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.bossAppearSeconds = 0.01F;
+    config.bossHealth = 2;
+    config.bossMoveSpeed = 0.0F;
+    config.bossContactDamage = 0;
+    config.bossFireCooldown = 100.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+    config.finalBossContactDamage = 0;
+    return config;
+}
+
+void enterFinalBattle(shooter::GameSessionViewModel& sessionViewModel)
+{
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::two, shooter::PlayerInput {});
+    sessionViewModel.advanceFrame(0.01F);
+    sessionViewModel.applyPlayerInput(
+        shooter::PlayerId::two,
+        shooter::PlayerInput {
+            .firing = true,
+            .aimDirection = {0.0F, -1.0F},
+        });
+    sessionViewModel.advanceFrame(0.05F);
+    sessionViewModel.applyPlayerInput(shooter::PlayerId::two, shooter::PlayerInput {});
+}
+
+}  // namespace
+
 class SessionViewModelTests : public QObject {
     Q_OBJECT
 
@@ -16,6 +50,7 @@ private slots:
     void enemySpawnUpdatesSceneSnapshot();
     void bossPhaseUpdatesSceneAndHud();
     void bossChargeStateReachesHud();
+    void finalBossAbilityUpdatesSceneAndHud();
     void hudExposesP2GrowthState();
     void signalNotificationsReachBoundViewModels();
 };
@@ -155,6 +190,41 @@ void SessionViewModelTests::bossChargeStateReachesHud()
 
     QVERIFY(sceneViewModel.scene()->enemies.front().isCharging);
     QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Charging |"));
+}
+
+void SessionViewModelTests::finalBossAbilityUpdatesSceneAndHud()
+{
+    shooter::GameModel model(finalBattleViewModelTestConfig());
+    model.setPlayerPosition(shooter::PlayerId::one, {14.0F, 66.0F});
+    model.setPlayerPosition(shooter::PlayerId::two, {50.0F, 40.0F});
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+    QSignalSpy sceneChangedSpy(&sceneViewModel, &shooter::GameSceneViewModel::sceneChanged);
+    QSignalSpy statusMessageChangedSpy(&hudViewModel, &shooter::GameHudViewModel::statusMessageChanged);
+
+    enterFinalBattle(sessionViewModel);
+
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::finalBattle);
+    const int sceneSignalsBeforeAbility = sceneChangedSpy.count();
+    const int hudSignalsBeforeAbility = statusMessageChangedSpy.count();
+    const int projectileCountBeforeAbility = static_cast<int>(sceneViewModel.scene()->projectiles.size());
+
+    sessionViewModel.applyPlayerInput(
+        shooter::PlayerId::one,
+        shooter::PlayerInput {
+            .moveX = 1.0F,
+        });
+    sessionViewModel.activateBossAbility(shooter::BossAbility::fanBurst);
+
+    QVERIFY(sceneChangedSpy.count() > sceneSignalsBeforeAbility);
+    QVERIFY(statusMessageChangedSpy.count() > hudSignalsBeforeAbility);
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::finalBattle);
+    QCOMPARE(
+        static_cast<int>(sceneViewModel.scene()->projectiles.size()) - projectileCountBeforeAbility,
+        finalBattleViewModelTestConfig().finalBossFanProjectileCount);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Final Battle |"));
+    QVERIFY(hudViewModel.statusMessage()->contains("P1 Boss F:"));
 }
 
 void SessionViewModelTests::hudExposesP2GrowthState()

@@ -27,6 +27,7 @@ public slots:
     // 命令绑定的接收端：由 View 发出的输入、暂停和重开请求驱动 Model。
     void advanceFrame(float deltaSeconds);
     void applyPlayerInput(PlayerId id, const PlayerInput& input);
+    void activateBossAbility(BossAbility ability);
     void togglePause();
     void restart();
 

@@ -53,6 +53,25 @@ struct GameConfig {
     float bossChargeCooldown {3.5F};
     float bossChargeDuration {0.55F};
     float bossChargeSpeedMultiplier {3.0F};
+
+    float finalBossRadius {26.0F};
+    int finalBossMaxHealth {32};
+    float finalBossMoveSpeed {250.0F};
+    int finalBossContactDamage {2};
+    float finalBossContactCooldown {0.7F};
+    float finalBossFanCooldown {1.2F};
+    int finalBossFanProjectileCount {5};
+    float finalBossFanSpreadRadians {0.22F};
+    int finalBossFanProjectileDamage {2};
+    float finalBossFanProjectileSpeed {320.0F};
+    float finalBossDashCooldown {3.0F};
+    float finalBossDashDuration {0.27F};
+    float finalBossDashSpeedMultiplier {3.0F};
+    float finalBossSummonCooldown {5.0F};
+    int finalBossSummonCount {2};
+    int finalBossMinionHealth {2};
+    float finalBossMinionMoveSpeed {95.0F};
+    int finalBossMinionContactDamage {1};
 };
 
 }  // namespace shooter

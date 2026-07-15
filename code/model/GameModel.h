@@ -23,6 +23,7 @@ public:
     void resume();
     void tick(float deltaSeconds);
     void setPlayerInput(PlayerId id, const PlayerInput& input);
+    void activateBossAbility(BossAbility ability);
 
     const GameConfig& config() const;
     GamePhase phase() const;
@@ -46,6 +47,14 @@ private:
         int health {0};
         int maxHealth {0};
         bool alive {true};
+        PlayerForm form {PlayerForm::survivor};
+        int contactDamage {0};
+        float contactCooldownRemaining {0.0F};
+        float bossFanCooldownRemaining {0.0F};
+        float bossDashCooldownRemaining {0.0F};
+        float bossSummonCooldownRemaining {0.0F};
+        float bossDashDurationRemaining {0.0F};
+        Vec2 bossDashDirection {};
         int level {1};
         int experience {0};
         int experienceToNextLevel {0};
@@ -80,6 +89,8 @@ private:
         float chargeCooldownRemaining {0.0F};
         float chargeDurationRemaining {0.0F};
         Vec2 chargeDirection {};
+        bool dropsExperience {true};
+        bool isSummoned {false};
         bool alive {true};
     };
 
@@ -95,13 +106,18 @@ private:
     void updatePlayerOneAutoFire();
     void updateSpawning(float deltaSeconds);
     void updateBossPhase();
+    void updateFinalBoss(Player& boss, const PlayerInput& input, float deltaSeconds);
     void updateEnemies(float deltaSeconds);
     void updateProjectiles(float deltaSeconds);
     void spawnProjectile(Player& player);
     void spawnEnemy();
     void spawnBoss();
+    void spawnSummonedMinion(const Vec2& position);
     void spawnEnemyProjectile(const Enemy& enemy, PlayerId targetId, Vec2 direction);
     void spawnBossBurst(const Enemy& boss, PlayerId targetId, const Vec2& direction);
+    void spawnHostileProjectile(const Vec2& position, float sourceRadius, int damage, float speed, PlayerId targetId, Vec2 direction);
+    void spawnFinalBossFan(Player& boss);
+    void beginFinalBattle();
     void spawnExperienceOrb(const Vec2& position);
     void collectExperienceOrbs();
     void grantExperience(Player& player, int amount);

@@ -14,6 +14,8 @@ struct PlayerSnapshot {
     int health {1};
     int maxHealth {1};
     bool alive {true};
+    PlayerForm form {PlayerForm::survivor};
+    bool isCharging {false};
     int level {1};
     int experience {0};
     int experienceToNextLevel {0};
@@ -21,6 +23,9 @@ struct PlayerSnapshot {
     float fireCooldown {0.0F};
     float moveSpeed {0.0F};
     UpgradeType lastUpgrade {UpgradeType::none};
+    float bossFanCooldownRemaining {0.0F};
+    float bossDashCooldownRemaining {0.0F};
+    float bossSummonCooldownRemaining {0.0F};
 };
 
 struct EnemySnapshot {
@@ -31,6 +36,7 @@ struct EnemySnapshot {
     int health {1};
     int maxHealth {1};
     bool isCharging {false};
+    bool isSummoned {false};
 };
 
 struct ProjectileSnapshot {

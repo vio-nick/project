@@ -157,6 +157,15 @@ void MainWindow::handleActionKey(int key, bool pressed)
         syncPlayerInput(PlayerId::one);
         syncPlayerInput(PlayerId::two);
         break;
+    case Qt::Key_F:
+        emit bossAbilityRequested(BossAbility::fanBurst);
+        break;
+    case Qt::Key_G:
+        emit bossAbilityRequested(BossAbility::dash);
+        break;
+    case Qt::Key_H:
+        emit bossAbilityRequested(BossAbility::summon);
+        break;
     default:
         break;
     }

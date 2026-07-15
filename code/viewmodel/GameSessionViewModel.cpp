@@ -48,6 +48,13 @@ void GameSessionViewModel::applyPlayerInput(PlayerId id, const PlayerInput& inpu
     model_->setPlayerInput(id, input);
 }
 
+void GameSessionViewModel::activateBossAbility(BossAbility ability)
+{
+    if (model_ != nullptr) {
+        model_->activateBossAbility(ability);
+    }
+}
+
 void GameSessionViewModel::togglePause()
 {
     if (model_ == nullptr) {

@@ -59,9 +59,22 @@ enum class PlayerId {
 enum class GamePhase {
     playing,
     bossFight,
+    finalBattle,
     paused,
     defeated,
     victory,
+};
+
+enum class PlayerForm {
+    support,
+    survivor,
+    finalBoss,
+};
+
+enum class BossAbility {
+    fanBurst,
+    dash,
+    summon,
 };
 
 enum class EnemyType {

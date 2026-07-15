@@ -163,9 +163,11 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     for (const EnemySnapshot& enemy : scene_->enemies) {
-        const QColor color = enemy.type == EnemyType::chaser
-            ? QColor(225, 133, 83)
-            : (enemy.type == EnemyType::ranged ? QColor(191, 109, 225) : QColor(224, 70, 77));
+        const QColor color = enemy.isSummoned
+            ? QColor(245, 198, 86)
+            : (enemy.type == EnemyType::chaser
+                ? QColor(225, 133, 83)
+                : (enemy.type == EnemyType::ranged ? QColor(191, 109, 225) : QColor(224, 70, 77)));
         painter.setPen(Qt::NoPen);
         painter.setBrush(color);
         painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
@@ -178,10 +180,17 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     for (const PlayerSnapshot& player : scene_->players) {
-        painter.setBrush(player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255));
+        const bool isFinalBoss = player.form == PlayerForm::finalBoss;
+        painter.setBrush(isFinalBoss ? QColor(224, 70, 77) : (player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255)));
         painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
 
-        painter.setPen(QPen(player.id == PlayerId::one ? QColor(208, 255, 218) : QColor(208, 232, 255), 2.0));
+        if (isFinalBoss && player.isCharging) {
+            painter.setPen(QPen(QColor(255, 221, 104), 3.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius + 5.0F, player.radius + 5.0F);
+        }
+
+        painter.setPen(QPen(isFinalBoss ? QColor(255, 224, 224) : (player.id == PlayerId::one ? QColor(208, 255, 218) : QColor(208, 232, 255)), 2.0));
         const QPointF start(player.position.x, player.position.y);
         const QPointF end(
             player.position.x + player.aimDirection.x * 42.0F,

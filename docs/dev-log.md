@@ -6,6 +6,34 @@
 
 ## 2026-07-15
 
+### 终局 P1 冲撞距离下调
+
+#### 已完成
+
+- 将终局 PvP 中 `P1` 冲撞技能的持续时间从 `0.45` 秒下调到 `0.27` 秒，在保留原有冲撞速度倍率的前提下，将总位移缩短为原来的 `0.6` 倍。
+
+#### 验证
+
+- 已执行 `cmake --build build-dev-current --config Debug`，并在构建完成后直接启动 Debug 游戏进行手感确认。
+
+### P1 反转终局与本地 PvP 收尾
+
+#### 已完成
+
+- 在跨层快照与命令契约中补齐终局阶段、玩家形态与 `BossAbility`，使 `Model / ViewModel / View` 能以同一套只读状态驱动 `P1` 终局 Boss 表现、冲锋高亮和技能冷却显示。
+- 协作 Boss 被击败后，`GameModel` 现在会清空协作阶段遗留的敌人、子弹与经验球，重置双方位置，并将 `P1` 切换为满血终局 Boss，`P2` 以满血状态保留已有等级、经验成长属性进入收尾战。
+- 终局阶段中，`P1` 停用自动攻击并改为使用 `WASD` 移动、`F/G/H` 释放扇形弹幕、定向冲锋和召唤小兵；`P2` 保持原有方向键移动、鼠标瞄准和手动射击。
+- 结算规则更新为：`P2` 被 `P1 Boss`、小兵或敌方投射物击败时立即失败，`P2` 击败 `P1 Boss` 时立即胜利；召唤小兵不会掉落经验球。
+- 新增并修正模型与 ViewModel 测试，覆盖协作 Boss -> 终局切换、终局技能命令通知链、P2 击败 P1 Boss 获胜，以及终局切换时重置即时开火冷却的行为。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1.0：`cmake --build build-dev-current --config Debug` 构建成功。
+- `ctest --test-dir build-dev-current -C Debug --output-on-failure` 结果为 `3/3 tests passed`。
+- `cmake --build build-dev-current --config Release` 构建成功。
+- `ctest --test-dir build-dev-current -C Release --output-on-failure` 结果为 `3/3 tests passed`。
+- `build-dev-current\code\Release\survival_view_demo.exe --smoke` 已通过，`git diff --check` 仅报告现有 LF/CRLF 提示，无新增格式错误。
+
 ### 恢复前期刷怪密度
 
 #### 已完成
