@@ -23,6 +23,9 @@ struct GameConfig {
     float experienceOrbRadius {7.0F};
     std::optional<std::uint32_t> upgradeRandomSeed {};
 
+    int obstacleMaxHealth {12};
+    int bossDashObstacleDamage {5};
+
     float enemyRadius {13.0F};
     int chaserHealth {3};
     int rangedHealth {2};

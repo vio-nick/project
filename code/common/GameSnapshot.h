@@ -55,6 +55,13 @@ struct ExperienceOrbSnapshot {
     int experience {1};
 };
 
+struct ObstacleSnapshot {
+    int id {0};
+    Rect bounds {};
+    int health {1};
+    int maxHealth {1};
+};
+
 struct HudSnapshot {
     GamePhase phase {GamePhase::playing};
     float elapsedSeconds {0.0F};
@@ -70,6 +77,7 @@ struct GameSnapshot {
     std::vector<EnemySnapshot> enemies {};
     std::vector<ProjectileSnapshot> projectiles {};
     std::vector<ExperienceOrbSnapshot> experienceOrbs {};
+    std::vector<ObstacleSnapshot> obstacles {};
     HudSnapshot hud {};
 };
 

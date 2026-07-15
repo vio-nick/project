@@ -36,6 +36,15 @@ const shooter::PlayerSnapshot& playerSnapshot(const shooter::GameSnapshot& snaps
     return *player;
 }
 
+const shooter::ObstacleSnapshot& obstacleSnapshot(const shooter::GameSnapshot& snapshot, int id)
+{
+    const auto obstacle = std::find_if(snapshot.obstacles.cbegin(), snapshot.obstacles.cend(), [id](const shooter::ObstacleSnapshot& value) {
+        return value.id == id;
+    });
+    require(obstacle != snapshot.obstacles.cend(), "expected obstacle snapshot was not found");
+    return *obstacle;
+}
+
 GameConfig experienceTestConfig()
 {
     GameConfig config {};
@@ -112,6 +121,7 @@ void testPlayerMovementAndClamp()
     config.arenaWidth = 100.0F;
     config.arenaHeight = 80.0F;
     config.playerMoveSpeed = 60.0F;
+    config.initialEnemySpawnDelay = 10.0F;
 
     GameModel model(config);
     model.setPlayerInput(PlayerId::two, PlayerInput {.moveX = 1.0F});
@@ -332,6 +342,112 @@ void testPlayerAndEnemyDoNotRemainOverlapped()
     const float minimumDistance = playerTwo.radius + enemy.radius;
     const float actualDistance = shooter::length(enemy.position - playerTwo.position);
     require(actualDistance + 0.05F >= minimumDistance, "player and enemy should be pushed apart after overlapping");
+}
+
+void testPlayerMovementIsBlockedByObstacle()
+{
+    GameConfig config {};
+    config.arenaWidth = 200.0F;
+    config.arenaHeight = 160.0F;
+    config.playerMoveSpeed = 160.0F;
+
+    GameModel model(config);
+    const auto& obstacle = obstacleSnapshot(model.snapshot(), 1);
+    const float obstacleCenterY = obstacle.bounds.y + obstacle.bounds.height * 0.5F;
+    model.setPlayerPosition(PlayerId::two, {obstacle.bounds.x - config.playerRadius - 2.0F, obstacleCenterY});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.moveX = 1.0F});
+    model.tick(0.5F);
+
+    const auto& playerTwo = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(
+        playerTwo.position.x <= obstacle.bounds.x - playerTwo.radius + 0.1F,
+        "player movement should stop at the obstacle boundary instead of passing through");
+}
+
+void testFinalBossDashIsBlockedByObstacle()
+{
+    GameConfig config = finalBattleTestConfig();
+    config.bossHealth = 1;
+    config.arenaWidth = 200.0F;
+    config.arenaHeight = 160.0F;
+    config.finalBossRadius = 16.0F;
+    config.finalBossMoveSpeed = 220.0F;
+    config.finalBossDashSpeedMultiplier = 3.0F;
+    config.finalBossDashDuration = 0.4F;
+    GameModel model(config);
+    model.setPlayerPosition(PlayerId::one, {20.0F, 120.0F});
+    model.setPlayerPosition(PlayerId::two, {100.0F, 80.0F});
+    model.tick(0.01F);
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
+    model.tick(0.05F);
+    model.setPlayerInput(PlayerId::two, PlayerInput {});
+    require(model.phase() == shooter::GamePhase::finalBattle, "defeating the cooperative boss should start the final battle");
+
+    const auto& obstacle = obstacleSnapshot(model.snapshot(), 2);
+    const float obstacleCenterY = obstacle.bounds.y + obstacle.bounds.height * 0.5F;
+    model.setPlayerPosition(PlayerId::one, {obstacle.bounds.x - config.finalBossRadius - 3.0F, obstacleCenterY});
+    model.setPlayerInput(PlayerId::one, PlayerInput {.moveX = 1.0F});
+    model.activateBossAbility(BossAbility::dash);
+    model.tick(0.2F);
+
+    const auto& finalBoss = playerSnapshot(model.snapshot(), PlayerId::one);
+    require(
+        finalBoss.position.x <= obstacle.bounds.x - finalBoss.radius + 0.1F,
+        "final boss dash should be blocked by obstacles instead of phasing through");
+    const auto& damagedObstacle = obstacleSnapshot(model.snapshot(), 2);
+    require(
+        damagedObstacle.health == damagedObstacle.maxHealth - config.bossDashObstacleDamage,
+        "final boss dash should damage the obstacle it collides with");
+}
+
+void testProjectileHitsObstacleAndIsRemoved()
+{
+    GameConfig config {};
+    config.arenaWidth = 200.0F;
+    config.arenaHeight = 160.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+
+    GameModel model(config);
+    const auto& obstacle = obstacleSnapshot(model.snapshot(), 1);
+    const float obstacleCenterY = obstacle.bounds.y + obstacle.bounds.height * 0.5F;
+    model.setPlayerPosition(PlayerId::two, {obstacle.bounds.x - config.playerRadius - 20.0F, obstacleCenterY});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}});
+    model.tick(0.05F);
+
+    require(model.snapshot().projectiles.empty(), "projectile should be removed after colliding with an obstacle");
+    const auto& damagedObstacle = obstacleSnapshot(model.snapshot(), 1);
+    require(
+        damagedObstacle.health == damagedObstacle.maxHealth - config.projectileDamage,
+        "projectile collision should reduce obstacle health");
+}
+
+void testProjectilesCanDestroyObstacle()
+{
+    GameConfig config {};
+    config.arenaWidth = 200.0F;
+    config.arenaHeight = 160.0F;
+    config.initialEnemySpawnDelay = 10.0F;
+    config.playerOneAutoFireCooldown = 100.0F;
+    config.playerFireCooldown = 0.0F;
+    config.obstacleMaxHealth = 2;
+
+    GameModel model(config);
+    const auto& obstacle = obstacleSnapshot(model.snapshot(), 1);
+    const float obstacleCenterY = obstacle.bounds.y + obstacle.bounds.height * 0.5F;
+    model.setPlayerPosition(PlayerId::two, {obstacle.bounds.x - config.playerRadius - 20.0F, obstacleCenterY});
+    model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {1.0F, 0.0F}});
+    model.tick(0.05F);
+    require(obstacleSnapshot(model.snapshot(), 1).health == 1, "first projectile should leave the obstacle with one health");
+
+    model.tick(0.05F);
+    const auto destroyedObstacle = std::find_if(
+        model.snapshot().obstacles.cbegin(),
+        model.snapshot().obstacles.cend(),
+        [](const shooter::ObstacleSnapshot& value) {
+            return value.id == 1;
+        });
+    require(destroyedObstacle == model.snapshot().obstacles.cend(), "destroyed obstacle should disappear from the snapshot");
 }
 
 void testPlayerOneAutomaticallyTargetsEnemy()
@@ -608,6 +724,10 @@ int main()
         {"players_move_independently", testPlayersMoveIndependently},
         {"players_do_not_remain_overlapped", testPlayersDoNotRemainOverlapped},
         {"player_and_enemy_do_not_remain_overlapped", testPlayerAndEnemyDoNotRemainOverlapped},
+        {"player_movement_is_blocked_by_obstacle", testPlayerMovementIsBlockedByObstacle},
+        {"final_boss_dash_is_blocked_by_obstacle", testFinalBossDashIsBlockedByObstacle},
+        {"projectile_hits_obstacle_and_is_removed", testProjectileHitsObstacleAndIsRemoved},
+        {"projectiles_can_destroy_obstacle", testProjectilesCanDestroyObstacle},
         {"player_one_automatically_targets_enemy", testPlayerOneAutomaticallyTargetsEnemy},
         {"ranged_enemy_targets_nearest_player", testRangedEnemyTargetsNearestPlayer},
         {"restart_restores_both_players", testRestartRestoresBothPlayers},

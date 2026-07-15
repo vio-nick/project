@@ -65,6 +65,7 @@ private:
         int id {0};
         ProjectileFaction faction {ProjectileFaction::player};
         Vec2 position {};
+        Vec2 previousPosition {};
         Vec2 velocity {};
         float radius {0.0F};
         float lifetimeRemaining {0.0F};
@@ -102,6 +103,14 @@ private:
         bool alive {true};
     };
 
+    struct Obstacle {
+        int id {0};
+        Rect bounds {};
+        int health {1};
+        int maxHealth {1};
+        bool alive {true};
+    };
+
     void updatePlayers(float deltaSeconds);
     void updatePlayerOneAutoFire();
     void updateSpawning(float deltaSeconds);
@@ -122,6 +131,12 @@ private:
     void collectExperienceOrbs();
     void grantExperience(Player& player, int amount);
     void applyRandomUpgrade(Player& player);
+    void initializeObstacles();
+    Vec2 moveWithObstacleBlocking(Vec2 startPosition, Vec2 delta, float radius, int* blockedObstacleId = nullptr) const;
+    Vec2 keepCircleOutsideObstacles(Vec2 position, float radius) const;
+    int obstacleIndexById(int id) const;
+    bool segmentHitsObstacle(const Vec2& from, const Vec2& to, float radius, const Obstacle& obstacle) const;
+    void damageObstacle(int obstacleId, int damage);
     void resolveCollisions();
     void syncSnapshot();
 
@@ -146,6 +161,7 @@ private:
     std::vector<Enemy> enemies_ {};
     std::vector<Projectile> projectiles_ {};
     std::vector<ExperienceOrb> experienceOrbs_ {};
+    std::vector<Obstacle> obstacles_ {};
     std::uint32_t initialUpgradeRandomSeed_ {0};
     std::mt19937 upgradeRandomEngine_ {};
     std::mt19937 enemySpawnRandomEngine_ {};

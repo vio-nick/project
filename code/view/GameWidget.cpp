@@ -59,6 +59,21 @@ void drawExperienceBar(QPainter& painter, const QPointF& center, float radius, i
     painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
 }
 
+void drawObstacleDurabilityBar(QPainter& painter, const QRectF& bounds, int health, int maxHealth)
+{
+    if (maxHealth <= 0) {
+        return;
+    }
+
+    const qreal ratio = std::clamp(static_cast<qreal>(health) / maxHealth, 0.0, 1.0);
+    const QRectF bar(bounds.left(), bounds.top() - 6.0, bounds.width(), 3.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(33, 42, 54, 210));
+    painter.drawRect(bar);
+    painter.setBrush(ratio > 0.5 ? QColor(126, 208, 129) : (ratio > 0.25 ? QColor(243, 198, 92) : QColor(235, 108, 96)));
+    painter.drawRect(QRectF(bar.left(), bar.top(), bar.width() * ratio, bar.height()));
+}
+
 QString phaseHeadline(shooter::GamePhase phase)
 {
     switch (phase) {
@@ -163,6 +178,26 @@ void GameWidget::paintEvent(QPaintEvent* event)
     painter.setPen(QPen(QColor(104, 124, 148), 2.0));
     painter.setBrush(Qt::NoBrush);
     painter.drawRect(QRectF(0.0, 0.0, arenaSize_->width(), arenaSize_->height()).adjusted(6.0, 6.0, -6.0, -6.0));
+
+    for (const ObstacleSnapshot& obstacle : scene_->obstacles) {
+        const QRectF bounds(obstacle.bounds.x, obstacle.bounds.y, obstacle.bounds.width, obstacle.bounds.height);
+        const qreal healthRatio = obstacle.maxHealth > 0
+            ? std::clamp(static_cast<qreal>(obstacle.health) / obstacle.maxHealth, 0.0, 1.0)
+            : 1.0;
+        const QColor borderColor = healthRatio > 0.5
+            ? QColor(134, 148, 166)
+            : (healthRatio > 0.25 ? QColor(186, 149, 103) : QColor(212, 108, 108));
+        const QColor fillColor = healthRatio > 0.5
+            ? QColor(67, 76, 89)
+            : (healthRatio > 0.25 ? QColor(104, 86, 74) : QColor(111, 68, 68));
+        painter.setPen(QPen(borderColor, 1.5));
+        painter.setBrush(fillColor);
+        painter.drawRoundedRect(bounds, 6.0, 6.0);
+        painter.setPen(QPen(QColor(96, 108, 123), 1.0));
+        painter.drawLine(bounds.topLeft() + QPointF(8.0, 8.0), bounds.bottomRight() - QPointF(8.0, 8.0));
+        painter.drawLine(QPointF(bounds.left() + 8.0, bounds.bottom() - 8.0), QPointF(bounds.right() - 8.0, bounds.top() + 8.0));
+        drawObstacleDurabilityBar(painter, bounds, obstacle.health, obstacle.maxHealth);
+    }
 
     for (const ExperienceOrbSnapshot& orb : scene_->experienceOrbs) {
         const QPointF center(orb.position.x, orb.position.y);
