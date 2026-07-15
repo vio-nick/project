@@ -33,9 +33,9 @@ struct GameConfig {
     float rangedFireCooldown {1.3F};
     float rangedProjectileSpeed {245.0F};
     float rangedProjectileLifetime {2.8F};
-    float initialEnemySpawnDelay {1.4F};
-    float minimumEnemySpawnInterval {0.7F};
-    float enemySpawnIntervalReductionPerSecond {0.006F};
+    float initialEnemySpawnDelay {0.8F};
+    float minimumEnemySpawnInterval {0.35F};
+    float enemySpawnIntervalReductionPerSecond {0.012F};
     bool randomEnemySpawnPositions {true};
     std::optional<std::uint32_t> enemySpawnRandomSeed {};
 
