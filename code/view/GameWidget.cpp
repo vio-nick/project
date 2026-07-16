@@ -212,6 +212,7 @@ GameWidget::GameWidget(QWidget* parent)
     summonedMinionSprite_.load(":/assets/enemies/summoned_minion.png");
     playerProjectileSprite_.load(":/assets/projectiles/player.png");
     enemyProjectileSprite_.load(":/assets/projectiles/enemy.png");
+    experienceOrbSprite_.load(":/assets/pickups/experience_orb.png");
     obstacleBreakEffectSprite_.load(":/assets/effects/obstacle_break.png");
     bossChargeWarningSprite_.load(":/assets/effects/boss_charge_warning.png");
     finalBossChargeWarningSprite_.load(":/assets/effects/final_boss_charge_warning.png");
@@ -475,8 +476,20 @@ void GameWidget::paintEvent(QPaintEvent* event)
         drawObstacleDurabilityBar(painter, bounds, obstacle.health, obstacle.maxHealth);
     }
 
+    const int animationFrame = static_cast<int>(scene_->hud.elapsedSeconds * 8.0F);
     for (const ExperienceOrbSnapshot& orb : scene_->experienceOrbs) {
         const QPointF center(orb.position.x, orb.position.y);
+        const QRectF target(center.x() - 12.0, center.y() - 12.0, 24.0, 24.0);
+        if (drawSpriteFrame(
+                painter,
+                experienceOrbSprite_,
+                QSize(64, 64),
+                5,
+                0,
+                animationFrame,
+                target)) {
+            continue;
+        }
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(84, 208, 255, 72));
         painter.drawEllipse(center, orb.radius * 1.8F, orb.radius * 1.8F);
@@ -486,7 +499,6 @@ void GameWidget::paintEvent(QPaintEvent* event)
         painter.drawEllipse(center, orb.radius * 0.35F, orb.radius * 0.35F);
     }
 
-    const int animationFrame = static_cast<int>(scene_->hud.elapsedSeconds * 8.0F);
     for (const ProjectileSnapshot& projectile : scene_->projectiles) {
         const QPixmap& projectileSprite = projectile.faction == ProjectileFaction::player
             ? playerProjectileSprite_
@@ -713,27 +725,34 @@ void GameWidget::paintEvent(QPaintEvent* event)
         }
     }
 
-    if (stageBoss != nullptr) {
-        drawTexturedBar(
-            painter,
-            bossHealthBarFrameSprite_,
-            bossHealthBarFillSprite_,
-            QRectF(arenaSize_->width() * 0.5 - 180.0, 14.0, 360.0, 24.0),
-            static_cast<qreal>(stageBoss->health) / std::max(1, stageBoss->maxHealth),
-            QColor(52, 35, 40),
-            QColor(224, 70, 77));
-    } else if (finalBossPlayer != nullptr) {
-        drawTexturedBar(
-            painter,
-            bossHealthBarFrameSprite_,
-            bossHealthBarFillSprite_,
-            QRectF(arenaSize_->width() * 0.5 - 180.0, 14.0, 360.0, 24.0),
-            static_cast<qreal>(finalBossPlayer->health) / std::max(1, finalBossPlayer->maxHealth),
-            QColor(52, 35, 40),
-            QColor(224, 70, 77));
-    }
-
     painter.restore();
+    if (stageBoss != nullptr || finalBossPlayer != nullptr) {
+        const int health = stageBoss != nullptr ? stageBoss->health : finalBossPlayer->health;
+        const int maxHealth = stageBoss != nullptr ? stageBoss->maxHealth : finalBossPlayer->maxHealth;
+        const qreal frameWidth = std::min(360.0, viewport.width() - 48.0);
+        const QRectF bossFrameBounds(viewport.center().x() - frameWidth * 0.5, viewport.top() + 72.0, frameWidth, 24.0);
+        const QRectF bossFillBounds(
+            bossFrameBounds.center().x() - 125.0,
+            bossFrameBounds.center().y() - 4.5,
+            250.0,
+            9.0);
+        const qreal healthRatio = std::clamp(static_cast<qreal>(health) / std::max(1, maxHealth), 0.0, 1.0);
+        painter.save();
+        painter.setPen(QPen(QColor(255, 202, 112), 1.0));
+        painter.setBrush(QColor(8, 12, 18, 230));
+        painter.drawRoundedRect(bossFrameBounds.adjusted(-1.0, -1.0, 1.0, 1.0), 3.0, 3.0);
+        if (!bossHealthBarFrameSprite_.isNull()) {
+            painter.drawPixmap(bossFrameBounds, bossHealthBarFrameSprite_, bossHealthBarFrameSprite_.rect());
+        }
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(220, 70, 78));
+        painter.drawRect(QRectF(
+            bossFillBounds.left(),
+            bossFillBounds.top(),
+            bossFillBounds.width() * healthRatio,
+            bossFillBounds.height()));
+        painter.restore();
+    }
     drawStatusPanel(painter, viewport);
     drawPhaseOverlay(painter, viewport);
 }

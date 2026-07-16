@@ -81,6 +81,7 @@ private:
     QPixmap summonedMinionSprite_ {};
     QPixmap playerProjectileSprite_ {};
     QPixmap enemyProjectileSprite_ {};
+    QPixmap experienceOrbSprite_ {};
     QPixmap obstacleBreakEffectSprite_ {};
     QPixmap bossChargeWarningSprite_ {};
     QPixmap finalBossChargeWarningSprite_ {};

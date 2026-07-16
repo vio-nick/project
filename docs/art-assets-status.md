@@ -18,10 +18,10 @@
 | 项目 | 数量 | 说明 |
 | --- | ---: | --- |
 | `assets.json` 登记项 | 67 | 当前完整目标清单 |
-| 已选正式素材 | 28 | 状态为 `ready`，文件位于 `code/assets/` |
-| 已接入并实际绘制 | 28 | 全部 `ready` 素材已接入 Qt 资源并拥有绘制路径 |
+| 已选正式素材 | 32 | 状态为 `ready`，文件位于 `code/assets/` |
+| 已接入并实际绘制 | 32 | 全部 `ready` 素材已接入 Qt 资源并拥有绘制路径 |
 | 已选但未接入 | 0 | 当前没有已选而未接入的正式素材 |
-| 尚缺正式素材 | 39 | 状态为 `planned` |
+| 尚缺正式素材 | 35 | 状态为 `planned` |
 
 当前 `code/assets/` 仍显示为未跟踪目录。提交前必须先完成许可证复核，并确认团队确实可以在仓库中分发对应 PNG。
 
@@ -55,7 +55,7 @@ Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source
 
 ### 已接入并实际绘制
 
-以下首批 11 类素材已经加入 `assets.qrc`，并由 `GameWidget` 加载。
+以下首批核心素材已经加入 `assets.qrc`，并由 `GameWidget` 加载。
 
 | 类别 | 正式位置 | 当前代码状态 | 主要问题 |
 | --- | --- | --- | --- |
@@ -68,6 +68,8 @@ Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source
 | 远程敌人 | `code/assets/images/enemies/enemy_ranged.png` | 已播放 6 帧，左右翻转 | 没有施法/射击动作和枪口锚点 |
 | 协作 Boss | `code/assets/images/enemies/enemy_stage_boss.png` | 已播放 6 帧，左右翻转 | 与最终 Boss 临时复用相近素材，辨识度不足 |
 | 召唤小兵 | `code/assets/images/enemies/enemy_summoned_minion.png` | 已播放 6 帧，左右翻转 | 用额外描边区分阵营，尚无专用召唤/死亡动作 |
+| 经验球 | `code/assets/images/pickups/experience_orb.png` | 已循环播放 5 帧青蓝图集 | 需要在实际窗口中继续检查循环衔接 |
+| 三阶段障碍物 | `code/assets/images/obstacles/obstacle_*.png` | 按耐久选择 Anokolisa 岩石单元 | 逻辑碰撞仍保持大矩形，未缩小为独立石块 |
 
 ### 本次接入的子弹、特效和状态条
 
@@ -89,16 +91,11 @@ Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source
 
 ## 尚缺的正式素材
 
-当前 39 个 `planned` 项按用途分组如下。
+当前 35 个 `planned` 项按用途分组如下。
 
 ### P0：直接影响战斗画面
 
-- `images/pickups/experience_orb.png`：已有 `tmp/` 五帧候选，但尚未确认和提升到正式目录。
-- `images/obstacles/obstacle_intact.png`
-- `images/obstacles/obstacle_damaged.png`
-- `images/obstacles/obstacle_critical.png`
-
-Qoupy 可以提供小石头静态变体，但不能直接满足三阶段损坏贴图，而且许可证不允许把源 PNG 放进公共仓库。若改为小障碍物，需要先调整障碍物资源契约和碰撞尺寸，再决定使用本地受限素材、Anokolisa 的可分发石头，或团队原创石头。
+经验球与三阶段障碍物已提升为正式素材。障碍视觉使用 Anokolisa 的可分发 `Rocks.png` 图集，未使用许可证禁止重新分发的 Qoupy 候选。当前仍保留大矩形碰撞体，后续若改为独立小石头才需要同步修改 Model 尺寸与生成规则。
 
 ### P1：战斗反馈特效
 

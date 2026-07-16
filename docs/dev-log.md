@@ -6,6 +6,19 @@
 
 ## 2026-07-16
 
+### P0 经验球与障碍贴图
+
+#### 已完成
+
+- 将仓库内的五帧经验球候选提升为正式资源，并在场景中按游戏时间循环绘制。
+- 使用 Anokolisa `Rocks.png` 图集替换障碍物的墙体纹理占位，按耐久阈值选择完整、受损和濒毁岩石单元；未使用不可重新分发的 Qoupy 候选。
+- 四项资源已加入 Qt `.qrc` 和 `assets.json`，运行时不依赖 `tmp/`。
+
+#### 验证
+
+- Release 构建成功，Release CTest 为 `3/3` 通过。
+- 已执行 `cmake -P scripts/validate-assets.cmake`，结果为 32 项 ready、35 项 planned、0 个错误。
+
 ### 左上游戏内状态栏
 
 #### 已完成
