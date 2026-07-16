@@ -1,210 +1,170 @@
 # C++ GUI 生存射击游戏课程项目
 
-项目仓库：[https://github.com/vio-nick/project.git](https://github.com/vio-nick/project.git)
+一个基于 Qt 6 Widgets 与 C++20 实现的本地双人生存射击游戏课程项目。游戏采用单场景俯视角玩法：两名玩家先协作抵御敌人并击败 Boss，随后经历 P1 背刺、P1 化身终局 Boss、P2 单人收尾的反转结局。
 
-本仓库用于课程项目协作。项目主题暂定为一个 C++ GUI 游戏：参考《Vampire Survivors》的单场景生存射击体验，采用“时间生存 + 双人协作抗 Boss + 背刺反转终局”的轻量方案，强调实时移动、非对称双人输入、敌人刷怪、碰撞、局内成长，以及按 MVVM 架构组织代码。
+仓库地址：[vio-nick/project](https://github.com/vio-nick/project)
 
-当前阶段的目标不是一次性做完整商业游戏，而是在 2 周内完成一个可验收的课程项目 MVP：中期验收展示基础框架、窗口、角色控制、敌人刷怪和碰撞；最终验收展示完整一局的核心循环、局内成长、Boss/胜利条件、资源加载和跨平台构建说明。预期完整版目标是在双人协作击败 Boss 后，切入“P1 背刺并化身 Boss、P2 单人收尾”的反转终局。
+## 当前状态
 
-详细需求、任务拆分和验收标准见 [docs/requirements.md](docs/requirements.md)。MVVM 分层和 `app/` 装配参照见 [docs/mvvm-architecture.md](docs/mvvm-architecture.md)。实现过程记录见 [docs/dev-log.md](docs/dev-log.md)。
+当前代码已经具备可完整游玩的闭环：
 
-## 当前项目方向
+- 单场景双人移动、瞄准、射击、碰撞、生命与失败判定。
+- 两种普通敌人、时间递增刷怪、可破坏障碍物与经验球。
+- P2 升级成长：伤害、射速或移动速度提升。
+- 协作 Boss 的远程攻击、扇形弹幕与冲锋。
+- Boss 击败后的逐句背刺对话；`Space` 或 `Enter` 推进每句话。
+- P1 终局 Boss 的弹幕、冲锋、召唤小兵技能，以及 P2 胜利或失败结算。
+- Qt 资源加载、HUD、阶段提示、暂停、重开与可重复自动化测试。
 
-- 程序类型：GUI 桌面程序。
-- 游戏类型：俯视角单场景时间生存射击游戏，预期支持本地双人与 Boss 战后的非对称反转终局。
-- 架构要求：MVVM，View 只处理窗口、输入和绘制；ViewModel 暴露可绘制状态、命令和通知；Model 处理核心游戏规则和状态。
-- 目标平台：Windows 和 Linux/WSL 都要考虑，最终至少完成一次双平台构建/运行记录。
-- 推荐 GUI 技术路线：Qt 6 Widgets + `QPainter`/`QGraphicsView`，使用 CMake 组织工程。Qt 对跨平台 GUI、事件循环、定时器、资源系统和 MVVM 风格绑定更友好；如果团队发现安装成本过高，再评估 FLTK 降级方案。
-- 包管理：优先使用 vcpkg manifest 管理第三方依赖；Qt 可优先尝试 vcpkg，必要时记录 Qt 官方安装器方案。
+项目范围刻意保持为单机本地同屏，不包含联网、账号、排行榜或地图编辑器。
 
-## 仓库结构
+## 游戏流程
 
-当前仓库里已有的顶层文件和目录，职责大致如下：
-
-- `README.md`：项目入口，说明当前方向、玩法范围、里程碑和仓库结构。
-- `AGENTS.md`：给自动化协作者看的工作规则，统一项目方向、文档同步和验证要求。
-- `team_rule.md`：团队协作规则，说明分支、提交、PR 和发布前检查。
-- `docs/`：项目文档目录，放需求、环境、日志、讨论清单和课程笔记。
-- `scripts/`：本地辅助脚本，目前主要是 `vcpkg-vars.sh`，用于加载开发环境。
-- `Slides/`：课程课件和示例源码参考，不作为项目主源码。
-
-如果后续开始加入正式源码，建议把主要实现放进 `code/`，并按职责继续拆成 `app/`、`common/`、`model/`、`viewmodel/`、`view/`、`assets/`、`tests/`。当某个子目录内容变多时，也可以在该目录下再放一个小 `README.md`，专门说明目录职责和文件关系。
-
-## 玩法范围
-
-主方案采用“单场景时间生存 + 双人协作抗 Boss + 背刺反转终局”：
-
-- 玩家在一个固定或轻量滚动的场景中移动，尽量躲避敌人；基础版本先支持单人，完整版目标支持本地双人。
-- 敌人随时间持续刷出，数值和刷怪频率按时间函数逐步提高。
-- `P1` 使用 `WASD` 控制移动，前期定位为助战者，子弹保持自动追踪，且不会因拾取经验球而升级。
-- `P2` 使用方向键移动，并通过鼠标控制子弹或技能朝向；`P2` 是前期唯一的主成长角色，负责吃经验、升级和构筑输出。
-- 敌人死亡掉落经验或能量，前期成长主要作用于 `P2`；`P1` 可以参与战斗，但不进入正常升级循环。
-- 生存到指定时间后出现 Boss，两名玩家共同击败 Boss 后，游戏切入反转阶段：`P1` 化身为由玩家操控的终局 Boss，`P2` 继续以幸存者身份完成收尾战斗。
-- `P1` 的 Boss 形态可使用独立技能键触发弹幕、天降火球、召唤小兵等技能；具体键位会在实现阶段统一冻结。
-- `P2` 击败 Boss 化的 `P1` 则通关，`P2` 在终局阶段死亡则失败；玩家可以暂停和重开。
-
-## 当前控制方案
-
-- `P1`：`WASD`
-- `P2`：方向键移动，鼠标控制射击方向
-- 全局：保留暂停、重开等通用按键
-- `P1` 终局 Boss 形态：使用单独技能键组释放专属技能
-
-备选或进阶方向：
-
-- 固定波次生存：把时间函数改成明确的第 1/2/3 波敌人配置，验收更直观，适合作为主方案的保守替代。
-- 纯无尽生存：去掉终局 Boss，持续按时间提高敌人与道具数值，适合作为最终版本后的进阶模式或加分内容。
-- 反转终局扩展：如果背刺 Boss 阶段来不及完整打磨，可先保留双人生存、Boss 协作和转阶段演出，把 Boss 技能细节作为演示后的后续计划。
-
-## 当前环境准备
-
-根据课件 `Slides/SJ-26-1.pdf` 和 `Slides/SJ-26-2.pdf`，并结合当前 GUI 游戏主题，基础环境建议如下：
-
-- 操作系统：Windows 和 Linux 两个平台都要考虑，当前 Linux 侧使用 WSL Ubuntu。
-- 构建工具：CMake。
-- 编译器：Linux 侧 `g++`，Windows 侧可选 Visual Studio 或 MinGW-w64。
-- 构建生成器：推荐 `Ninja Multi-Config`，方便统一 Debug/Release 构建。
-- 包管理：优先使用 `vcpkg`，后续通过 `vcpkg.json` 固定项目依赖。
-- 版本控制：使用 Git，远程平台可在 GitHub、Gitee、GitLab 中选择。
-- GUI 库：推荐 Qt 6；课程示例中的 FLTK 可作为轻量备选。
-
-uroncha 的 Linux/WSL 环境已经配置了基础工具，详情见 [docs/environment.md](docs/environment.md)。进入开发环境时执行：
-
-```sh
-. scripts/vcpkg-vars.sh
+```text
+双人协作生存
+  -> 时间到达后出现协作 Boss
+  -> 击败 Boss，场景定格并播放 P1/P2 对话
+  -> P1 变身为终局 Boss
+  -> P2 击败 P1 获胜；P2 阵亡失败
 ```
 
-注意：`vcpkg`、构建目录、IDE 缓存、下载的二进制工具不提交到 Git。仓库里只提交脚本、说明、CMake 配置、源码和项目依赖声明。
+P1 是前期助战者，自动锁定敌人射击，不能获得经验。P2 使用鼠标定向输出，并通过经验成长承担主要伤害。终局阶段中，P1 由键盘控制，P2 继续以鼠标射击完成对决。
 
-## 快速编译运行
+## 操作说明
 
-如果只是想先把项目在本机跑起来，优先参考这里；更完整的环境说明见 [docs/environment.md](docs/environment.md)。
+| 输入 | 作用 |
+| --- | --- |
+| `W` `A` `S` `D` | P1 移动 |
+| 方向键 | P2 移动 |
+| 鼠标移动 | P2 瞄准 |
+| 鼠标左键 | P2 射击 |
+| `Space` / `Enter` | 推进 Boss 后的剧情对话 |
+| `F` | P1 终局 Boss：扇形弹幕 |
+| `G` | P1 终局 Boss：冲锋 |
+| `H` | P1 终局 Boss：召唤小兵 |
+| `P` | 暂停或继续 |
+| `R` | 重开当前游戏 |
+| `1` | 演示快捷键：从生存阶段重置开始 |
+| `2` | 演示快捷键：直接进入协作 Boss 战 |
+| `3` | 演示快捷键：直接进入背刺剧情与终局阶段 |
 
-截至 2026-07-11，已经在 Windows 上实际验证通过的一套组合是：
+`1`、`2`、`3` 仅用于开发、演示和快速回归，不是正式关卡选择界面。
 
-- Qt：`Qt 6.8.3`
-- 编译器：`MinGW 13.1.0 (Qt 官方配套工具链)`
-- 生成器：`Ninja Multi-Config`
-- CMake：`4.3.2`
+## 快速开始
 
-### Windows 首次安装 Qt 6
+### 前置条件
 
-如果本机还没有可用的 Qt 6，可以在 PowerShell 中执行：
+- CMake 3.20 或更高版本。
+- 支持 C++20 的编译器。
+- Qt 6 的 Core、Widgets、Test 组件。
+- 推荐使用 Ninja Multi-Config。
+
+已在 Windows 上验证的组合为 Qt 6.8.3、Qt 官方 MinGW 13.1 与 Ninja Multi-Config。更完整的环境说明见 [docs/environment.md](docs/environment.md)。
+
+### Windows
+
+以下示例假设 Qt 安装在 `C:\Qt`。其他安装位置只需修改这两个环境变量，不要把本机路径写入 CMake 文件。
 
 ```powershell
-winget install --id miurahr.aqtinstall -e
-aqt install-qt windows desktop 6.8.3 win64_mingw --outputdir C:\Qt
-aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir C:\Qt
-```
+$env:QT_ROOT = 'C:\Qt\6.8.3\mingw_64'
+$env:MINGW_ROOT = 'C:\Qt\Tools\mingw1310_64'
 
-安装完成后，Qt 默认位于：
-
-- `C:\Qt\6.8.3\mingw_64`
-- `C:\Qt\Tools\mingw1310_64`
-
-### Windows 配置与编译
-
-在项目根目录执行：
-
-```powershell
 cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" `
-  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64 `
-  -DCMAKE_IGNORE_PREFIX_PATH=D:\anaconda3\Library `
-  -DCMAKE_CXX_COMPILER=C:\Qt\Tools\mingw1310_64\bin\g++.exe
+  "-DCMAKE_PREFIX_PATH=$env:QT_ROOT" `
+  "-DCMAKE_CXX_COMPILER=$env:MINGW_ROOT\bin\g++.exe"
 
 cmake --build build-qt6-mingw1310 --config Debug
 ```
 
-如果你的 Qt 不在 `C:\Qt`，把上面的路径替换成你自己的安装位置即可。`CMAKE_IGNORE_PREFIX_PATH` 这一项是为了避免误连到机器上已有的 Qt 5，例如 Anaconda 自带的 Qt。
-
-### Windows 运行
-
-先把 Qt 和 MinGW 运行库加入当前终端的 `PATH`，再启动程序：
+运行游戏前，让 Qt 与匹配的 MinGW 运行库优先于 MSYS、Anaconda 等环境中的 DLL：
 
 ```powershell
-$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
+$env:Path="$env:QT_ROOT\bin;$env:MINGW_ROOT\bin;$env:Path"
 .\build-qt6-mingw1310\code\Debug\survival_view_demo.exe
 ```
 
-### Windows 验证
-
-可执行目标和测试目标如下：
-
-- GUI Demo：`survival_view_demo`
-- Model 测试：`survival_model_tests`
-- ViewModel 测试：`survival_viewmodel_tests`
-
-验证命令：
+构建 Release：
 
 ```powershell
-$env:Path='C:\Qt\6.8.3\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + $env:Path
-ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure
-.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke
+cmake --build build-qt6-mingw1310 --config Release
+.\build-qt6-mingw1310\code\Release\survival_view_demo.exe
 ```
 
-### Linux / WSL 说明
+### Linux / WSL
 
-仓库中的 `scripts/vcpkg-vars.sh` 仍然是 Linux / WSL 侧的环境入口：
+先加载仓库提供的环境变量，再使用相同的 CMake 入口。Qt 6 的安装与图形会话配置因发行版而异，具体记录见 [docs/environment.md](docs/environment.md)。
 
 ```sh
 . scripts/vcpkg-vars.sh
 cmake -S . -B build -G "Ninja Multi-Config"
 cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
 ```
 
-但截至 2026-07-11，本项目当前版本只完成了 Windows + Qt 6 的实机编译运行验证；Linux / WSL 侧基础 C++/CMake 工具已配置，Qt 6 GUI 运行流程仍需组内补一轮实测记录。
+## 测试与验证
 
-## Windows/Linux 覆盖策略
+项目注册了四项 CTest：模型规则、ViewModel 通知、键盘鼠标输入回放和 GUI 冒烟测试。
 
-不需要一开始每个组员都完整配置 Windows 和 Linux 两套环境。比较实际的安排是：
+```powershell
+$env:Path="$env:QT_ROOT\bin;$env:MINGW_ROOT\bin;$env:Path"
+ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure
+ctest --test-dir build-qt6-mingw1310 -C Release --output-on-failure
+```
 
-- 第一阶段：每个人先有一套稳定可开发的环境即可。例如当前可以先用 WSL Ubuntu 做 CMake/vcpkg/C++ 主逻辑开发。
-- 第二阶段：围绕 GUI 游戏补齐 Qt、图像资源加载、测试框架等专项环境。
-- 第三阶段：交付前至少在 Windows 和 Linux 两个平台各构建、运行一次，确认跨平台没有问题。
+可单独执行 GUI 冒烟测试：
 
-最省力的分工是：小组内有人负责 Linux/WSL 环境，有人负责 Windows 环境，项目通过 CMake 和 vcpkg 保持两边的构建方式一致。
+```powershell
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe --smoke
+```
 
-## 两周里程碑
+输入回放测试默认由 CTest 以无窗口模式执行；需要观察按键、鼠标和阶段切换时，可直接运行：
 
-以下日期按当前日期 2026-07-07 推算；如果老师实际验收时间有调整，以课程通知为准。
+```powershell
+.\build-qt6-mingw1310\code\Debug\survival_input_playthrough_tests.exe --visual -v1
+```
 
-| 日期 | 阶段目标 | 可验收结果 |
-| --- | --- | --- |
-| 2026-07-07 | 定题与文档收口 | README、需求清单、实现日志完成；确定 GUI + MVVM + Qt 优先路线 |
-| 2026-07-08 | 工程骨架 | CMake、vcpkg、基础目录、空窗口或最小 Qt 程序；补充实际构建命令 |
-| 2026-07-09 | MVVM 最小闭环 | Model/ViewModel/View/App 分层建立；角色位置、输入命令、状态通知能跑通 |
-| 2026-07-10 | 核心玩法雏形 | 玩家移动/攻击、敌人追踪、子弹与碰撞、生命值和失败条件 |
-| 2026-07-11 | 中期验收 | 可运行 Demo：单场景、角色控制、敌人刷怪、碰撞、基本 UI；展示 MVVM 目录和依赖方向 |
-| 2026-07-12 至 2026-07-13 | 生存循环与资源 | 时间计时、难度增长、经验掉落、资源加载、基础美术替换占位图 |
-| 2026-07-14 至 2026-07-15 | 局内成长与终局 | 升级/增益选择、武器或属性变化、Boss 或最终生存阶段；开始接入第二玩家与反转终局 |
-| 2026-07-16 | 测试与稳定 | Model 层单元测试或烟测；修复崩溃、黑屏、资源缺失、边界碰撞问题 |
-| 2026-07-17 | 打包与演示准备 | Release 构建、演示脚本、截图/录屏、已知限制记录；若进度允许补齐 Boss 后反转终局与 Boss 技能 |
-| 2026-07-18 至 2026-07-19 | 最终验收 | 完成一局可玩流程：开始、战斗、成长、Boss、反转终局、通关/失败、重开；预期展示本地双人和背刺 Boss 收尾战；补齐文档和双平台验证记录 |
+最近一次 Windows Debug 与 Release 验证均为 `4/4` CTest 通过。详细命令和历史记录见 [docs/dev-log.md](docs/dev-log.md)。
 
-## 需要小组一起决定
+## 工程结构
 
-- 项目名称和最终美术风格：例如像素风、简化几何风或手绘风。
-- Windows 侧工具链：Visual Studio 还是 MinGW-w64。
-- GUI 库：优先 Qt；若安装/构建成本超出进度，再评估 FLTK 备选方案。
-- Git 平台和协作流程：GitHub、Gitee、GitLab，以及分支/PR 规则。
-- 是否使用音效、背景音乐，以及素材来源和授权记录方式。
-- 非对称双人按键方案：`P1` 使用 `WASD`，`P2` 使用方向键和鼠标；是否还需要为 `P2` 增加键盘后备瞄准方案。
-- `P1` 背刺后 Boss 形态的技能组合与默认键位：例如弹幕、火球、召唤的实际技能数量、冷却和键位分配。
-- 反转终局的胜负与演出节奏：`P2` 是否需要带着前期成长属性进入收尾战，以及转阶段时是否清场、回血或重置位置。
-- 是否统一代码目录结构，例如 `code/` 下按 `app`、`common`、`model`、`viewmodel`、`view`、`assets`、`tests` 分组。
+```text
+code/
+  app/          程序启动、对象装配、游戏循环
+  common/       跨层值类型、快照与命令数据
+  model/        游戏规则、碰撞、生成、阶段与胜负结算
+  viewmodel/    只读场景/HUD 状态、命令转发与 Qt 通知
+  view/         Qt 窗口、输入映射、QPainter 绘制
+  assets/       Qt 资源、素材清单与许可文本
+  tests/        模型、ViewModel 与输入回放测试
+docs/           需求、环境、架构、素材和开发记录
+scripts/        环境与素材校验辅助脚本
+```
 
-## 可能涉及授权的软件
+## MVVM 设计
 
-- Visual Studio Professional/Enterprise：可先查学校是否提供授权；Community 版本在很多学生/开源场景可用。
-- Qt 商业版：开源版有 LGPL/GPL 约束，商业版付费；如果项目要闭源或分发，需要提前确认。
-- JetBrains CLion：通常有学生授权。
-- Windows 11 / Windows Server 2022：如果需要完整 Windows 测试环境，可以查看学校授权。
+- `GameModel`：维护玩家、敌人、子弹、障碍物、升级、Boss、剧情阶段和胜负规则；不依赖 Qt 窗口或 View。
+- `GameSessionViewModel`：向界面暴露稳定的场景快照与 HUD 状态，并将输入、阶段切换和 Boss 技能命令转交给 Model。
+- `GameSceneViewModel` 与 `GameHudViewModel`：分别服务场景绘制与 HUD 文本，通过具名 Qt signal/slot 通知刷新。
+- `MainWindow` 与 `GameWidget`：收集键盘和鼠标输入、绘制快照，不直接修改游戏规则。
+- `GameApp`：创建对象并完成 View、ViewModel、Model 之间的属性、命令和通知绑定。
 
-## 下一步
+详细约束、依赖方向与验收标准见 [docs/mvvm-architecture.md](docs/mvvm-architecture.md)。
 
-建议按下面顺序推进：
+## 素材与许可
 
-- 确认 Qt 6 安装方式和 Windows 侧工具链。
-- 建立 `CMakeLists.txt`、`vcpkg.json` 和最小 Qt 窗口。
-- 搭建 MVVM 最小闭环，先跑通玩家位置更新和绘制。
-- 在 [docs/dev-log.md](docs/dev-log.md) 中持续记录每天完成内容、验证方式和风险。
+运行时素材统一通过 Qt 资源系统加载。每个选用素材的来源、作者、许可与接入状态记录在 [code/assets/assets.json](code/assets/assets.json) 和 [docs/art-assets-status.md](docs/art-assets-status.md)，相关许可文本位于 `code/assets/source/licenses/`。
+
+仓库没有单独声明统一的软件发布许可证。使用、分发或替换素材前，应分别核对其中的第三方许可要求；尤其是标记为需署名或需回查页面条款的素材。
+
+## 已知边界
+
+- 游戏仅支持本地同屏双人，不提供网络联机。
+- 目前只有一个竞技场和固定的核心成长路线。
+- 部分 Boss、UI 与特效素材仍是临时复用或待替换资源，详见素材状态文档。
+- 演示快捷键保留在正式程序中，便于课程展示与回归测试。
+
+## 协作与文档
+
+日常集成使用 `dev`，稳定演示使用 `main`。功能开发应从最新 `dev` 创建个人分支，并以 PR 合并回 `dev`；提交不应携带构建目录、IDE 缓存或本机安装路径。完整规则见 [team_rule.md](team_rule.md) 与 [AGENTS.md](AGENTS.md)。
+
+需求范围见 [docs/requirements.md](docs/requirements.md)，环境设置见 [docs/environment.md](docs/environment.md)，实现与验证记录见 [docs/dev-log.md](docs/dev-log.md)。
