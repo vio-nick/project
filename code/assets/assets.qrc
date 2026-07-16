@@ -11,5 +11,22 @@
         <file alias="enemies/ranged.png">images/enemies/enemy_ranged.png</file>
         <file alias="enemies/stage_boss.png">images/enemies/enemy_stage_boss.png</file>
         <file alias="enemies/summoned_minion.png">images/enemies/enemy_summoned_minion.png</file>
+        <file alias="projectiles/player.png">images/projectiles/projectile_player.png</file>
+        <file alias="projectiles/enemy.png">images/projectiles/projectile_enemy.png</file>
+        <file alias="effects/obstacle_break.png">effects/obstacle_break_fx.png</file>
+        <file alias="effects/boss_charge_warning.png">effects/boss_charge_warning.png</file>
+        <file alias="effects/final_boss_charge_warning.png">effects/final_boss_charge_warning.png</file>
+        <file alias="effects/summon.png">effects/summon_fx.png</file>
+        <file alias="effects/hit_player.png">effects/hit_fx_player.png</file>
+        <file alias="effects/hit_enemy.png">effects/hit_fx_enemy.png</file>
+        <file alias="effects/level_up.png">effects/level_up_fx.png</file>
+        <file alias="effects/transform.png">effects/transform_fx.png</file>
+        <file alias="effects/spawn.png">effects/spawn_fx.png</file>
+        <file alias="ui/health_bar_frame.png">ui/health_bar_frame.png</file>
+        <file alias="ui/health_bar_fill.png">ui/health_bar_fill.png</file>
+        <file alias="ui/boss_health_bar_frame.png">ui/boss_health_bar_frame.png</file>
+        <file alias="ui/boss_health_bar_fill.png">ui/boss_health_bar_fill.png</file>
+        <file alias="ui/experience_bar_frame.png">ui/experience_bar_frame.png</file>
+        <file alias="ui/experience_bar_fill.png">ui/experience_bar_fill.png</file>
     </qresource>
 </RCC>

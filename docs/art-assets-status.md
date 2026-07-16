@@ -1,6 +1,6 @@
 # 当前美术素材状态
 
-更新日期：2026-07-15
+更新日期：2026-07-16
 
 本文记录当前项目的美术素材库存、正式选用状态、代码接入状态、剩余缺口和建议优化顺序。详细的目标文件规格仍以 [`art-assets-checklist.md`](art-assets-checklist.md) 为准，来源与许可证的机器可校验数据以 [`code/assets/assets.json`](../code/assets/assets.json) 为准。
 
@@ -19,8 +19,8 @@
 | --- | ---: | --- |
 | `assets.json` 登记项 | 67 | 当前完整目标清单 |
 | 已选正式素材 | 28 | 状态为 `ready`，文件位于 `code/assets/` |
-| 已接入并实际绘制 | 11 | 场地 2、角色 5、敌人 4 |
-| 已选但未接入 | 17 | 子弹 2、特效 9、状态条 6 |
+| 已接入并实际绘制 | 28 | 全部 `ready` 素材已接入 Qt 资源并拥有绘制路径 |
+| 已选但未接入 | 0 | 当前没有已选而未接入的正式素材 |
 | 尚缺正式素材 | 39 | 状态为 `planned` |
 
 当前 `code/assets/` 仍显示为未跟踪目录。提交前必须先完成许可证复核，并确认团队确实可以在仓库中分发对应 PNG。
@@ -55,7 +55,7 @@ Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source
 
 ### 已接入并实际绘制
 
-以下 11 项已经加入 `assets.qrc`，并由 `GameWidget` 加载。
+以下首批 11 类素材已经加入 `assets.qrc`，并由 `GameWidget` 加载。
 
 | 类别 | 正式位置 | 当前代码状态 | 主要问题 |
 | --- | --- | --- | --- |
@@ -69,23 +69,23 @@ Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source
 | 协作 Boss | `code/assets/images/enemies/enemy_stage_boss.png` | 已播放 6 帧，左右翻转 | 与最终 Boss 临时复用相近素材，辨识度不足 |
 | 召唤小兵 | `code/assets/images/enemies/enemy_summoned_minion.png` | 已播放 6 帧，左右翻转 | 用额外描边区分阵营，尚无专用召唤/死亡动作 |
 
-### 已选但尚未尝试接入
+### 本次接入的子弹、特效和状态条
 
-以下 17 项已经存在于 `code/assets/` 并登记为 `ready`，但没有加入 `assets.qrc`，`GameWidget` 也没有加载或绘制它们。
+以下 17 项已加入 `assets.qrc`，并由 `GameWidget` 加载和绘制。
 
-| 类别 | 正式文件 | 数量 | 当前仍使用的占位表现 |
+| 类别 | 正式文件 | 数量 | 当前绘制与触发方式 |
 | --- | --- | ---: | --- |
-| 子弹 | `images/projectiles/projectile_player.png`、`projectile_enemy.png` | 2 | 纯色圆形 |
-| Boss 冲锋 | `effects/boss_charge_warning.png`、`final_boss_charge_warning.png` | 2 | 角色外圈 |
-| 命中特效 | `effects/hit_fx_player.png`、`hit_fx_enemy.png` | 2 | 没有贴图特效 |
-| 障碍破碎 | `effects/obstacle_break_fx.png` | 1 | 障碍物直接消失 |
-| 召唤/生成 | `effects/summon_fx.png`、`spawn_fx.png` | 2 | 没有贴图特效 |
-| 升级/变身 | `effects/level_up_fx.png`、`transform_fx.png` | 2 | 没有贴图特效 |
-| 普通生命条 | `ui/health_bar_frame.png`、`health_bar_fill.png` | 2 | `QPainter` 矩形条 |
-| Boss 生命条 | `ui/boss_health_bar_frame.png`、`boss_health_bar_fill.png` | 2 | 仍使用普通对象头顶矩形条 |
-| 经验条 | `ui/experience_bar_frame.png`、`experience_bar_fill.png` | 2 | P2 头顶细矩形条 |
+| 子弹 | `images/projectiles/projectile_player.png`、`projectile_enemy.png` | 2 | 从 `16x16` 图集单元裁帧绘制，按阵营选择图集 |
+| Boss 冲锋 | `effects/boss_charge_warning.png`、`final_boss_charge_warning.png` | 2 | 协作 Boss 与 P1 最终 Boss 的 `isCharging` 状态驱动预警图集 |
+| 命中特效 | `effects/hit_fx_player.png`、`hit_fx_enemy.png` | 2 | 相邻快照检测到生命值下降时，在受击实体位置播放一次 |
+| 障碍破碎 | `effects/obstacle_break_fx.png` | 1 | 相邻快照检测到障碍物消失时，在原碰撞区域中心播放一次 |
+| 召唤/生成 | `effects/summon_fx.png`、`spawn_fx.png` | 2 | 新出现的召唤小兵播放法阵，普通新敌人播放生成特效 |
+| 升级/变身 | `effects/level_up_fx.png`、`transform_fx.png` | 2 | P2 等级提升和 P1 切换至最终 Boss 形态时播放一次 |
+| 普通生命条 | `ui/health_bar_frame.png`、`health_bar_fill.png` | 2 | 玩家和普通敌人头顶条使用框体，填充部分按生命比例裁剪 |
+| Boss 生命条 | `ui/boss_health_bar_frame.png`、`boss_health_bar_fill.png` | 2 | 协作 Boss 或最终 Boss 存在时，在场地顶部绘制长条 |
+| 经验条 | `ui/experience_bar_frame.png`、`experience_bar_fill.png` | 2 | P2 头顶经验条使用框体，填充部分按经验比例裁剪 |
 
-BDragon1727 特效图通常是“横向帧 × 9 个颜色行”的完整图集。接入前必须为每个文件记录帧宽、帧数、颜色行、帧率、是否循环和触发时机，不能把整张图直接缩放到对象上。
+特效图集统一按 `64x64` 单元裁帧，使用已记录的帧数和颜色行播放。一次性效果由 View 侧维护短时事件队列，不改变 Model 或 ViewModel 的接口。
 
 ## 尚缺的正式素材
 

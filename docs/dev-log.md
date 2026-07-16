@@ -4,6 +4,29 @@
 
 > 语言约定：本日志的标题、说明、结论和后续记录一律使用中文；代码标识符、命令、路径和产品名称保留原文。新更新的日志插入到本文开头。
 
+## 2026-07-16
+
+### 已选子弹、特效与状态条接入
+
+#### 已完成
+
+- 将 17 项 `ready` 素材加入 `code/assets/assets.qrc`，使全部 28 项正式素材由 Qt 资源系统随可执行文件加载，不依赖工作目录。
+- `GameWidget` 以图集单元绘制玩家和敌方子弹，并用对应预警图集替换两类 Boss 冲锋时的圆形占位提示。
+- View 通过相邻快照检测受击、升级、变身、敌人生成/召唤和障碍物消失，为 7 类一次性特效建立短时事件队列；Model 和 ViewModel 的接口未改动。
+- 普通生命条、Boss 生命条和经验条均改为使用 ElvGames 框体与按比例裁剪的填充贴图；Boss 条在协作 Boss 或 P1 最终 Boss 存在时显示在场地顶部。
+- 更新 `docs/art-assets-status.md`：全部 28 项 `ready` 素材均已接入，已选未接入项归零。
+
+#### 验证
+
+- 已执行 `cmake -P scripts/validate-assets.cmake`，结果为 28 项 ready、39 项 planned、0 个错误。
+- Windows Qt 6.8.3 + MinGW 13.1：Debug 与 Release 均成功构建 `survival_view_demo`、模型测试和 ViewModel 测试目标。
+- Debug 与 Release 均执行 `ctest --test-dir build-qt6-mingw1310 -C <config> --output-on-failure`，每个配置均为 `3/3` 通过；其中包括 GUI `survival_view_demo --smoke`。
+- Release 测试需将 `C:\Qt\6.8.3\mingw_64\bin` 和 `C:\Qt\Tools\mingw1310_64\bin` 置于 `PATH` 前端，避免 MSYS/Anaconda 的 MinGW DLL 造成 `0xc0000139` 运行时入口点错误。
+
+#### 已知限制
+
+- 图集颜色行和子弹单元范围目前按素材登记中的推荐行选择；后续美术定稿时应补充集中式 spritesheet 元数据，避免将行号和帧数继续分散在 View 绘制代码中。
+
 ## 2026-07-15
 
 ### 第二批子弹、特效与 HUD 素材筛选
