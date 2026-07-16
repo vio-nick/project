@@ -1,6 +1,6 @@
 # MVVM 架构开发规范
 
-本文约束 `code/` 的实现边界，适用于本项目的 Qt Widgets + C++ 游戏。规范以课程课件 `Slides/SJ-26-2.pdf`、`Slides/SJ-26-3.pdf` 及 lesson2 的 ex5/ex6 为依据；它定义的是本项目的严格 MVVM 验收标准，而不是对所有 MVVM 实现风格作排他性定义。
+本文约束 `code/` 的实现边界，适用于本项目的 Qt Widgets + C++ 游戏。规范以保留的课程摘要 [`SJ-26-notes.md`](SJ-26-notes.md) 中 SJ-26-2、SJ-26-3 及 lesson2 ex5/ex6 要点为依据；它定义的是本项目的严格 MVVM 验收标准，而不是对所有 MVVM 实现风格作排他性定义。
 
 ## 1. 核心模型
 

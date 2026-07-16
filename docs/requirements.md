@@ -152,5 +152,7 @@ Windows GUI 烟测：
 - Qt、MinGW、MSVC、Ninja 等本机安装目录。
 - IDE 缓存、用户设置和机器专用路径。
 - 本地临时素材目录 `tmp/`。
+- 教师原始课件；课程内容只保留整理后的 `docs/SJ-26-notes.md`。
+- 已筛选完成的完整原始素材包；只提交 `code/assets/` 中实际使用的文件、来源登记和必要许可文本。
 
 项目环境发生变化时，应同步修改本文、`README.md` 和 `docs/dev-log.md`，保证命令与实际 CMake 配置一致。

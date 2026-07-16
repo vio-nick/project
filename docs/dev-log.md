@@ -2,6 +2,19 @@
 
 ## 2026-07-16
 
+### final 分支课件与原始素材清理
+
+#### 已完成
+
+- 从 `final` 删除教师原始课件目录 `Slides/` 的 283 个文件，仅保留整理后的 `docs/SJ-26-notes.md`。
+- 删除 `SnoopethDuckDuck Guns/` 的 255 个原始素材包文件；游戏实际使用的两张枪械 PNG 已位于 `code/assets/images/weapons/`，对应 CC0 文本已位于 `code/assets/source/licenses/`。
+- 将 MVVM 架构文档的依据链接从已删除的课件 PDF 改为保留的课程笔记。
+
+#### 验证
+
+- 已核对两张正式枪械 PNG 与原包选用文件的 SHA-256 完全一致，Qt 资源表只引用 `code/assets/` 下的正式文件。
+- Debug 构建成功，CTest 为 `4/4` 通过，其中包含 GUI 烟测。
+
 ### final 分支文档收敛
 
 #### 已完成
