@@ -6,7 +6,7 @@
 
 ## 状态定义
 
-- **备选素材**：保存在仓库根目录 `tmp/`，用于筛选和预览。该目录已被 Git 忽略，不应作为运行时资源路径。
+- **备选素材**：可保存在本地仓库根目录下已忽略的 `tmp/` 中，用于筛选和预览；该目录不随仓库分发，也不得作为运行时资源路径。
 - **已选素材**：已复制到 `code/assets/`，并在 `code/assets/assets.json` 中登记为 `ready`。
 - **已接入代码**：已加入 `code/assets/assets.qrc`，且 `GameWidget` 已实际加载和绘制。
 - **尚缺素材**：在 `assets.json` 中仍为 `planned`，正式目标文件不存在。
@@ -23,11 +23,11 @@
 | 已选但未接入 | 0 | 当前没有已选而未接入的正式素材 |
 | 尚缺正式素材 | 35 | 状态为 `planned` |
 
-当前 `code/assets/` 仍显示为未跟踪目录。提交前必须先完成许可证复核，并确认团队确实可以在仓库中分发对应 PNG。
+当前正式素材位于已跟踪的 `code/assets/` 中；新增素材前仍必须完成许可证复核，并确认团队可以在仓库中分发对应文件。
 
 ## 备选素材位置
 
-`tmp/` 中保留原始压缩包和解压内容，当前主要备选如下。
+`main` 不再包含 `tmp/`。下表保留历史本地筛选路径和结论，后续继续筛选时需由开发者按许可证要求在被 Git 忽略的本地 `tmp/` 中重新准备素材。
 
 | 素材包 | 本地位置 | 大致内容 | 当前用途或结论 |
 | --- | --- | --- | --- |
@@ -40,16 +40,16 @@
 | ElvGames Free Inventory | `tmp/elvgames/free-inventory-asset-pack/` | 246 张 PNG；状态条、图标、物品栏组件 | 已选择 6 张状态条素材；其他图标仍可筛选升级与技能 UI |
 | Qoupy Rock/Ore/Gem Nodes | `tmp/qoupy/rock-ore-and-gem-nodes/` | 14 张节点图；普通石头、矿石、宝石 | 5 张普通石头已登记为小障碍物候选；免费版没有破坏动画 |
 
-已经删除的 Kenney Roguelike RPG 包不再作为候选，当前 `tmp/` 中也没有保留该包。
+Kenney Roguelike RPG 包已不再作为候选。
 
-### 单独制作的候选
+### 历史上单独制作的候选
 
-- 经验球 5 帧循环：`tmp/bdragon1727/experience-orb-loop/experience_orb_cyan_loop_5f.png`
-- 经验球循环预览：`tmp/bdragon1727/experience-orb-loop/preview.html`
+- 经验球 5 帧循环的历史本地路径：`tmp/bdragon1727/experience-orb-loop/experience_orb_cyan_loop_5f.png`
+- 经验球循环预览的历史本地路径：`tmp/bdragon1727/experience-orb-loop/preview.html`
 - 经验球处理方式：取 `Part 9/428.png` 第 3 个青蓝色颜色行，保留前 5 帧，删除后 5 帧的碎裂消散部分。
 - 当前问题：第 5 帧直接回到第 1 帧仍有轻微缩小跳变，可以改成往返播放，或重新选择更稳定的常驻经验球图标。
 
-Qoupy 的候选详情和哈希记录在 `tmp/qoupy/rock-ore-and-gem-nodes/source.json`。免费许可证仅允许非商业项目、要求署名，并禁止重新分发素材，因此当前只保留在 Git 忽略的 `tmp/`，没有复制进 `code/assets/`。
+Qoupy 的候选详情和哈希曾记录在本地 `tmp/qoupy/rock-ore-and-gem-nodes/source.json`，该记录不再随仓库分发。免费许可证仅允许非商业项目、要求署名，并禁止重新分发素材，因此没有将该素材复制进 `code/assets/`；如需继续评估，必须在本地重新获取并核对许可。
 
 ## 已选正式素材
 
@@ -206,7 +206,7 @@ ElvGames 包可以继续用于升级和技能图标，但需要先统一图标�
 - Anokolisa 和 ElvGames 的条款副本已经保存在 `code/assets/source/licenses/`。
 - sscary 和 BDragon1727 下载包未附完整许可证文本，发布或提交素材前必须复核 itch.io 页面条款。
 - Qoupy 免费包禁止再分发，只能作为本地候选，除非获得额外授权或确认最终交付方式符合其条款。
-- `tmp/ASSET-SOURCES.md` 尚未登记 Anokolisa、sscary、Qoupy 和经验球派生候选，当前索引不完整；本文暂时提供完整位置，后续可再同步机器可读来源记录。
+- 原 `tmp/ASSET-SOURCES.md` 已随临时素材清理删除；正式素材来源以 `code/assets/assets.json` 和 `code/assets/source/licenses/` 为准，本地候选不得作为可分发来源索引。
 
 ## 建议执行顺序
 
