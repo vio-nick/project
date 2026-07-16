@@ -24,6 +24,7 @@ public:
     void tick(float deltaSeconds);
     void setPlayerInput(PlayerId id, const PlayerInput& input);
     void activateBossAbility(BossAbility ability);
+    void selectStage(GameStage stage);
 
     const GameConfig& config() const;
     GamePhase phase() const;

@@ -12,6 +12,7 @@ namespace {
 using shooter::GameConfig;
 using shooter::GameModel;
 using shooter::BossAbility;
+using shooter::GameStage;
 using shooter::PlayerId;
 using shooter::PlayerInput;
 
@@ -171,6 +172,29 @@ void testPauseStopsTickProgress()
     model.tick(0.5F);
     require(model.phase() == shooter::GamePhase::playing, "model should return to playing after resume()");
     require(model.snapshot().hud.elapsedSeconds > 0.0F, "resumed model should advance elapsed time again");
+}
+
+void testStageSelectionBuildsEachPlayableStage()
+{
+    GameModel model {};
+
+    model.selectStage(GameStage::boss);
+    require(model.phase() == shooter::GamePhase::bossFight, "boss selection should enter the cooperative boss phase");
+    require(model.snapshot().enemies.size() == 1, "boss selection should create exactly one cooperative boss");
+    require(model.snapshot().enemies.front().type == shooter::EnemyType::boss, "boss selection should create the boss enemy type");
+
+    model.selectStage(GameStage::pvp);
+    const auto& finalBoss = playerSnapshot(model.snapshot(), PlayerId::one);
+    const auto& survivor = playerSnapshot(model.snapshot(), PlayerId::two);
+    require(model.phase() == shooter::GamePhase::finalBattle, "PvP selection should enter the final battle phase");
+    require(finalBoss.form == shooter::PlayerForm::finalBoss, "PvP selection should transform P1 into the final boss");
+    require(finalBoss.alive && survivor.alive, "PvP selection should restore both duel participants");
+    require(model.snapshot().enemies.empty(), "PvP selection should clear cooperative enemies before the duel");
+
+    model.selectStage(GameStage::survival);
+    require(model.phase() == shooter::GamePhase::playing, "survival selection should return to the normal survival phase");
+    require(playerSnapshot(model.snapshot(), PlayerId::one).form == shooter::PlayerForm::support, "survival selection should restore P1 support form");
+    require(model.snapshot().enemies.empty(), "survival selection should start from a clean enemy list");
 }
 
 void testEnemySpawnsOverTime()
@@ -716,6 +740,7 @@ int main()
         {"p2_projectile_spawns_when_firing", testProjectileSpawnsWhenFiring},
         {"projectile_expires_after_lifetime", testProjectileExpiresAfterLifetime},
         {"pause_stops_tick_progress", testPauseStopsTickProgress},
+        {"stage_selection_builds_each_playable_stage", testStageSelectionBuildsEachPlayableStage},
         {"enemy_spawns_over_time", testEnemySpawnsOverTime},
         {"enemies_spawn_at_random_arena_edges", testEnemiesSpawnAtRandomArenaEdges},
         {"projectile_defeats_enemy", testProjectileDefeatsEnemy},

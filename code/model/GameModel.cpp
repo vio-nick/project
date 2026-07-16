@@ -257,6 +257,27 @@ void GameModel::activateBossAbility(BossAbility ability)
     syncSnapshot();
 }
 
+void GameModel::selectStage(GameStage stage)
+{
+    restart();
+
+    switch (stage) {
+    case GameStage::survival:
+        break;
+    case GameStage::boss:
+        bossSpawned_ = true;
+        phase_ = GamePhase::bossFight;
+        spawnBoss();
+        break;
+    case GameStage::pvp:
+        bossSpawned_ = true;
+        beginFinalBattle();
+        break;
+    }
+
+    syncSnapshot();
+}
+
 const GameConfig& GameModel::config() const
 {
     return config_;

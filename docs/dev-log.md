@@ -6,6 +6,21 @@
 
 ## 2026-07-16
 
+### 演示阶段快捷选择
+
+#### 已完成
+
+- 新增 `GameStage` 命令：按键 `1` 重置并进入小怪生存阶段，`2` 重置后直接生成协作 Boss，`3` 重置后直接将 P1 转化为最终 Boss 并进入 PvP。
+- 键盘事件仍由 `MainWindow` 收集，通过 `GameSessionViewModel` 转发到 `GameModel`；View 未直接修改规则状态。
+- 每次阶段选择都会清理旧的敌人、子弹和经验球，恢复两名玩家可用状态；因此可从失败、胜利或任意战斗中直接重试 PvP。
+- 状态栏补充 `1 Survival 2 Boss 3 PvP` 提示，保留原有 `P` 暂停、`R` 重开与 `F/G/H` 最终 Boss 技能键。
+
+#### 验证
+
+- 新增模型测试覆盖三个阶段的初始阶段、协作 Boss、P1 最终 Boss 形态和清场状态。
+- 新增 ViewModel 测试覆盖阶段命令更新场景快照与 HUD。
+- Windows Qt 6.8.3 + MinGW 13.1：Debug 与 Release 均构建成功，`ctest --test-dir build-qt6-mingw1310 -C <config> --output-on-failure` 在两个配置下均为 `3/3` 通过，包含 GUI `--smoke`。
+
 ### 已选子弹、特效与状态条接入
 
 #### 已完成

@@ -28,6 +28,7 @@ public slots:
     void advanceFrame(float deltaSeconds);
     void applyPlayerInput(PlayerId id, const PlayerInput& input);
     void activateBossAbility(BossAbility ability);
+    void selectStage(GameStage stage);
     void togglePause();
     void restart();
 

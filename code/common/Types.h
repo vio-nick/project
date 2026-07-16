@@ -72,6 +72,12 @@ enum class GamePhase {
     victory,
 };
 
+enum class GameStage {
+    survival,
+    boss,
+    pvp,
+};
+
 enum class PlayerForm {
     support,
     survivor,

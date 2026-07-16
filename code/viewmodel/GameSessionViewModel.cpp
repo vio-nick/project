@@ -55,6 +55,13 @@ void GameSessionViewModel::activateBossAbility(BossAbility ability)
     }
 }
 
+void GameSessionViewModel::selectStage(GameStage stage)
+{
+    if (model_ != nullptr) {
+        model_->selectStage(stage);
+    }
+}
+
 void GameSessionViewModel::togglePause()
 {
     if (model_ == nullptr) {

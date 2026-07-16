@@ -46,6 +46,7 @@ private slots:
     void movesPlayersThroughPlayerIdCommands();
     void pauseStopsTickProgress();
     void restartResetsSceneState();
+    void stageSelectionUpdatesSceneAndHud();
     void mouseAimControlsProjectileDirection();
     void enemySpawnUpdatesSceneSnapshot();
     void bossPhaseUpdatesSceneAndHud();
@@ -118,6 +119,24 @@ void SessionViewModelTests::restartResetsSceneState()
     QCOMPARE(sceneViewModel.scene()->players.size(), 2U);
     QCOMPARE(sceneViewModel.scene()->players.at(1).position.x, initialPlayerTwoX);
     QVERIFY(sceneViewModel.scene()->projectiles.empty());
+}
+
+void SessionViewModelTests::stageSelectionUpdatesSceneAndHud()
+{
+    shooter::GameModel model {};
+    shooter::GameSessionViewModel sessionViewModel(&model);
+    shooter::GameSceneViewModel sceneViewModel(&sessionViewModel);
+    shooter::GameHudViewModel hudViewModel(&sessionViewModel);
+
+    sessionViewModel.selectStage(shooter::GameStage::boss);
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::bossFight);
+    QCOMPARE(sceneViewModel.scene()->enemies.size(), 1U);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Fight |"));
+
+    sessionViewModel.selectStage(shooter::GameStage::pvp);
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::finalBattle);
+    QCOMPARE(sceneViewModel.scene()->players.at(0).form, shooter::PlayerForm::finalBoss);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Final Battle |"));
 }
 
 void SessionViewModelTests::mouseAimControlsProjectileDirection()

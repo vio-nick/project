@@ -149,6 +149,15 @@ void MainWindow::handleActionKey(int key, bool pressed)
     }
 
     switch (key) {
+    case Qt::Key_1:
+        emit stageSelectionRequested(GameStage::survival);
+        break;
+    case Qt::Key_2:
+        emit stageSelectionRequested(GameStage::boss);
+        break;
+    case Qt::Key_3:
+        emit stageSelectionRequested(GameStage::pvp);
+        break;
     case Qt::Key_P:
         emit pauseRequested();
         break;

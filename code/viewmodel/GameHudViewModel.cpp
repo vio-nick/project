@@ -144,7 +144,7 @@ void GameHudViewModel::refreshFromSession()
               .arg(finalBossSummonCooldown, 0, 'f', 1)
         : QString {};
 
-    const QString newStatusMessage = QString("%1P1 HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
+    const QString newStatusMessage = QString("%1P1 HP: %2/%3 | P2: Arrows Mouse Aim HP: %4/%5 Lv.%6 XP: %7/%8 DMG: %9 CD: %10 SPD: %11 Upgrade: %12 | 1 Survival 2 Boss 3 PvP | P Pause | R Restart | Time: %13 | Enemies: %14 | Defeated: %15")
         .arg(phasePrefix)
         .arg(playerOneHealth)
         .arg(playerOneMaxHealth)
