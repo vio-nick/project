@@ -13,17 +13,18 @@
 \usepackage{float}
 \graphicspath{{./figures/}}
 
-% -------------------- 报告信息：提交前填写 --------------------
+% -------------------- 报告信息 --------------------
 \newcommand{\reportTitle}{项目成果与总结}
-\newcommand{\projectName}{（填写项目名称）}
+\newcommand{\projectName}{《末日生存组》-- 俯视角生存射击游戏}
 \newcommand{\courseName}{C++ 项目管理及工程实践}
-\newcommand{\schoolName}{（填写学院名称）}
-\newcommand{\memberAName}{（成员 A 姓名）}
-\newcommand{\memberAId}{（成员 A 学号）}
-\newcommand{\memberBName}{（成员 B 姓名）}
-\newcommand{\memberBId}{（成员 B 学号）}
-\newcommand{\memberCName}{（成员 C 姓名）}
-\newcommand{\memberCId}{（成员 C 学号）}
+\newcommand{\schoolName}{计算机科学与技术学院}
+\newcommand{\memberAName}{吕鸣扬}
+\newcommand{\memberAId}{3240103068}
+\newcommand{\memberBName}{吴联闳}
+\newcommand{\memberBId}{3240103871}
+\newcommand{\memberCName}{赵梦磊}
+\newcommand{\memberCId}{3240104215}
+% 最终提交日期确认后再填写。
 \newcommand{\reportDate}{（填写提交日期）}
 
 % -------------------- 版式设置 --------------------
@@ -39,10 +40,10 @@
 \hypersetup{
   hidelinks,
   pdftitle={项目成果与总结},
-  pdfauthor={项目团队}
+  pdfauthor={吕鸣扬, 吴联闳, 赵梦磊}
 }
 \classname{\courseName}
-\makepagestyle{项目团队}{\printclassname}
+\makepagestyle{吕鸣扬、吴联闳、赵梦磊}{\printclassname}
 \cfoot{\thepage}
 \rfoot{}
 \renewcommand{\arraystretch}{1.35}
@@ -264,6 +265,37 @@
 
 \subsection{教学方法建议}
 \contentplaceholder{待填写：对示例、讲解、反馈、实践或工具支持方式的建议。}
+
+% ============================================================
+\clearpage
+\appendix
+\section{构建、测试与运行指令}
+% 本附录用于集中记录最终交付版本可复现的命令。填写时应使用实际验证过的
+% 指令，注明操作系统、Qt/编译器版本、构建目录和必要环境变量；不要写入
+% 某位成员机器上不可复用的绝对路径。
+
+\subsection{环境准备}
+% 后续填写：依赖版本、环境变量加载、Qt 工具链准备和工作目录说明。
+\contentplaceholder{待填写：运行后续命令前所需的环境与依赖准备。}
+
+\subsection{配置与编译指令}
+% 后续填写：CMake 配置，以及 Debug/Release 编译命令。建议使用 lstlisting
+% 环境保留命令格式，并在命令后说明预期产物。
+\contentplaceholder{待填写：配置、Debug 编译和 Release 编译指令。}
+
+\subsection{测试指令}
+% 后续填写：CTest、单项回归测试、GUI 烟测或其他实际执行过的验证命令，
+% 同时说明通过标准和已验证平台。
+\contentplaceholder{待填写：自动化测试、回归测试和烟测指令。}
+
+\subsection{运行指令}
+% 后续填写：各平台启动游戏的命令、必要 PATH 或图形会话要求，以及可选
+% 演示参数。不要把演示快捷键误写成构建要求。
+\contentplaceholder{待填写：Windows 与 Linux/WSL 的程序运行指令。}
+
+\subsection{补充说明（如适用）}
+% 可选填写：平台差异、常见故障排查、打包命令或其他复现注意事项。
+\contentplaceholder{待填写或删除：平台差异、故障排查或其他指令。}
 
 % ============================================================
 % 提交前自检：
