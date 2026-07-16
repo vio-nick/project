@@ -14,7 +14,8 @@ MainWindow::MainWindow(QWidget* parent)
 {
     gameWidget_ = new GameWidget(this);
     setCentralWidget(gameWidget_);
-    resize(980, 620);
+    resize(980, 590);
+    statusBar()->hide();
 
     connect(gameWidget_, &GameWidget::aimTargetChanged, this, [this](const QPointF& worldPosition) {
         updateAimDirectionFromWorldPosition(&worldPosition);
@@ -62,12 +63,6 @@ void MainWindow::refreshHud()
         setWindowTitle(*windowTitle_);
     }
 
-    if (statusMessage_ != nullptr) {
-        statusBar()->showMessage(*statusMessage_);
-        return;
-    }
-
-    statusBar()->clearMessage();
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event)

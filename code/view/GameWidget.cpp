@@ -734,6 +734,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
     }
 
     painter.restore();
+    drawStatusPanel(painter, viewport);
     drawPhaseOverlay(painter, viewport);
 }
 
@@ -772,6 +773,78 @@ void GameWidget::mouseReleaseEvent(QMouseEvent* event)
     QWidget::mouseReleaseEvent(event);
 }
 
+void GameWidget::drawStatusPanel(QPainter& painter, const QRectF& viewport) const
+{
+    if (scene_ == nullptr || viewport.width() < 280.0 || viewport.height() < 110.0) {
+        return;
+    }
+
+    const PlayerSnapshot* playerOne = nullptr;
+    const PlayerSnapshot* playerTwo = nullptr;
+    for (const PlayerSnapshot& player : scene_->players) {
+        if (player.id == PlayerId::one) {
+            playerOne = &player;
+        } else if (player.id == PlayerId::two) {
+            playerTwo = &player;
+        }
+    }
+    if (playerOne == nullptr || playerTwo == nullptr) {
+        return;
+    }
+
+    const qreal panelWidth = std::min(258.0, viewport.width() - 24.0);
+    const QRectF panel(viewport.left() + 12.0, viewport.top() + 12.0, panelWidth, 86.0);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(QColor(132, 154, 178, 170), 1.0));
+    painter.setBrush(QColor(8, 13, 20, 202));
+    painter.drawRoundedRect(panel, 6.0, 6.0);
+
+    QFont titleFont = painter.font();
+    titleFont.setPointSize(9);
+    titleFont.setBold(true);
+    painter.setFont(titleFont);
+    painter.setPen(QColor(221, 229, 238));
+    painter.drawText(panel.adjusted(10.0, 5.0, -10.0, -64.0), Qt::AlignLeft | Qt::AlignVCenter, "STATUS");
+
+    QFont bodyFont = painter.font();
+    bodyFont.setPointSize(8);
+    bodyFont.setBold(false);
+    painter.setFont(bodyFont);
+    painter.setPen(QColor(204, 216, 230));
+    const QRectF textBounds = panel.adjusted(10.0, 20.0, -10.0, -6.0);
+    painter.drawText(
+        textBounds.adjusted(0.0, 0.0, 0.0, -45.0),
+        Qt::AlignLeft | Qt::AlignVCenter,
+        QString("P1 HP %1/%2    P2 HP %3/%4")
+            .arg(playerOne->health)
+            .arg(playerOne->maxHealth)
+            .arg(playerTwo->health)
+            .arg(playerTwo->maxHealth));
+    painter.drawText(
+        textBounds.adjusted(0.0, 15.0, 0.0, -30.0),
+        Qt::AlignLeft | Qt::AlignVCenter,
+        QString("P2 Lv %1  XP %2/%3  DMG %4")
+            .arg(playerTwo->level)
+            .arg(playerTwo->experience)
+            .arg(playerTwo->experienceToNextLevel)
+            .arg(playerTwo->projectileDamage));
+
+    const QString actionState = scene_->hud.phase == GamePhase::finalBattle
+        ? QString("P1 Boss  F %1  G %2  H %3")
+              .arg(playerOne->bossFanCooldownRemaining, 0, 'f', 1)
+              .arg(playerOne->bossDashCooldownRemaining, 0, 'f', 1)
+              .arg(playerOne->bossSummonCooldownRemaining, 0, 'f', 1)
+        : QString("P1 WASD auto    P2 Arrows + Mouse");
+    painter.drawText(textBounds.adjusted(0.0, 30.0, 0.0, -15.0), Qt::AlignLeft | Qt::AlignVCenter, actionState);
+    painter.setPen(QColor(162, 188, 214));
+    painter.drawText(
+        textBounds.adjusted(0.0, 45.0, 0.0, 0.0),
+        Qt::AlignLeft | Qt::AlignVCenter,
+        "1/2/3 Stage    P Pause    R Restart");
+    painter.restore();
+}
+
 void GameWidget::drawPhaseOverlay(QPainter& painter, const QRectF& viewport) const
 {
     if (scene_ == nullptr) {
@@ -787,10 +860,11 @@ void GameWidget::drawPhaseOverlay(QPainter& painter, const QRectF& viewport) con
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     if (phase == GamePhase::bossFight || phase == GamePhase::finalBattle) {
+        const qreal bannerWidth = std::min(310.0, viewport.width() - 48.0);
         const QRectF banner(
-            viewport.left() + 24.0,
-            viewport.top() + 22.0,
-            std::min(310.0, viewport.width() - 48.0),
+            viewport.right() - bannerWidth - 24.0,
+            viewport.top() + 16.0,
+            bannerWidth,
             50.0);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(8, 12, 18, 188));

@@ -63,6 +63,7 @@ private:
     void updateMotionState();
     void updateVisualEffects();
     void addVisualEffect(VisualEffectType type, const QPointF& position, float startedAt);
+    void drawStatusPanel(QPainter& painter, const QRectF& viewport) const;
     void drawPhaseOverlay(QPainter& painter, const QRectF& viewport) const;
 
     SceneProperty scene_ {nullptr};
