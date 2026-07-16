@@ -17,6 +17,8 @@
 - 新增 `--visual` 回放参数：使用正常 Qt 窗口显示按键和鼠标输入，每一步保留短暂停顿，方便人工观察自动回放从移动、阶段切换、Boss 技能到胜利的过程。
 - `survival_input_playthrough_tests.exe` 现在无参数即启动与实际程序一致尺寸的可视化回放，可直接双击运行；CTest 显式传入 `--headless`，继续执行快速无窗口回归测试。
 - 已直接无参数运行 `survival_input_playthrough_tests.exe -v1`，可视化回放完成并以退出码 `0` 结束，验证双击执行路径可用。
+- 为 P1/P2 接入 SnoopethDuckDuck Guns Pack 1 的 CC0 枪支素材：P1 使用 `1px/54.png`，P2 使用 `1px/59.png`。枪图在 View 层从原始右向朝向按 `aimDirection` 旋转，P1 自动瞄准和 P2 鼠标瞄准均会同步更新持枪方向。
+- Debug 构建、输入回放测试（`1/1` 通过）、GUI 烟雾测试和可视化回放均已完成；可视化进程以退出码 `0` 结束。资源清单新增 `provided` 来源类型，用于记录带有 CC0 许可但未附公开下载 URL 的用户提供素材。
 - 已执行 `survival_input_playthrough_tests.exe --visual -v1`，可视化回放完成且进程以退出码 `0` 结束。
 
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。

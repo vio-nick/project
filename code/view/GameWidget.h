@@ -75,6 +75,8 @@ private:
     QPixmap playerTwoSprite_ {};
     QPixmap playerTwoWalkSprite_ {};
     QPixmap finalBossSprite_ {};
+    QPixmap playerOneGunSprite_ {};
+    QPixmap playerTwoGunSprite_ {};
     QPixmap chaserSprite_ {};
     QPixmap rangedSprite_ {};
     QPixmap stageBossSprite_ {};

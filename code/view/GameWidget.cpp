@@ -8,6 +8,7 @@
 #include <QPen>
 #include <QPixmap>
 #include <QSet>
+#include <QtMath>
 
 #include <utility>
 
@@ -71,6 +72,32 @@ bool drawSpriteFrame(
     painter.drawPixmap(target, sheet, source);
     painter.restore();
     return true;
+}
+
+void drawWeapon(
+    QPainter& painter,
+    const QPixmap& weapon,
+    const QPointF& playerCenter,
+    const shooter::Vec2& aimDirection,
+    float playerRadius)
+{
+    if (weapon.isNull() || shooter::lengthSquared(aimDirection) <= 0.0001F) {
+        return;
+    }
+
+    const QPointF weaponCenter(
+        playerCenter.x() + aimDirection.x * (playerRadius + 9.0F),
+        playerCenter.y() + aimDirection.y * (playerRadius + 9.0F));
+    const qreal angleDegrees = qRadiansToDegrees(std::atan2(aimDirection.y, aimDirection.x));
+
+    painter.save();
+    painter.translate(weaponCenter);
+    painter.rotate(angleDegrees);
+    painter.drawPixmap(
+        QRectF(-weapon.width() * 0.5, -weapon.height() * 0.5, weapon.width(), weapon.height()),
+        weapon,
+        weapon.rect());
+    painter.restore();
 }
 
 bool drawEffectFrame(
@@ -206,6 +233,8 @@ GameWidget::GameWidget(QWidget* parent)
     playerTwoSprite_.load(":/assets/characters/p2_survivor.png");
     playerTwoWalkSprite_.load(":/assets/characters/p2_survivor_walk.png");
     finalBossSprite_.load(":/assets/characters/p1_final_boss.png");
+    playerOneGunSprite_.load(":/assets/weapons/p1_gun.png");
+    playerTwoGunSprite_.load(":/assets/weapons/p2_gun.png");
     chaserSprite_.load(":/assets/enemies/chaser.png");
     rangedSprite_.load(":/assets/enemies/ranged.png");
     stageBossSprite_.load(":/assets/enemies/stage_boss.png");
@@ -616,6 +645,15 @@ void GameWidget::paintEvent(QPaintEvent* event)
             painter.setBrush(isFinalBoss ? QColor(224, 70, 77) : (player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255)));
             painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius, player.radius);
         }
+        const QPointF start(player.position.x, player.position.y);
+        if (!isFinalBoss) {
+            drawWeapon(
+                painter,
+                player.id == PlayerId::one ? playerOneGunSprite_ : playerTwoGunSprite_,
+                start,
+                player.aimDirection,
+                player.radius);
+        }
         if (isFinalBoss && player.isCharging) {
             const QRectF warningTarget(
                 player.position.x - 48.0,
@@ -636,12 +674,13 @@ void GameWidget::paintEvent(QPaintEvent* event)
             }
         }
 
-        painter.setPen(QPen(isFinalBoss ? QColor(255, 224, 224) : (player.id == PlayerId::one ? QColor(208, 255, 218) : QColor(208, 232, 255)), 2.0));
-        const QPointF start(player.position.x, player.position.y);
-        const QPointF end(
-            player.position.x + player.aimDirection.x * 42.0F,
-            player.position.y + player.aimDirection.y * 42.0F);
-        painter.drawLine(start, end);
+        if (isFinalBoss) {
+            painter.setPen(QPen(QColor(255, 224, 224), 2.0));
+            const QPointF end(
+                player.position.x + player.aimDirection.x * 42.0F,
+                player.position.y + player.aimDirection.y * 42.0F);
+            painter.drawLine(start, end);
+        }
         painter.setPen(Qt::NoPen);
         drawHealthBar(
             painter,
