@@ -1,0 +1,28 @@
+#pragma once
+
+#include <QObject>
+#include <QSizeF>
+
+#include "common/GameSnapshot.h"
+
+namespace shooter {
+
+class GameSessionViewModel;
+
+class GameSceneViewModel : public QObject {
+    Q_OBJECT
+public:
+    explicit GameSceneViewModel(GameSessionViewModel* sessionViewModel, QObject* parent = nullptr);
+
+    const GameSnapshot* scene() const;
+    const QSizeF* arenaSize() const;
+
+signals:
+    void sceneChanged();
+    void arenaSizeChanged();
+
+private:
+    GameSessionViewModel* sessionViewModel_ {nullptr};
+};
+
+}  // namespace shooter

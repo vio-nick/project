@@ -1,24 +1,75 @@
-# MVVM 架构参考
+# MVVM 架构开发规范
 
-本文用于指导后续 `code/` 下的实际实现，重点说明本项目采用 MVVM 时各层职责、依赖方向、绑定方式，以及 `app/` 层如何进一步减少耦合。课程依据主要来自 `Slides/SJDXQcourseware-src/lesson2/slide/topics/framework.tex`，并对照了 `lesson2/program/ex5`、`lesson2/program/ex6` 中的 Book、Meitu、Plane 示例。
+本文约束 `code/` 的实现边界，适用于本项目的 Qt Widgets + C++ 游戏。规范以课程课件 `Slides/SJ-26-2.pdf`、`Slides/SJ-26-3.pdf` 及 lesson2 的 ex5/ex6 为依据；它定义的是本项目的严格 MVVM 验收标准，而不是对所有 MVVM 实现风格作排他性定义。
 
-## 1. 课程框架要点
+## 1. 核心模型
 
-第二讲的主线是：GUI 程序如果把数据、业务处理、输入响应、绘制全部放进窗口类，窗口和控件文件会快速膨胀，团队协作也会互相阻塞。因此需要把界面无关的数据和规则拆出来。
+本项目采用四个协作层：
 
-课程从 MVC 过渡到 MVP，再落到 MVVM：
+```text
+View --属性/命令/通知绑定-- ViewModel --直接协作-- Model
+  ^                                                   |
+  +--------------------- 通知链 -----------------------+
 
-- MVC 把数据和处理放进 Model，View 负责窗口、控件、绘制和输入；问题是 View 仍然直接持有 Model，耦合较强。
-- MVP 在中间加入 Presenter，用接口把 View 和 Model 隔开；问题是接口和 Presenter 容易膨胀。
-- MVVM 保留中间层，但把 View 和 ViewModel 之间的交互收束成三类绑定：属性绑定、命令绑定、事件通知绑定。
+App：创建对象、建立绑定、管理生命周期
+```
 
-课程示例中，App 层负责创建各层对象并完成绑定。例如 Plane 示例的 `AirApp` 绑定地图属性、图片属性、命令和通知；Book 示例中 `BookApp` 创建 `InfoModel`、`BookViewModel`、`MainWindow`，再把属性、命令和通知接起来。这个思路适合本项目继续使用。
+- `Model` 保存领域数据并执行游戏规则。
+- `ViewModel` 聚合一个或多个 `Model`，直接调用其方法，向 `View` 暴露可绘制属性和逻辑命令。
+- `View` 负责 Qt 控件、绘制，以及把原始系统输入映射为数据或命令参数。
+- `App` 是组合根：创建对象、建立三种绑定、管理对象与借用关系的生命周期。
 
-需要注意：课程 Plane 示例在 ex5/ex6 中为了简化，把游戏地图直接放在 `GameViewModel`，相当于轻量 MVFM。我们的生存射击游戏包含碰撞、刷怪、伤害、升级、Boss、PvP 等规则，不能把规则都放进 ViewModel，因此应保留独立 Model 层。
+严格 MVVM 的判断重点是依赖和交互方向，而不是每份显示数据必须经过复制或每个目录必须恰有一个类。
 
-## 2. 总体依赖方向
+## 2. 三种绑定
 
-推荐目录仍按项目约定保持轻量：
+`View` 与 `ViewModel` 只能通过以下三种绑定协作，不能直接调用某个 `ViewModel` 实例的方法。
+
+### 2.1 属性绑定
+
+属性绑定回答“View 要读什么”。`ViewModel` 向 `View` 暴露只读、可绘制的数据；`View` 只读取它们来绘制或更新控件。
+
+本项目使用稳定的只读属性指针提供绘制数据，`App` 在启动时将其注入 View；属性变化由 ViewModel 的具名 Qt signal 通知，`GameApp` 用 `QObject::connect` 将信号连接到 View 的局部刷新 slot。该机制不使用 `Q_PROPERTY`、`PropertyTrigger` 或属性 ID 分发器。
+
+```text
+Model 数据
+  -> ViewModel 选择、组合或转换
+  -> 可绘制属性 / 只读快照
+  -> View 绘制
+```
+
+转换不是强制的：若 `Model` 数据类型已经恰好是可绘制数据，`ViewModel` 可以直接暴露或转发该只读数据，不应为了“经过 ViewModel”而无意义复制一份。例如游戏场景的坐标、半径、弹道等若同时是领域状态和绘制所需数据，可由 `Model` 维护 `GameSnapshot`，再由 `ViewModel` 对外暴露。
+
+若需要格式化文本、筛选实体、组合多个模型数据、选择图像帧或将领域数据转为显示数据，则转换属于 `ViewModel`。`GameHudViewModel` 把 HUD 数值变为状态栏文本就是这一类。
+
+### 2.2 命令绑定
+
+命令绑定回答“View 如何表达意图”。`View` 只创建参数并调用已绑定命令，不知道实现命令的 `ViewModel` 具体类型。
+
+- 原始键鼠事件先在 `View` 映射为 `PlayerInput`、方向、文件名等数据。
+- `View` 保存的是命令接口、`std::function` 或 Qt signal/slot 入口，不保存 `ViewModel*` 后直接调用其业务方法。
+- `ViewModel` 可以直接调用 `Model` 方法；这不是跨层违规，而是其聚合和协调职责。
+- 对 C++ 代码，优先使用带签名的 `std::function`；Qt 代码可使用 signal/slot。课程中的通用 `ICommandBase` 也是可用的替代方案。
+- 命令名应描述领域动作或数据处理，例如 `applyPlayerInput`、`restart`、`load`；不要把 `KeyLeftPressed`、`MouseMove` 这类界面事件术语下沉到 `ViewModel`。
+
+### 2.3 通知绑定
+
+通知绑定回答“何时刷新”。本项目对会影响已暴露属性的变化要求保留两段通知链：
+
+```text
+Model 状态/可绘制数据变化
+  -> Model 通知 ViewModel
+  -> ViewModel 更新或转发属性并通知 View
+  -> View 刷新
+```
+
+`Model -> ViewModel` 可保留纯 C++ 观察者、回调或轻量事件；所有 Qt View/ViewModel 间的 UI 状态通知使用具名 Qt signal/slot。只有“待处理输入”改变、但尚未改变任何已暴露场景/HUD 数据时，不要求抢先发送刷新通知；实际 `tick()` 或规则执行后必须通知。
+
+`App` 可以建立 `ViewModel -> View` 的连接，但不能成为业务通知的接收者、翻译者或规则执行者。
+
+## 3. 分层职责与依赖
+
+推荐目录：
 
 ```text
 code/
@@ -31,453 +82,139 @@ code/
   tests/
 ```
 
-依赖方向应尽量保持单向：
+允许的主要依赖如下：
 
 ```text
-app
- ├── view
- ├── viewmodel
- └── model
-
-view ────────> common
-viewmodel ───> model ───> common
-viewmodel ───> common
-tests ───────> model / viewmodel / common
+app -> view / viewmodel / model / common
+view -> view binding contract / common
+viewmodel -> model / common
+model -> common
+tests -> model / viewmodel / common
 ```
 
-约束如下：
+### 3.1 Model
 
-- `model/` 只依赖 `common/` 和 C++ 标准库，不依赖 Qt 窗口、控件、绘图、资源类。
-- `viewmodel/` 可以聚合并调用 `model/`，但不依赖 `view/`。
-- `view/` 不依赖 `model/`，也不直接修改 Model；View 只接收 App 绑定给它的只读属性、命令和通知入口。
-- `app/` 可以看见所有层，但只做对象创建、生命周期管理和绑定，不承接游戏规则。
-- `common/` 只放跨层共享的轻量契约，不放具体业务系统。
+`model/` 负责真实游戏状态和规则：推进帧、移动限制、碰撞、伤害、冷却、生成、阶段切换等。它不得依赖 Qt 窗口、控件、绘制或 `view/`、`viewmodel/`。
 
-## 3. 三种绑定
+`Model` 可以维护领域快照；只要该快照不含 Qt 控件或 View 指针，并且是跨层稳定数据，它可以同时成为可绘制数据源。规则本身仍必须保留在 `Model`，不能因为数据可绘制就迁移到 `ViewModel`。
 
-### 属性绑定
+### 3.2 ViewModel
 
-属性绑定解决“View 读什么”的问题。ViewModel 将 Model 数据转换成 View 适合绘制或显示的只读数据，再暴露给 View。
+`viewmodel/` 负责模型协作、显示数据组织和逻辑命令：
 
-本项目建议先使用快照结构，而不是让 View 直接读取 Model 内部容器：
+- 聚合并调用 `Model`；
+- 接收 `Model` 通知；
+- 选择、转换或直接转发可绘制属性；
+- 暴露命令，并通知 `View` 刷新。
+
+它不得依赖 `view/`，不得创建控件、处理 `QKeyEvent`/`QMouseEvent`，也不得用 `QPainter` 绘制。它不应长期保存键位、鼠标按钮、原始鼠标坐标等界面事件状态。
+
+一个游戏可按功能拆分多个 `ViewModel`。课件所说的 MVFM 是可选细分：偏数据的功能模型与偏界面的 `ViewModel` 可并列协作；本项目现阶段仍以 `GameModel` 作为规则模型，不必为了形式改名为 FM。
+
+### 3.3 View
+
+`view/` 负责 Qt 控件、布局、绘制、坐标换算和局部输入状态。它可以读取已绑定的只读属性，根据鼠标位置和场景属性计算瞄准方向，并把输入组织为 `PlayerInput`。
+
+`view/` 不得包含 `model/` 或具体 `viewmodel/` 头文件，不得直接修改 `Model`，不得在 `paintEvent` 中实现游戏规则。它只能保存由 `App` 注入的属性指针、命令入口和刷新 slot。
+
+### 3.4 App
+
+`app/` 负责创建 `Model`、`ViewModel`、`View` 和游戏循环，并完成属性、命令、通知绑定。它不得拼装领域快照、承接游戏规则或在通知回调中编写显示转换。
+
+当某个命令需要新建一整套 `View`、`ViewModel`、`Model` 对象时，命令实现者可以是 `App` 或专门的 `Part` 组合对象；普通游戏动作仍应由 `ViewModel` 协调 `Model` 完成。
+
+## 4. common/ 的边界
+
+`common/` 只放确实跨层使用、且具有稳定语义的轻量契约：
+
+- 值类型和数学类型：`Vec2`；
+- ID、枚举和跨层输入数据：`PlayerId`、`GamePhase`、`PlayerInput`；
+- 只读快照：`GameSnapshot`、`HudSnapshot`；
+- 跨层通用的轻量数据或通用命令基类（若项目确有多个层共同使用）。
+
+不得放入只被一个模块使用的游戏规则、仅某个 ViewModel 使用的具体命令、Qt 视图对象，或为未来猜测而预建的类型。通用命令接口可以在 `common/`，具体命令及其专属参数应在所属 `ViewModel` 附近；带明确签名的 `std::function` 不需要额外抽象接口。
+
+## 10. 当前 Qt signal/slot 绑定实现
+
+为统一 Qt Widgets 代码中的绑定方式，当前项目将 **View/ ViewModel 间的命令与 UI 状态通知** 固定为 Qt signal/slot：
+
+- `MainWindow` 声明 `playerInputRequested`、`pauseRequested` 和 `restartRequested` 信号；View 只负责把键鼠状态整理为 `PlayerInput` 后发出信号。
+- `GameSessionViewModel` 将 `applyPlayerInput`、`togglePause`、`restart` 声明为 public slot；这些 slot 协调 `GameModel`，但不处理原始 Qt 键鼠事件。
+- `GameApp` 作为组合根，以 `QObject::connect` 建立 `MainWindow -> GameSessionViewModel` 连接；App 不在 lambda 或回调中实现暂停、重开或输入规则。
+- `GameSessionViewModel` 发出场景、HUD 和竞技场尺寸信号；`GameSceneViewModel` 转发场景/尺寸信号，`GameHudViewModel` 生成状态栏文本后发出状态与暂停信号。
+- `GameApp` 将 Scene/HUD 的只读属性地址注入 `MainWindow`，并以 `QObject::connect` 把每个 ViewModel 信号连接到对应刷新 slot。View 通过 slot 调用 `update()` 或刷新相应 HUD 控件。
+
+因此，`view/` 不包含具体 ViewModel 头文件，也不持有 ViewModel 指针；命令的业务实现仍位于 ViewModel/Model，而 App 仅负责对象装配和连接。
+
+## 5. 借用、指针与生命周期
+
+属性访问器、命令、通知回调、裸指针和引用都表示“借用”关系。不得把“优先使用指针而非引用”当成架构规则；应按语义选择：
+
+- 必须存在、不可为空的短期参数可用引用；
+- 可为空的依赖、观察者和可选绑定可用裸指针；
+- 所有权用对象成员、`std::unique_ptr` 或其他明确的拥有者表示；
+- `std::function` 捕获的引用同样是借用，生命周期必须被审查。
+
+绑定建立时必须明确谁拥有对象、谁借用对象。销毁或重绑前，先断开 Qt 连接、移除观察者或清空回调；借用者必须先于其借出对象失效。当前栈式 `GameApp` 的声明顺序应保证 `MainWindow` 先析构，随后是各 `ViewModel`，最后才是 `GameModel`。
+
+## 6. 游戏帧与输入流程
 
 ```text
-Model 世界状态
-  -> ViewModel 生成 GameSnapshot / HudSnapshot / UpgradeSnapshot
-  -> View 只读快照并绘制
+键盘/鼠标事件
+  -> View 保存局部输入状态并映射为 PlayerInput
+  -> 已绑定命令
+  -> GameSessionViewModel
+  -> GameModel
+
+GameLoop / App 帧触发
+  -> GameSessionViewModel::advanceFrame(dt)
+  -> GameModel::tick(dt)
+  -> Model 通知 ViewModel
+  -> ViewModel 通知 View
+  -> View 重绘
 ```
 
-快照可以放在 `common/`，例如：
+`GameLoop` 属于 `app/` 的运行协调；它不应自行写游戏规则。`View` 不把键鼠状态推入 `ViewModel` 长期保存，`ViewModel` 也不应根据 Qt 原始事件作决定。
 
-- `GameSnapshot`：可绘制实体、投射物、掉落物、场景尺寸、当前阶段。
-- `PlayerHudSnapshot`：玩家血量、等级、经验、武器或增益。
-- `UpgradeOptionsSnapshot`：升级选择项。
-- `MatchResultSnapshot`：胜利、失败、PvP 获胜者、结算信息。
+## 7. 当前项目的对应关系
 
-快照应尽量是普通 C++ 类型，避免出现 `QWidget`、`QPainter`、`QPixmap` 等 View 专属对象。
+| 职责 | 当前实现 |
+| --- | --- |
+| 规则与领域场景数据 | `GameModel` |
+| 会话命令、Model 观察与快照暴露 | `GameSessionViewModel` |
+| 场景/HUD 展示投影 | `GameSceneViewModel`、`GameHudViewModel` |
+| 绘制、窗口与输入映射 | `GameWidget`、`MainWindow` |
+| 对象创建、属性/命令/通知绑定与循环 | `GameApp`、`GameLoop` |
 
-这里要区分快照的“类型定义”和“内容构建”：
+`GameSnapshot` 目前既描述领域状态，也恰好满足基础绘制所需。按课件规则，`GameSessionViewModel` 直接转发其只读副本是允许的；HUD 文本由 `GameHudViewModel` 转换生成。
 
-- 快照类型定义适合放在 `common/`，因为 View 和 ViewModel 都要包含它，测试也常常要读取它。
-- 快照内容属于 ViewModel 对外暴露的属性，优先由 ViewModel 根据 Model 的只读状态组装。
-- Model 可以在早期为了实现速度临时维护快照，但长期更清晰的方向是让 Model 保持领域状态，ViewModel 负责转换成快照。
-- App 只创建和绑定对象，不负责填充快照字段；否则 App 会混入表现层逻辑，变成新的耦合点。
+## 8. 严格验收清单
 
-推荐实现方式：
+每次修改后检查：
 
-```cpp
-// common/GameSnapshot.h
-struct GameSnapshot {
-    std::vector<PlayerSnapshot> players;
-    std::vector<EnemySnapshot> enemies;
-    HudSnapshot hud;
-};
+1. `View` 是否直接包含或调用了具体 `ViewModel` / `Model`？
+2. `ViewModel` 是否保存原始键鼠状态、创建控件或绘制？
+3. `Model` 是否依赖 Qt UI，或把规则移给 `ViewModel` / `View`？
+4. 影响已暴露数据的 Model 改动，是否经由 `Model -> ViewModel -> View` 通知？
+5. `View` 是否只通过属性、命令、通知三种绑定与 `ViewModel` 协作？
+6. `App` 是否只装配和管理生命周期，而没有游戏规则、数据转换或通知处理逻辑？
+7. `common/` 是否只保留跨层稳定契约？
+8. 每个裸指针、引用和 lambda 捕获的借用关系，是否有清楚的拥有者、析构顺序和解绑策略？
 
-// viewmodel/GameViewModel.h
-class GameViewModel : public QObject {
-    Q_OBJECT
+任一项出现违规，才判定为不符合本项目的严格 MVVM 规范。
 
-public:
-    const GameSnapshot& snapshot() const noexcept;
+## 9. 课件示例的使用方式
 
-signals:
-    void snapshotChanged();
+- ex1/ex2 是 GUI 与窗口组织入门，不是 MVVM。
+- ex3 是把数据直接放在 View 的初始实现，不是 MVVM。
+- ex4 是 MVC：View 直接持有 Model。
+- ex5/ex6 的 Book、Meitu 展示了属性、命令、通知三种绑定；它们是本项目最直接的绑定参考。
+- ex5/ex6 的 Plane 使用课件所称的 MVFM 思路：地图数据可视作功能模型、精灵图片由 ViewModel 暴露。它说明“数据可绘制时无需强制转换”，但不要求本项目删除独立的规则 Model。
+## Qt signal/slot notification policy (2026-07-14)
 
-private:
-    void rebuildSnapshotFromModel();
+This project standardizes all ViewModel-to-View and ViewModel-to-ViewModel UI-state notifications on Qt signals and slots. Do not add `PropertyTrigger`, callback lists, notification cookies, or a `ViewPropertyId` dispatcher for new UI properties.
 
-    GameSession& model_;
-    GameSnapshot snapshot_;
-};
-```
-
-View 只读取 `GameViewModel::snapshot()` 返回的只读引用，不保存可修改指针，也不从 Model 重新查询实体。每次 Model 被推进或规则状态变化后，ViewModel 调用 `rebuildSnapshotFromModel()` 更新缓存，再发出通知。
-
-如果某些数据更新频率不同，可以拆多个属性，而不是让一个巨大的快照承担所有显示：
-
-- `gameSnapshot()`：场景实体、子弹、掉落物、特效。
-- `hudSnapshot()`：血量、经验、时间、阶段。
-- `upgradeSnapshot()`：升级选项。
-- `resultSnapshot()`：结算结果。
-
-拆分的标准是“刷新频率和界面区域不同”，不是“字段多了就拆”。第一阶段可以先用一个 `GameSnapshot`，等 HUD、升级面板、结算面板复杂后再分开。
-
-### 命令绑定
-
-命令绑定解决“View 如何表达用户动作”的问题。View 不应调用 Model 方法，而是把输入转换为 ViewModel 暴露的命令。
-
-课程示例用过接口命令、`std::any`、`std::function` 和 Qt 信号槽。对本项目，第一阶段建议优先用类型明确的 `std::function` 或小型命令接口，避免过早引入复杂序列化式参数。
-
-命令命名应面向游戏意图，而不是面向按键或按钮：
-
-- `setPlayerMoveIntent(PlayerId, MoveIntent)`
-- `setPlayerAimIntent(PlayerId, AimIntent)`
-- `triggerPlayerAction(PlayerId, ActionIntent)`
-- `pauseGame()`
-- `resumeGame()`
-- `restartGame()`
-- `chooseUpgrade(PlayerId, UpgradeChoiceId)`
-- `advanceFrame(Duration dt)` 或 `tick(milliseconds)`
-
-View 层负责把 `WASD`、方向键、鼠标、按钮等转换成这些意图。移动、碰撞、伤害、刷怪、升级是否成功，由 ViewModel 调用 Model 决定。
-
-推荐实现方式有两种，项目中选一种为主即可。
-
-第一种是 Qt 项目里最直接的 ViewModel 方法命令。View 持有或被注入 `GameViewModel`，输入事件只调用 ViewModel 的公开命令方法：
-
-```cpp
-// viewmodel/GameViewModel.h
-class GameViewModel : public QObject {
-public:
-    void setPlayerMoveIntent(PlayerId id, MoveIntent intent, bool pressed);
-    void setPlayerAimTarget(PlayerId id, Vec2 worldPosition);
-    void setPlayerFiring(PlayerId id, bool firing);
-    void pauseGame();
-    void restartGame();
-    void advanceFrame(float deltaSeconds);
-};
-
-// view/MainWindow.cpp
-void MainWindow::keyPressEvent(QKeyEvent* event)
-{
-    if (event->key() == Qt::Key_W) {
-        viewModel_->setPlayerMoveIntent(PlayerId::one, MoveIntent::up, true);
-    }
-}
-```
-
-这种方式代码少，适合当前课程项目。它的约束是：View 只能调用 ViewModel 的命令方法，不能调用 Model，也不要在 View 里判断移动是否合法、伤害是否成立。
-
-第二种是更显式的命令对象或 `std::function` 绑定。App 把命令函数注入 View，View 不需要知道具体 ViewModel 类型：
-
-```cpp
-// common/Commands.h
-using MoveCommand = std::function<void(PlayerId, MoveIntent, bool)>;
-using PauseCommand = std::function<void()>;
-
-// view/GameCanvas.h
-class GameCanvas : public QWidget {
-public:
-    void setMoveCommand(MoveCommand command);
-    void setPauseCommand(PauseCommand command);
-
-private:
-    MoveCommand moveCommand_;
-    PauseCommand pauseCommand_;
-};
-
-// app/GamePart.cpp
-canvas.setMoveCommand([&viewModel](PlayerId id, MoveIntent intent, bool pressed) {
-    viewModel.setPlayerMoveIntent(id, intent, pressed);
-});
-```
-
-这种方式解耦更强，适合后续拆 `MainWindow`、`GameCanvas`、`HudWidget`、`UpgradeOverlay`，也方便用 mock command 做界面烟测。代价是样板代码更多。若优先保证进度，可先用 ViewModel 方法命令；若优先完成清晰解耦，可在 App 层使用 `std::function` 命令绑定。
-
-### 事件通知绑定
-
-事件通知解决“View 什么时候刷新”的问题。Model 改变后通知 ViewModel；ViewModel 更新快照后通知 View。
-
-课程示例使用属性 ID，例如 `PROP_ID_MAP`，避免字符串比较和散乱常量。本项目也可以在 `common/` 中定义属性 ID：
-
-- `GameSnapshotChanged`
-- `HudChanged`
-- `UpgradeOptionsChanged`
-- `PhaseChanged`
-- `ResultChanged`
-- `AssetsChanged`
-
-Qt 实现时有两种可选路线：
-
-- 轻量 C++ 路线：在 `common/` 中实现类似课程 `PropertyTrigger` 的观察者工具，ViewModel 发出属性 ID，View 注册回调。
-- Qt 路线：ViewModel 可以继承 `QObject` 并发信号，但不要把 `QWidget`、绘制逻辑或 View 指针放进 ViewModel。
-
-无论用哪种路线，通知只传“哪个属性变了”或少量必要上下文；大量绘制数据仍通过只读快照读取。
-
-Qt Widgets 下推荐先采用 Qt 信号槽作为通知绑定：
-
-```cpp
-// viewmodel/GameViewModel.h
-signals:
-    void snapshotChanged();
-    void hudChanged();
-    void phaseChanged(GamePhase phase);
-
-// app/GamePart.cpp
-QObject::connect(&viewModel, &GameViewModel::snapshotChanged, &canvas, qOverload<>(&GameCanvas::update));
-QObject::connect(&viewModel, &GameViewModel::hudChanged, &hudWidget, &HudWidget::refreshFromSnapshot);
-```
-
-通知发出位置应在 ViewModel 中，而不是 View 中。典型顺序是：
-
-```text
-View 调用命令
-  -> ViewModel 调用 Model
-  -> ViewModel 重新生成快照
-  -> ViewModel emit snapshotChanged()
-  -> View 收到通知后读取 snapshot 并刷新
-```
-
-如果不想让 ViewModel 继承 `QObject`，也可以照课程示例在 `common/` 中实现轻量观察者：
-
-```cpp
-enum class PropertyId {
-    gameSnapshot,
-    hud,
-    upgradeOptions,
-    result,
-};
-
-using PropertyNotification = std::function<void(PropertyId)>;
-```
-
-两种方式不要混着大规模使用。Qt GUI 主线建议用信号槽；纯 Model 测试和非 Qt 核心逻辑不依赖信号槽。通知里不要直接携带完整 `GameSnapshot`，避免不必要复制，也避免 View 误以为通知数据就是权威状态；权威的可绘制状态仍通过 ViewModel 的只读属性读取。
-
-## 4. 各层职责
-
-### common/
-
-`common/` 是共享契约层，目标是让 Model、ViewModel、View、App 可以独立编译和协作。
-
-适合放入：
-
-- 基础类型：`Vec2`、`Rect`、`Size`、`EntityId`、`PlayerId`。
-- 枚举：`GamePhase`、`EntityKind`、`TeamId`、`DamageKind`、`MoveIntent`、`ActionIntent`。
-- 快照：`GameSnapshot`、`EntitySnapshot`、`ProjectileSnapshot`、`HudSnapshot`。
-- 命令接口或命令别名：例如 `using MoveCommand = std::function<void(PlayerId, MoveIntent)>;`。
-- 属性 ID 和通知工具。
-
-不适合放入：
-
-- 敌人 AI、碰撞、伤害、升级等具体规则。
-- Qt 窗口、画布、图片对象。
-- 为了方便而共享的全局变量。
-
-### model/
-
-`model/` 是核心游戏规则层，负责“游戏真实发生了什么”。
-
-建议第一阶段包含：
-
-- `GameSession` 或 `GameWorld`：一局游戏的状态入口。
-- `Player`、`Enemy`、`Projectile`、`Pickup` 等实体数据。
-- `Arena`：场景边界、出生点、障碍或可用区域。
-- `InputState`：由 ViewModel 传入的玩家意图状态。
-- `CombatSystem`：攻击、伤害、冷却、无敌帧。
-- `CollisionSystem`：玩家、敌人、子弹、掉落物、边界碰撞。
-- `EnemySpawner` / `DifficultyCurve`：按时间刷怪和提升难度。
-- `UpgradeSystem`：经验、升级选项、增益应用。
-- `PhaseController`：开始、战斗、升级、Boss、PvP、胜利、失败、暂停的状态切换。
-
-Model 对外提供明确方法，例如：
-
-- `startNewRun(config)`
-- `setPlayerIntent(playerId, intent)`
-- `tick(dt)`
-- `chooseUpgrade(playerId, choiceId)`
-- `pause()` / `resume()`
-- `reset()`
-- `snapshotSource()` 或只读 getter，供 ViewModel 生成快照。
-
-Model 不应该知道 ViewModel 和 View 是否存在。需要通知时，只通知属性变化或状态变化，不调用界面函数。
-
-### viewmodel/
-
-`viewmodel/` 是 View 与 Model 的中介，负责“把规则状态组织成界面可用的数据和命令”。
-
-核心类建议：
-
-- `GameViewModel`：聚合 `GameSession`，暴露主游戏快照、HUD 快照、阶段状态和命令。
-- `PlayerViewModel`：当双人 HUD、输入或状态复杂后再拆分。
-- `UpgradeViewModel`：当升级界面开始复杂后再拆分。
-- `ResultViewModel`：当胜负结算或 PvP 结果复杂后再拆分。
-
-ViewModel 负责：
-
-- 接收 View 命令，调用 Model。
-- 在每帧 tick 后，从 Model 生成或更新快照。
-- 接收 Model 通知，转换数据，触发自己的通知。
-- 将模型内部状态转换为适合绘制的枚举、数值、文本或快照。
-
-ViewModel 不负责：
-
-- 具体键盘按键映射。
-- 用 `QPainter` 绘制实体。
-- 加载窗口控件和布局。
-- 决定碰撞、伤害、刷怪、升级是否成立。
-
-如果某个 ViewModel 变得很大，优先按数据职责拆分，而不是按按钮或菜单拆分。比如拆成 `ArenaViewModel`、`HudViewModel`、`UpgradeViewModel`，不要拆成 `StartButtonViewModel`、`PauseButtonViewModel`。
-
-### view/
-
-`view/` 是 Qt 界面层，负责“用户看到什么、输入从哪里来”。
-
-建议包含：
-
-- `MainWindow`：主窗口、菜单、暂停/重开入口、状态栏或布局容器。
-- `GameCanvas`：游戏绘制区域，读取 `GameSnapshot` 绘制场景、玩家、敌人、子弹、掉落物、Boss。
-- `HudWidget`：显示玩家血量、等级、经验、时间、阶段。
-- `UpgradeOverlay`：升级选择。
-- `ResultOverlay`：胜利、失败、PvP 结果。
-
-View 负责：
-
-- Qt 控件创建、布局、输入事件、计时器、绘制。
-- 把键盘/鼠标/按钮转换为 ViewModel 命令。
-- 根据 ViewModel 通知刷新对应区域。
-- 管理图片、字体、音效等显示资源；资源路径不要写死为个人机器路径。
-
-View 不负责：
-
-- 计算敌人移动和碰撞结果。
-- 改写玩家生命、敌人生命、经验值。
-- 直接包含或调用 Model。
-
-### app/
-
-`app/` 是装配层，负责“这些对象怎么被创建并接到一起”。
-
-建议包含：
-
-- `GameApp`：程序级入口，创建 `QApplication` 所需对象之外的游戏对象，启动主窗口。
-- `GamePart`：一套 `Model + ViewModel + View` 对象组合；当未来有开始界面、设置对话框、游戏局、结算窗口等多个组合时使用。
-- `AppCommands`：只有当命令需要创建或销毁整套对象时，才把命令实现放在 App 层。
-
-App 负责：
-
-- 创建 Model、ViewModel、View。
-- 设定对象生命周期和析构顺序。
-- 将 Model 注入 ViewModel，或创建包含 Model 的 ViewModel。
-- 将 ViewModel 注入 View，或把 ViewModel 的属性、命令、通知绑定给 View。
-- 绑定 ViewModel 属性到 View。
-- 绑定 View 命令入口到 ViewModel。
-- 绑定 ViewModel 通知到 View 刷新函数。
-- 需要时创建新的 Part，例如重新开始一局、打开设置窗口。
-
-App 不负责：
-
-- 敌人 AI、碰撞、伤害、升级等游戏规则。
-- 绘制具体实体。
-- 作为 Model 和 View 之间的事件转发器。
-- 生成 `GameSnapshot`、`HudSnapshot` 或升级选项等 ViewModel 输出属性。
-
-课程中特别提到：当一个命令的执行体需要创建新的 View/ViewModel/Model 对象时，命令如果仍放在 ViewModel 中会重新产生耦合。这类命令可以由 App 或 Part 实现。
-
-推荐的 App 装配边界如下：
-
-```text
-GameApp / GamePart
-  创建 GameModel
-  创建 GameViewModel，并传入 GameModel
-  创建 MainWindow / GameCanvas
-  将 ViewModel 暴露的 snapshot 绑定给 View
-  将 View 的输入命令绑定到 ViewModel
-  将 ViewModel 的 snapshotChanged 绑定到 View 的刷新函数
-```
-
-不推荐的做法：
-
-```text
-GameApp
-  读取 Model 内部实体
-  生成 GameSnapshot
-  再交给 View 绘制
-```
-
-后一种会让 App 同时知道 Model 内部结构和 View 展示需求，短期看起来集中，长期会让功能扩展、测试和替换界面都变难。
-
-## 5. 本项目推荐交互流程
-
-一次普通游戏帧建议这样流动：
-
-```text
-View 接收输入
-  -> 转换成 PlayerId + MoveIntent / ActionIntent
-  -> 调用 ViewModel 命令
-  -> ViewModel 更新 Model 的输入状态
-
-View 的定时器或 App 的主循环触发 tick
-  -> 调用 ViewModel.advanceFrame(dt)
-  -> ViewModel 调用 Model.tick(dt)
-  -> Model 更新移动、刷怪、碰撞、伤害、升级、阶段
-  -> ViewModel 生成 GameSnapshot / HudSnapshot
-  -> ViewModel 发出 SnapshotChanged / HudChanged
-  -> View 重绘画布和 HUD
-```
-
-升级选择流程：
-
-```text
-Model 判断玩家升级
-  -> ViewModel 生成 UpgradeOptionsSnapshot
-  -> ViewModel 发出 UpgradeOptionsChanged
-  -> View 显示升级层
-  -> 玩家选择
-  -> View 调用 chooseUpgrade 命令
-  -> ViewModel 调用 Model.chooseUpgrade
-  -> Model 应用增益并回到战斗阶段
-```
-
-Boss 后 PvP 流程：
-
-```text
-Model 进入 PvP 阶段
-  -> ViewModel 更新 Phase / Hud / Snapshot
-  -> View 显示 PvP 状态
-  -> View 继续发送两名玩家输入意图
-  -> Model 启用玩家间伤害和胜负判定
-  -> ViewModel 发出 ResultChanged
-```
-
-## 6. 第一阶段最小闭环
-
-为了快速跑通架构，第一版不要一次性实现所有系统。建议最小闭环如下：
-
-1. `common/` 先冻结 `Vec2`、`PlayerId`、`MoveIntent`、`GamePhase`、`EntitySnapshot`、`GameSnapshot`、属性 ID、命令别名。
-2. `model/` 实现一个 `GameSession`：场景尺寸、一个玩家、一个敌人或假敌人、边界限制、`tick(dt)`，并提供只读状态访问。
-3. `viewmodel/` 实现 `GameViewModel`：持有或引用 `GameSession`，提供移动命令、tick 命令、只读 `GameSnapshot`、通知，并负责把 Model 状态转换为快照。
-4. `view/` 实现 `MainWindow` + `GameCanvas`：定时器、键盘映射、读取快照绘制占位图形。
-5. `app/` 实现 `GameApp` / `GamePart`：创建 Model、ViewModel、View，注入依赖，绑定属性、命令、通知，显示窗口。
-6. `tests/` 或最小烟测验证 Model：玩家移动不越界、tick 后快照变化、暂停后 tick 不推进。
-
-这个闭环完成后，再逐步添加子弹、碰撞、刷怪、掉落、升级、Boss、双人和 PvP。
-
-## 7. 常见边界问题
-
-- 不要让 View 直接包含 `model/` 头文件。
-- 不要把 `QPainter`、`QPixmap`、`QWidget` 放进 Model。
-- 不要把敌人 AI、碰撞、伤害写在 `GameCanvas::paintEvent` 或键盘事件里。
-- 不要把 `common/` 变成杂物目录；只有跨层共享契约才能进 common。
-- 不要让 ViewModel 按界面按钮流水账组织逻辑；它应面向游戏状态和命令。
-- 不要用全局变量连接各层。
-- 如果 View 持有 ViewModel 暴露的只读指针或引用，App 必须保证 View 先于 ViewModel 和 Model 解除绑定或析构。
-- 如果后续引入多线程，Model 更新和 View 绘制必须通过主线程安全地同步，不能让 View 在绘制时读取正在被后台线程修改的数据。
-
-## 8. 对照课程示例的取舍
-
-- 保留课程的 `app/common/model/viewmodel/view` 分层思想。
-- 保留属性 ID + 通知机制，但 Qt 下可以用信号槽替代轻量观察者。
-- 保留命令绑定思想，优先使用类型明确的命令，避免运行时才发现参数不匹配。
-- 保留只读属性暴露思想，但本项目优先暴露快照，避免 View 直接窥探 Model 内部结构。
-- 不照搬 Plane 示例中“取消 Model 层”的简化做法；本项目规则复杂，应让 Model 承担真实游戏逻辑。
-- 可借鉴 MVFM 思想，把资源显示、HUD、升级面板等 ViewModel 拆小，但不要过早制造大量接口和目录。
+- ViewModels that publish UI changes inherit from `QObject`, declare a narrow signal for each observable concern (for example, `sceneChanged()`, `arenaSizeChanged()`, or `statusMessageChanged()`), and emit it after their exposed state has changed.
+- Views expose focused refresh slots. `GameApp`, as the composition root, connects the signal to its target slot with `QObject::connect`; it does not implement gameplay rules inside a connection lambda.
+- Use separate signals when different parts of the View can update independently. A generic "property changed" signal is reserved for cases where the changed property cannot be expressed more clearly.
+- Qt signal/slot is the required notification mechanism for new Qt View/ViewModel communication. The Model remains free of QWidget or concrete View dependencies; its existing domain observer boundary is not a UI property-binding mechanism.
