@@ -37,6 +37,7 @@ int GameApp::run(int argc, char* argv[])
     // 命令绑定：将 View 的用户操作连接到 ViewModel 命令，View 不直接修改 Model。
     QObject::connect(&window, &MainWindow::playerInputRequested, &sessionViewModel, &GameSessionViewModel::applyPlayerInput);
     QObject::connect(&window, &MainWindow::bossAbilityRequested, &sessionViewModel, &GameSessionViewModel::activateBossAbility);
+    QObject::connect(&window, &MainWindow::finalDialogueContinueRequested, &sessionViewModel, &GameSessionViewModel::continueFinalDialogue);
     QObject::connect(&window, &MainWindow::stageSelectionRequested, &sessionViewModel, &GameSessionViewModel::selectStage);
     QObject::connect(&window, &MainWindow::pauseRequested, &sessionViewModel, &GameSessionViewModel::togglePause);
     QObject::connect(&window, &MainWindow::restartRequested, &sessionViewModel, &GameSessionViewModel::restart);

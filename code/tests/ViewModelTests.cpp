@@ -35,6 +35,11 @@ void enterFinalBattle(shooter::GameSessionViewModel& sessionViewModel)
         });
     sessionViewModel.advanceFrame(0.05F);
     sessionViewModel.applyPlayerInput(shooter::PlayerId::two, shooter::PlayerInput {});
+    QCOMPARE(sessionViewModel.scene()->hud.phase, shooter::GamePhase::finalDialogue);
+    for (int line = 0; line < sessionViewModel.scene()->hud.finalDialogueLineCount; ++line) {
+        QCOMPARE(sessionViewModel.scene()->hud.finalDialogueLine, line);
+        sessionViewModel.continueFinalDialogue();
+    }
 }
 
 }  // namespace
@@ -138,6 +143,12 @@ void SessionViewModelTests::stageSelectionUpdatesSceneAndHud()
     QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Fight |"));
 
     sessionViewModel.selectStage(shooter::GameStage::pvp);
+    QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::finalDialogue);
+    QCOMPARE(sceneViewModel.scene()->players.at(0).form, shooter::PlayerForm::support);
+    QVERIFY(hudViewModel.statusMessage()->startsWith("Betrayal |"));
+    for (int line = 0; line < sceneViewModel.scene()->hud.finalDialogueLineCount; ++line) {
+        sessionViewModel.continueFinalDialogue();
+    }
     QCOMPARE(sceneViewModel.scene()->hud.phase, shooter::GamePhase::finalBattle);
     QCOMPARE(sceneViewModel.scene()->players.at(0).form, shooter::PlayerForm::finalBoss);
     QVERIFY(hudViewModel.statusMessage()->startsWith("Final Battle |"));

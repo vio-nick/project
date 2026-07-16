@@ -68,6 +68,7 @@ struct TestGame {
 
         QObject::connect(&window, &shooter::MainWindow::playerInputRequested, &session, &shooter::GameSessionViewModel::applyPlayerInput);
         QObject::connect(&window, &shooter::MainWindow::bossAbilityRequested, &session, &shooter::GameSessionViewModel::activateBossAbility);
+        QObject::connect(&window, &shooter::MainWindow::finalDialogueContinueRequested, &session, &shooter::GameSessionViewModel::continueFinalDialogue);
         QObject::connect(&window, &shooter::MainWindow::stageSelectionRequested, &session, &shooter::GameSessionViewModel::selectStage);
         QObject::connect(&window, &shooter::MainWindow::pauseRequested, &session, &shooter::GameSessionViewModel::togglePause);
         QObject::connect(&window, &shooter::MainWindow::restartRequested, &session, &shooter::GameSessionViewModel::restart);
@@ -196,6 +197,10 @@ void InputPlaythroughTests::stagePauseRestartAndBossAbilityKeysReachTheModel()
     QCOMPARE(player(*game.scene.scene(), shooter::PlayerId::two).position.x, playerTwoStartX);
 
     clickKey(game, Qt::Key_3);
+    QCOMPARE(game.scene.scene()->hud.phase, shooter::GamePhase::finalDialogue);
+    for (int line = 0; line < game.scene.scene()->hud.finalDialogueLineCount; ++line) {
+        clickKey(game, Qt::Key_Space);
+    }
     QCOMPARE(game.scene.scene()->hud.phase, shooter::GamePhase::finalBattle);
 
     clickKey(game, Qt::Key_F);
@@ -215,6 +220,11 @@ void InputPlaythroughTests::mouseDrivenPvpPlaythroughReachesVictory()
     TestGame game;
 
     clickKey(game, Qt::Key_3);
+    QCOMPARE(game.scene.scene()->hud.phase, shooter::GamePhase::finalDialogue);
+    for (int line = 0; line < game.scene.scene()->hud.finalDialogueLineCount - 1; ++line) {
+        clickKey(game, Qt::Key_Space);
+    }
+    clickKey(game, Qt::Key_Return);
     QCOMPARE(game.scene.scene()->hud.phase, shooter::GamePhase::finalBattle);
 
     shooter::GameWidget* widget = game.gameWidget();

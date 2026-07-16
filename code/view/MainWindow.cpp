@@ -144,6 +144,11 @@ void MainWindow::handleActionKey(int key, bool pressed)
     }
 
     switch (key) {
+    case Qt::Key_Space:
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        emit finalDialogueContinueRequested();
+        break;
     case Qt::Key_1:
         emit stageSelectionRequested(GameStage::survival);
         break;

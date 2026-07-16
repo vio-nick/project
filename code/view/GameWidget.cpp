@@ -1,6 +1,7 @@
 #include "view/GameWidget.h"
 
 #include <algorithm>
+#include <array>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
@@ -198,6 +199,8 @@ QString phaseHeadline(shooter::GamePhase phase)
     switch (phase) {
     case shooter::GamePhase::bossFight:
         return "Boss Fight";
+    case shooter::GamePhase::finalDialogue:
+        return "Betrayal";
     case shooter::GamePhase::finalBattle:
         return "Final Battle";
     case shooter::GamePhase::paused:
@@ -211,6 +214,19 @@ QString phaseHeadline(shooter::GamePhase phase)
         return {};
     }
 }
+
+struct FinalDialogueLine {
+    shooter::PlayerId speaker {shooter::PlayerId::two};
+    const char* text {""};
+};
+
+constexpr std::array<FinalDialogueLine, 5> kFinalDialogueLines {{
+    {shooter::PlayerId::two, "终于结束了。我们撑过来了。"},
+    {shooter::PlayerId::one, "是啊。多亏你替我清开了最后一条路。"},
+    {shooter::PlayerId::two, "等等……你手里的武器，为什么还亮着？"},
+    {shooter::PlayerId::one, "因为这座竞技场，只允许一个人活着离开。"},
+    {shooter::PlayerId::one, "别回头，最后一轮。"},
+}};
 
 }  // namespace
 
@@ -916,6 +932,73 @@ void GameWidget::drawPhaseOverlay(QPainter& painter, const QRectF& viewport) con
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
+
+    if (phase == GamePhase::finalDialogue) {
+        const int dialogueIndex = std::clamp(
+            scene_->hud.finalDialogueLine,
+            0,
+            static_cast<int>(kFinalDialogueLines.size()) - 1);
+        const FinalDialogueLine& dialogueLine = kFinalDialogueLines.at(static_cast<std::size_t>(dialogueIndex));
+        const auto speaker = std::find_if(scene_->players.cbegin(), scene_->players.cend(), [&dialogueLine](const PlayerSnapshot& player) {
+            return player.id == dialogueLine.speaker;
+        });
+        if (speaker == scene_->players.cend()) {
+            painter.restore();
+            return;
+        }
+
+        const qreal scaleX = viewport.width() / arenaSize_->width();
+        const qreal scaleY = viewport.height() / arenaSize_->height();
+        const QPointF mouth(
+            viewport.left() + speaker->position.x * scaleX,
+            viewport.top() + (speaker->position.y - speaker->radius * 0.75F) * scaleY);
+
+        QFont dialogueFont = painter.font();
+        dialogueFont.setPointSize(13);
+        painter.setFont(dialogueFont);
+        const QString text = QString::fromUtf8(dialogueLine.text);
+        const qreal maximumWidth = std::min(420.0, viewport.width() * 0.52);
+        const QRectF measuredText = painter.boundingRect(
+            QRectF(0.0, 0.0, maximumWidth - 32.0, 200.0),
+            Qt::AlignLeft | Qt::TextWordWrap,
+            text);
+        const qreal bubbleWidth = std::clamp(measuredText.width() + 32.0, 180.0, maximumWidth);
+        const qreal bubbleHeight = std::max(58.0, measuredText.height() + 26.0);
+        QRectF bubble(mouth.x() - bubbleWidth * 0.5, mouth.y() - bubbleHeight - 18.0, bubbleWidth, bubbleHeight);
+        bubble.moveLeft(std::clamp(bubble.left(), viewport.left() + 12.0, viewport.right() - bubble.width() - 12.0));
+        bubble.moveTop(std::max(viewport.top() + 12.0, bubble.top()));
+
+        const QColor accent = dialogueLine.speaker == PlayerId::one ? QColor(226, 116, 130) : QColor(102, 205, 238);
+        painter.setPen(QPen(accent, 2.0));
+        painter.setBrush(QColor(12, 17, 24, 232));
+        const QPolygonF tail {
+            QPointF(mouth.x() - 11.0, bubble.bottom()),
+            QPointF(mouth.x() + 11.0, bubble.bottom()),
+            QPointF(mouth.x(), mouth.y() - 4.0),
+        };
+        painter.drawPolygon(tail);
+        painter.drawRoundedRect(bubble, 8.0, 8.0);
+
+        painter.setPen(accent);
+        QFont speakerFont = painter.font();
+        speakerFont.setBold(true);
+        painter.setFont(speakerFont);
+        const QString speakerName = dialogueLine.speaker == PlayerId::one ? "P1" : "P2";
+        painter.drawText(bubble.adjusted(14.0, 7.0, -14.0, -bubble.height() + 28.0), Qt::AlignLeft | Qt::AlignVCenter, speakerName);
+        painter.setPen(QColor(235, 240, 247));
+        dialogueFont.setBold(false);
+        painter.setFont(dialogueFont);
+        painter.drawText(bubble.adjusted(14.0, 27.0, -14.0, -9.0), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, text);
+
+        QFont hintFont = painter.font();
+        hintFont.setPointSize(9);
+        painter.setFont(hintFont);
+        painter.setPen(QColor(210, 220, 232));
+        const QRectF hintBounds(viewport.left(), viewport.bottom() - 34.0, viewport.width(), 24.0);
+        painter.drawText(hintBounds, Qt::AlignCenter, "Space / Enter: 下一句");
+        painter.restore();
+        return;
+    }
 
     if (phase == GamePhase::bossFight || phase == GamePhase::finalBattle) {
         const qreal bannerWidth = std::min(310.0, viewport.width() - 48.0);

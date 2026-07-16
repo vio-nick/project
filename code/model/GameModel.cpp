@@ -9,6 +9,7 @@ namespace shooter {
 namespace {
 
 constexpr float kEpsilon = 0.0001F;
+constexpr int kFinalDialogueLineCount = 5;
 
 constexpr std::size_t playerIndex(PlayerId id)
 {
@@ -118,6 +119,7 @@ void GameModel::restart()
     defeatedEnemyCount_ = 0;
     enemySpawnCooldownRemaining_ = config_.initialEnemySpawnDelay;
     bossSpawned_ = false;
+    finalDialogueLine_ = 0;
     inputs_ = {};
     projectiles_.clear();
     enemies_.clear();
@@ -254,6 +256,22 @@ void GameModel::activateBossAbility(BossAbility ability)
         break;
     }
 
+    syncSnapshot();
+}
+
+void GameModel::continueFinalDialogue()
+{
+    if (phase_ != GamePhase::finalDialogue) {
+        return;
+    }
+
+    ++finalDialogueLine_;
+    if (finalDialogueLine_ < kFinalDialogueLineCount) {
+        syncSnapshot();
+        return;
+    }
+
+    startFinalBattle();
     syncSnapshot();
 }
 
@@ -909,6 +927,30 @@ void GameModel::beginFinalBattle()
     projectiles_.clear();
     experienceOrbs_.clear();
 
+    playerOne.alive = true;
+    playerOne.health = playerOne.maxHealth;
+    playerOne.contactCooldownRemaining = 0.0F;
+    playerOne.fireCooldownRemaining = 0.0F;
+    playerOne.bossFanCooldownRemaining = 0.0F;
+    playerOne.bossDashCooldownRemaining = 0.0F;
+    playerOne.bossSummonCooldownRemaining = 0.0F;
+    playerOne.bossDashDurationRemaining = 0.0F;
+    playerOne.bossDashDirection = {};
+
+    playerTwo.health = playerTwo.maxHealth;
+    playerTwo.alive = true;
+    playerTwo.form = PlayerForm::survivor;
+    playerTwo.fireCooldownRemaining = 0.0F;
+
+    finalDialogueLine_ = 0;
+    phase_ = GamePhase::finalDialogue;
+}
+
+void GameModel::startFinalBattle()
+{
+    Player& playerOne = players_[playerIndex(PlayerId::one)];
+    Player& playerTwo = players_[playerIndex(PlayerId::two)];
+
     playerOne.position = {config_.arenaWidth * 0.3F, config_.arenaHeight * 0.5F};
     playerOne.aimDirection = {1.0F, 0.0F};
     playerOne.radius = config_.finalBossRadius;
@@ -1263,6 +1305,8 @@ void GameModel::syncSnapshot()
         .defeatedEnemyCount = defeatedEnemyCount_,
         .playerHealth = players_[playerIndex(PlayerId::two)].health,
         .playerMaxHealth = players_[playerIndex(PlayerId::two)].maxHealth,
+        .finalDialogueLine = finalDialogueLine_,
+        .finalDialogueLineCount = kFinalDialogueLineCount,
     };
 
     emit stateChanged();

@@ -70,6 +70,8 @@ struct HudSnapshot {
     int defeatedEnemyCount {0};
     int playerHealth {1};
     int playerMaxHealth {1};
+    int finalDialogueLine {0};
+    int finalDialogueLineCount {0};
 };
 
 struct GameSnapshot {

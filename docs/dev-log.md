@@ -2,6 +2,20 @@
 
 ## 2026-07-16
 
+### PvP 前背刺对话
+
+#### 已完成
+
+- 在协作 Boss 击败和 `3` 快捷进入 PvP 的共同切换路径中新增 `finalDialogue` 阶段；场景会定格在 Boss 战结束时，P1/P2 仍保留协作形态与当前位置，双方战斗、P1 技能和 PvP 结算保持冻结。
+- `GameWidget` 改为在当前说话角色嘴边绘制单句对话气泡，依次呈现 P2 对胜利的确认、P1 对利用与竞技场规则的揭示，以及“最后一轮开始”的背刺宣言；不再使用全屏文字面板。
+- 通过 `MainWindow -> GameSessionViewModel -> GameModel` 的 `Space` / `Enter` 命令逐句推进剧情；仅在第五句确认后才将 P1 变身为最终 Boss 并进入 `finalBattle`，继续使用既有 `F/G/H` 与 P2 鼠标射击操作。
+- 模型、ViewModel 和真实键盘输入回放测试均覆盖“五句对白逐句推进、最终确认后进入 PvP”的流程。
+
+#### 验证
+
+- Windows + Qt 6.8.3 + MinGW 13.1：`cmake --build build-qt6-mingw1310 --config Debug` 和 `ctest --test-dir build-qt6-mingw1310 -C Debug --output-on-failure` 均成功，4/4 测试通过。
+- Windows + Qt 6.8.3 + MinGW 13.1：`cmake --build build-qt6-mingw1310 --config Release` 成功；将 Qt 与 MinGW 运行库置于 `PATH` 前面后，Release CTest 同样 4/4 通过。初次运行受到 MSYS 运行库抢先加载影响，以 `0xc0000139` 退出，未进入测试逻辑。
+
 ### 已完成
 
 - 新增 `survival_input_playthrough_tests`，通过 Qt Test 向真实 `MainWindow` 和 `GameWidget` 注入按键与鼠标事件。

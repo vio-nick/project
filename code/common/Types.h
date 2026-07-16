@@ -66,6 +66,7 @@ enum class PlayerId {
 enum class GamePhase {
     playing,
     bossFight,
+    finalDialogue,
     finalBattle,
     paused,
     defeated,

@@ -31,6 +31,7 @@ signals:
     // 命令绑定出口：把 View 收集到的用户操作发送给 ViewModel 执行。
     void playerInputRequested(PlayerId id, const PlayerInput& input);
     void bossAbilityRequested(BossAbility ability);
+    void finalDialogueContinueRequested();
     void stageSelectionRequested(GameStage stage);
     void pauseRequested();
     void restartRequested();

@@ -24,6 +24,7 @@ public:
     void tick(float deltaSeconds);
     void setPlayerInput(PlayerId id, const PlayerInput& input);
     void activateBossAbility(BossAbility ability);
+    void continueFinalDialogue();
     void selectStage(GameStage stage);
 
     const GameConfig& config() const;
@@ -128,6 +129,7 @@ private:
     void spawnHostileProjectile(const Vec2& position, float sourceRadius, int damage, float speed, PlayerId targetId, Vec2 direction);
     void spawnFinalBossFan(Player& boss);
     void beginFinalBattle();
+    void startFinalBattle();
     void spawnExperienceOrb(const Vec2& position);
     void collectExperienceOrbs();
     void grantExperience(Player& player, int amount);
@@ -157,6 +159,7 @@ private:
     int defeatedEnemyCount_ {0};
     float enemySpawnCooldownRemaining_ {0.0F};
     bool bossSpawned_ {false};
+    int finalDialogueLine_ {0};
     std::array<PlayerInput, 2> inputs_ {};
     std::array<Player, 2> players_ {};
     std::vector<Enemy> enemies_ {};

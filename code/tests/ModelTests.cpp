@@ -113,7 +113,12 @@ void enterFinalBattle(GameModel& model)
     model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
     model.tick(0.05F);
     model.setPlayerInput(PlayerId::two, PlayerInput {});
-    require(model.phase() == shooter::GamePhase::finalBattle, "defeating the cooperative boss should start the final battle");
+    require(model.phase() == shooter::GamePhase::finalDialogue, "defeating the cooperative boss should show the betrayal dialogue first");
+    for (int line = 0; line < model.snapshot().hud.finalDialogueLineCount; ++line) {
+        require(model.snapshot().hud.finalDialogueLine == line, "each dialogue confirmation should reveal exactly one line");
+        model.continueFinalDialogue();
+    }
+    require(model.phase() == shooter::GamePhase::finalBattle, "confirming the dialogue should start the final battle");
 }
 
 // 验证 P2 移动后会被限制在竞技场边界内，不会越界。
@@ -191,10 +196,15 @@ void testStageSelectionBuildsEachPlayableStage()
     model.selectStage(GameStage::pvp);
     const auto& finalBoss = playerSnapshot(model.snapshot(), PlayerId::one);
     const auto& survivor = playerSnapshot(model.snapshot(), PlayerId::two);
-    require(model.phase() == shooter::GamePhase::finalBattle, "PvP selection should enter the final battle phase");
-    require(finalBoss.form == shooter::PlayerForm::finalBoss, "PvP selection should transform P1 into the final boss");
+    require(model.phase() == shooter::GamePhase::finalDialogue, "PvP selection should show the betrayal dialogue before the final battle");
+    require(finalBoss.form == shooter::PlayerForm::support, "PvP dialogue should preserve P1's support form until the betrayal is revealed");
     require(finalBoss.alive && survivor.alive, "PvP selection should restore both duel participants");
     require(model.snapshot().enemies.empty(), "PvP selection should clear cooperative enemies before the duel");
+    for (int line = 0; line < model.snapshot().hud.finalDialogueLineCount; ++line) {
+        model.continueFinalDialogue();
+    }
+    require(model.phase() == shooter::GamePhase::finalBattle, "confirming the dialogue should enter the final battle phase");
+    require(playerSnapshot(model.snapshot(), PlayerId::one).form == shooter::PlayerForm::finalBoss, "P1 should transform when the dialogue ends");
 
     model.selectStage(GameStage::survival);
     require(model.phase() == shooter::GamePhase::playing, "survival selection should return to the normal survival phase");
@@ -420,7 +430,11 @@ void testFinalBossDashIsBlockedByObstacle()
     model.setPlayerInput(PlayerId::two, PlayerInput {.firing = true, .aimDirection = {0.0F, -1.0F}});
     model.tick(0.05F);
     model.setPlayerInput(PlayerId::two, PlayerInput {});
-    require(model.phase() == shooter::GamePhase::finalBattle, "defeating the cooperative boss should start the final battle");
+    require(model.phase() == shooter::GamePhase::finalDialogue, "defeating the cooperative boss should show the betrayal dialogue first");
+    for (int line = 0; line < model.snapshot().hud.finalDialogueLineCount; ++line) {
+        model.continueFinalDialogue();
+    }
+    require(model.phase() == shooter::GamePhase::finalBattle, "confirming the dialogue should start the final battle");
 
     const auto& obstacle = obstacleSnapshot(model.snapshot(), 2);
     const float obstacleCenterY = obstacle.bounds.y + obstacle.bounds.height * 0.5F;

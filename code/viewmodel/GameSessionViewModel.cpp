@@ -55,6 +55,13 @@ void GameSessionViewModel::activateBossAbility(BossAbility ability)
     }
 }
 
+void GameSessionViewModel::continueFinalDialogue()
+{
+    if (model_ != nullptr) {
+        model_->continueFinalDialogue();
+    }
+}
+
 void GameSessionViewModel::selectStage(GameStage stage)
 {
     if (model_ != nullptr) {

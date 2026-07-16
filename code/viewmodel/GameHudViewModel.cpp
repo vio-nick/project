@@ -73,6 +73,9 @@ void GameHudViewModel::refreshFromSession()
     case GamePhase::bossFight:
         phasePrefix = "Boss Fight | ";
         break;
+    case GamePhase::finalDialogue:
+        phasePrefix = "Betrayal | ";
+        break;
     case GamePhase::finalBattle:
         phasePrefix = "Final Battle | ";
         break;
