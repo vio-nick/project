@@ -1,315 +1,156 @@
-# 游戏项目需求与实现清单
+# 项目环境要求
 
-本文记录本课程项目的功能范围、MVVM 架构目标、素材需求和阶段验收标准。当前计划按 2 周实现，优先保证可运行、可演示、可解释的核心闭环。
+本文是 `final` 分支的统一开发、构建和验收环境说明。项目采用 C++20、Qt 6 Widgets、CMake 和 Ninja Multi-Config，支持 Windows 与 Linux/WSL。
 
-## 当前实现基线（2026-07-11）
+## 1. 必需工具
 
-当前仓库中的代码基线为了配合 MVVM 框架重构，已临时收缩为一个最小可运行版本，仅保留：
+| 工具 | 最低或推荐要求 | 用途 |
+| --- | --- | --- |
+| Git | 2.x | 获取代码与分支协作 |
+| CMake | 3.20 或更高 | 项目配置、构建和测试入口 |
+| C++ 编译器 | 支持 C++20 | 编译 Model、ViewModel、View 和测试 |
+| Qt | Qt 6，包含 Core、Widgets、Test | GUI、事件循环、资源系统和 Qt 测试 |
+| Ninja | 支持 `Ninja Multi-Config` | 同一构建目录生成 Debug 和 Release |
+| vcpkg | 推荐，非强制 | 管理后续第三方依赖和加载本地工具链 |
 
-- `P2` 单角色移动
-- 鼠标瞄准
-- 左键射击
-- 暂停与重开
-- 基于 `Model / SessionViewModel / SceneViewModel / HudViewModel / View` 的最小 MVVM 闭环
+顶层 `CMakeLists.txt` 当前仍能查找 Qt 5，但最终开发和验收环境统一使用 Qt 6；Qt 5 不作为最终交付验证基线。
 
-其余双人协作、敌人、Boss、成长和反转终局相关内容目前保留在需求目标层，不再作为当前代码基线的一部分；后续如需恢复或扩展，应在新的 MVVM 框架上逐步加回，而不是重新回到原先耦合较高的实现方式。
+仓库目前没有 `vcpkg.json`，Qt 可以来自官方安装器或系统软件包。不要声称依赖已由 vcpkg manifest 锁定，也不要把个人机器上的 Qt、vcpkg 或编译器绝对路径写入 CMake 文件。
 
-### 2026-07-14 当前基线更新
+## 2. 已验证组合
 
-本更新取代上方的单人基线说明。当前实现为本地双人协作生存：`P1` 使用 `WASD` 移动并自动锁定最近敌人射击，`P2` 使用方向键移动、鼠标瞄准和左键射击；两名玩家共享现有敌人、刷怪、碰撞、伤害、生命、重开与快照绘制闭环。`P1` 生命归零后停止行动但不结束对局，`P2` 生命归零时必定进入失败状态。
+| 平台 | Qt | 编译器 | CMake / Ninja | 状态 |
+| --- | --- | --- | --- | --- |
+| Windows 10/11 | Qt 6.8.3 | Qt MinGW 13.1 | Ninja Multi-Config | Debug、Release、CTest 和 GUI 已验证 |
+| Ubuntu 24.04 / WSL2 | Qt 6.4.2 | GCC 13.3 | CMake 3.28、Ninja 1.11 | Debug、Release、CTest 和 GUI 烟测已验证 |
 
-Boss 前的普通敌人采用原始时间刷怪曲线，默认首只在 0.8 秒后出生、最短间隔为 0.35 秒，并从竞技场四边随机出生。随机出生默认使用运行时种子；`GameConfig` 可通过固定种子或关闭随机位置支持可重复测试。
+其他版本可以使用，但 Qt 库必须与编译器 ABI 匹配。例如，Qt MinGW 构建必须配套 MinGW 编译器，不能与 MSVC 或其他 MinGW 版本混用。
 
-竞技场中的四角障碍物已接入真实碰撞：玩家、敌人、Boss 冲锋与终局 Boss 冲撞都会被墙体阻挡；子弹同样不能穿墙，并会在命中墙体时扣除墙体生命。墙体为可破坏实体，生命归零后会从快照和场景中移除。
+## 3. Qt 组件
 
-`P2` 已具备专属成长闭环：敌人死亡会在原地掉落经验球，只有 `P2` 靠近时自动拾取；首级需要 3 点经验，之后每级所需经验增加 2 点。每次升级会随机且永久地提升伤害 `+1`、射速冷却乘以 `0.85` 或移动速度 `+20` 中的一项，HUD 和场景快照显示等级、经验、当前属性及最近升级。`P1` 不拾取经验，始终保持固定自动支援属性。经验球不会超时消失，重开会清除掉落物并恢复 P2 成长与随机状态。
+项目配置时必须能找到以下 Qt 6 组件：
 
-生存 45 秒后会停止常规刷怪并进入双人协作 Boss 战。Boss 具有独立生命、体型、移动、接触伤害和远程攻击参数，并会周期性释放三发扇形弹幕和蓄力冲锋；冲锋状态通过场景快照、HUD 和高亮外观反馈。协作 Boss 被击败后，游戏会清空协作阶段遗留的敌人、子弹和经验球，切换为 `P1` 化身终局 Boss、`P2` 单人收尾的反转终局 PvP：`P2` 满血保留等级与成长属性，`P1` 满血复活为 Boss，并可使用 `F/G/H` 触发扇形弹幕、冲锋和召唤小兵。终局中 `P2` 击败 `P1 Boss` 进入胜利，`P2` 死亡则进入失败。
+- `Qt6::Core`
+- `Qt6::Widgets`
+- `Qt6::Test`
 
-为便于课堂演示和战败后的阶段复测，窗口顶部数字键提供阶段选择：`1` 以干净局面进入小怪生存阶段，`2` 直接生成协作 Boss，`3` 以满血 P1 最终 Boss 与满血 P2 直接进入 PvP。每次选择均清除旧阶段的敌人、子弹和经验球，不保留战败或上一阶段的残余状态。
+Qt 资源编译、MOC 和 UIC 由 CMake 自动启用，不需要手工生成对应文件。
 
-角色状态与操作提示显示在竞技场左上角的紧凑 HUD 中：包含 P1/P2 血量、P2 等级/经验/伤害、常规移动与射击方式、阶段选择、暂停和重开按键；最终 PvP 时改为显示 P1 Boss 的 `F/G/H` 技能冷却。窗口底部状态栏不再承载游戏内信息，Boss/Final 阶段横幅移动到右上以降低遮挡。
+## 4. Windows 环境
 
-## 1. 项目定位
+推荐安装 Qt 6.8.3 和 Qt 官方配套的 MinGW 13.1，也可以使用与 Qt 安装包匹配的 MSVC 工具链。以下 PowerShell 示例使用环境变量保存本机安装位置，不修改仓库文件：
 
-- 暂定类型：俯视角单场景时间生存射击 GUI 游戏，预期支持本地双人与 Boss 战后的非对称反转终局。
-- 参考方向：《Vampire Survivors》的持续刷怪、局内成长与生存压力，同时加入一名玩家负责鼠标定向射击、另一名玩家前期助战后期背刺的反转结构。
-- 课程重点：GUI 程序、MVVM 架构、跨平台 CMake 构建、团队协作和可维护代码结构。
-- 实现策略：主方案采用“时间生存 + 双人协作抗 Boss + P1 背刺化身 Boss”。先做单人可玩闭环，再扩展第二玩家、`P2` 鼠标定向射击、`P1` 助战限制、Boss 战后角色反转，以及固定波次或纯无尽模式。
+```powershell
+$env:QT_ROOT = 'C:\Qt\6.8.3\mingw_64'
+$env:MINGW_ROOT = 'C:\Qt\Tools\mingw1310_64'
 
-## 2. 技术路线
-
-- 语言标准：C++20。
-- GUI 框架：优先 Qt 6 Widgets。
-- 绘制方案：初期可用 `QPainter` 自绘；如果敌人、子弹、掉落物数量变多，再评估 `QGraphicsView`。
-- 构建系统：CMake。
-- 构建生成器：Ninja Multi-Config。
-- 包管理：vcpkg manifest。
-- 推荐依赖：
-  - `qtbase`：窗口、事件循环、绘制、资源系统。
-  - `fmt` 或 `spdlog`：日志和调试输出，可按需要添加。
-  - `doctest`、`catch2` 或 `gtest`：Model 层测试，可按团队熟悉度选择一个。
-- 不建议在 2 周内引入数据库、网络服务、复杂脚本系统、房间生成器或大型地图编辑器。双人优先做本地同屏，不做联网。
-
-## 3. MVVM 分层目标
-
-### Model
-
-Model 层负责游戏世界和规则，不依赖 Qt 窗口类，不直接绘制，不处理具体键盘事件。
-
-建议包含：
-
-- `GameState`：当前局状态，包含开始、战斗中、升级选择、Boss 阶段、反转终局阶段、胜利、失败、暂停等状态。
-- `Player`：玩家 ID、位置、速度、生命、武器、属性、无敌帧或冷却，以及当前角色形态（助战者、主成长角色、终局 Boss）。
-- `PlayerManager`：管理单人/双人模式下的玩家列表、出生点、复活或淘汰状态。
-- `Enemy`：敌人类型、位置、生命、移动策略、攻击冷却。
-- `Projectile`：子弹位置、方向、速度、伤害、归属方，以及自动追踪或鼠标定向等弹道模式。
-- `Arena`：场景尺寸、边界/障碍、敌人列表、掉落物和计时信息。
-- `Spawner` / `DifficultyCurve`：按时间生成敌人，并提升敌人数量、生命、速度或伤害。
-- `Weapon` / `Buff`：武器参数和局内成长效果，包括 `P1` 前期固定助战武器、`P2` 可成长武器，以及 `P1` 终局 Boss 技能。
-- `RoleTransitionSystem` / `FinalPhaseSystem`：Boss 击败后的阵营反转、位置重置、Boss 形态切换、技能启用与胜负判断。
-- `CollisionSystem`：角色、敌人、子弹、障碍和掉落物之间的碰撞判断。
-- `RandomService`：敌人生成位置、掉落或升级项的随机生成。
-
-Model 层优先写成可单元测试的普通 C++ 类型。
-
-### ViewModel
-
-ViewModel 层连接 Model 与 View，向 View 暴露适合绘制和交互的数据。
-
-建议包含：
-
-- `GameViewModel`：一局游戏的主要 ViewModel，负责推进 tick、收集可绘制快照、转发属性变化通知。
-- `PlayerViewModel`、`ArenaViewModel` 或 `UpgradeViewModel` 可在复杂度上升后拆出，避免一个类过大。
-- 命令接口：按玩家 ID 移动、停止移动、射击、暂停、重开、选择升级项、更新 `P2` 鼠标瞄准方向，以及在终局阶段触发 `P1` 的 Boss 技能。
-- 只读状态：每名玩家生命、等级/经验、剩余生存时间、当前难度、敌人数量、掉落物、升级选项、Boss 状态、反转终局状态、`P2` 当前瞄准方向、`P1` 当前角色形态、游戏状态。
-- 通知机制：状态变化后通知 View 重绘或刷新 UI。
-
-View 不应直接修改 Model；用户输入应先转换成 ViewModel 命令。
-
-当前实现遵循课件 `lesson2` 的属性绑定形式：
-
-- 属性由 ViewModel 以稳定的只读指针暴露给 View，例如场景快照、竞技场尺寸和 HUD 文本；App 在启动时将这些属性地址注入 View。
-- 属性变化和命令绑定均使用 Qt signal/slot：ViewModel 在只读状态更新后发出具名信号，`GameApp` 将其连接到 View 的局部刷新 slot；View 发出输入、暂停或重开信号，App 连接到 ViewModel 的命令 slot。View 不直接持有或调用具体 ViewModel。
-
-### View
-
-View 层负责窗口、控件、输入映射和绘制。
-
-建议包含：
-
-- 主窗口：显示游戏画面、生命值、当前状态、暂停/重开入口。
-- 游戏画布：读取 ViewModel 快照并绘制单人或双人玩家、敌人、子弹、场景、掉落物、Boss 和反转终局结算。
-- 输入处理：`P1` 用 `WASD` 移动，`P2` 用方向键移动并通过鼠标控制射击方向；终局阶段额外把独立技能键映射给 Boss 化的 `P1`。
-- 资源加载：图片、字体、音效入口；具体资源路径不要写死为个人机器路径。
-
-View 层可以使用 Qt 类型，但不要把核心规则写进窗口类。
-
-### App/Common
-
-- `app`：创建 Model、ViewModel、View，完成绑定和生命周期管理。
-- `common`：只放跨层共享的小型类型，例如坐标、矩形、枚举、命令数据和只读快照结构。
-- 不在 `common` 中堆放具体业务类，不用全局变量连接各层。
-
-## 4. 核心功能范围
-
-### 必做功能
-
-- 启动游戏窗口，能进入一局游戏。
-- 玩家可移动，不能穿越场景边界或障碍物。
-- `P1` 在前期使用 `WASD` 移动，作为助战者提供自动追踪火力；`P2` 使用方向键移动，并通过鼠标控制子弹/技能方向。
-- 子弹/技能具有方向、速度、伤害、冷却和生命周期，并同时支持自动追踪与手动瞄准两种逻辑。
-- 至少 2 种敌人行为：追踪玩家、远程/间歇射击或随机游走。
-- 子弹、敌人、玩家、障碍物之间有碰撞和伤害。
-- 玩家和敌人有生命值；玩家死亡进入失败状态。
-- 敌人会按时间或难度曲线持续刷出，后期数量或数值明显增强。
-- 至少 1 个经验/掉落机制，敌人死亡后能推动 `P2` 成长；`P1` 即使接触经验球也不进入正常升级循环。
-- 至少 1 个局内成长机制：属性提升、武器变化或三选一增益，且主要服务于 `P2` 的成长路线。
-- 生存到指定时间后出现 Boss，两名玩家共同击败 Boss 后切换到反转终局：`P1` 化身为 Boss，`P2` 独自继续战斗。
-- `P1` 的 Boss 形态至少预留一组独立技能键，并支持弹幕、天降火球、召唤小兵等技能中的 2 至 3 项。
-- 至少 1 个明确结束条件：`P2` 击败 Boss 化的 `P1` 则通关，或 `P2` 在终局阶段死亡则失败。
-- 可暂停、重开。
-- 资源缺失时有占位绘制或明确错误提示，不直接崩溃。
-
-### 预期最终目标
-
-- 支持本地双人同屏：两名玩家可分别移动、攻击、受伤和显示生命值。
-- 双人生存阶段以合作为主：`P1` 负责助战，`P2` 负责主成长和鼠标瞄准输出。
-- Boss 结束后进入反转终局：`P1` 转化为由玩家操控的 Boss，`P2` 进入单人收尾战。
-- 终局胜负条件保持简单清晰：`P2` 击败 `P1` Boss 通关，`P2` 死亡则失败。
-- 如果开发时间不足，交付优先级为：单人完整闭环 > 双人生存与 `P2` 鼠标瞄准 > Boss 后角色反转 > Boss 技能细节打磨。
-
-### 加分功能
-
-- 双人合作生存和 Boss 后背刺反转终局完整展示。
-- 固定波次模式，便于演示第 1/2/3 波难度变化。
-- 纯无尽模式，持续按函数提升敌人和玩家道具数值。
-- Boss、精英敌人或最终生存阶段。
-- 多武器切换或不同弹道。
-- 宝箱、拾取物、商店或随机事件。
-- 音效和背景音乐。
-- 存档最高分或通关记录。
-- CPack 打包或简单发布包。
-- CI 构建脚本。
-
-### 暂不做或谨慎做
-
-- 联机、排行榜、账号系统。
-- 联网对战或远程多人。
-- 完整物理引擎。
-- 大型剧情系统。
-- 复杂房间生成、房间切换和小地图系统。
-- 复杂粒子效果和大量动画状态机。
-- 可视化地图编辑器。
-
-## 5. 素材清单
-
-素材优先级是“先占位、再替换、再润色”。所有非原创素材都要记录来源和授权。
-
-### 图像素材
-
-- 玩家角色：至少 1 套，双人目标下可用不同颜色区分 `P1` / `P2`，并为 `P1` 的 Boss 形态准备独立外观或明显变体。
-- 敌人：至少 2 种。
-- 子弹：玩家子弹和敌人子弹。
-- 地面/边界/障碍：用于单场景边界和阻挡。
-- 掉落物/升级项：生命、伤害、射速、速度或武器。
-- Boss、反转终局和角色切换提示素材。
-- UI 图标：生命、暂停、升级选项。
-- 开始/胜利/失败界面背景可先用纯色或简单图形。
-
-### 音频素材
-
-- 射击音效。
-- 受击音效。
-- 拾取/升级音效。
-- 背景音乐可选。
-
-### 授权要求
-
-- 优先使用原创、课程自制、CC0 或明确允许学习项目使用的资源。
-- 记录素材名称、作者/来源链接、许可证、是否修改。
-- 不提交不清楚授权的大型素材包。
-
-## 6. 建议目录结构
-
-实际创建目录前可由团队确认。建议以课程示例的 `code/` 思路为基础，保持轻量：
-
-```text
-code/
-  app/
-  common/
-  model/
-  viewmodel/
-  view/
-  assets/
-  tests/
+cmake -S . -B build-qt6 -G "Ninja Multi-Config" `
+  "-DCMAKE_PREFIX_PATH=$env:QT_ROOT" `
+  "-DCMAKE_CXX_COMPILER=$env:MINGW_ROOT\bin\g++.exe"
 ```
 
-目录职责：
+构建 Debug 和 Release：
 
-- `app/`：程序启动、对象装配、绑定。
-- `common/`：跨层共享类型和接口。
-- `model/`：游戏规则和状态。
-- `viewmodel/`：属性、命令、通知、可绘制快照。
-- `view/`：Qt 窗口、画布、输入、资源显示。
-- `assets/`：随程序发布的图像、音频、字体或资源清单。
-- `tests/`：Model 层和关键规则测试。
+```powershell
+cmake --build build-qt6 --config Debug
+cmake --build build-qt6 --config Release
+```
 
-## 7. 中期验收标准
+运行前应让 Qt 和配套编译器的 DLL 优先于 MSYS、Anaconda 或其他 Qt 环境：
 
-目标日期：2026-07-11。
+```powershell
+$env:Path="$env:QT_ROOT\bin;$env:MINGW_ROOT\bin;$env:Path"
+.\build-qt6\code\Debug\survival_view_demo.exe
+```
 
-最低可验收结果：
+如果使用 MSVC，应选择与已安装 Qt 套件一致的 Visual Studio 生成器或编译器，并相应调整 `CMAKE_PREFIX_PATH`。
 
-- 项目可以在至少一个平台配置并构建。
-- 能打开 GUI 窗口并进入游戏画面。
-- 玩家可以移动，输入通过 ViewModel 命令进入 Model。
-- 至少有 1 个可移动场景、1 种敌人、刷怪、子弹和碰撞伤害。
-- 有基本生命值显示和失败状态。
-- 双人和反转终局在中期不要求完成，但输入和状态结构应避免只能支持一个硬编码玩家，并应预留 `P2` 鼠标瞄准和 `P1` 终局技能触发的接口。
-- 能说明 MVVM 目录结构、依赖方向和各层职责。
-- README 或日志记录构建命令、已完成内容、已知限制。
+## 5. Linux / WSL 环境
 
-中期展示重点：
+Ubuntu 24.04 / WSL2 的基础软件包示例：
 
-- 证明工程框架已经跑通。
-- 证明核心玩法不是只停留在界面假图。
-- 证明分层不是口头概念，代码上 View 不直接承担核心规则。
+```sh
+sudo apt update
+sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools
+```
 
-## 8. 最终验收标准
+仓库提供了本地 vcpkg 和工具路径加载脚本。按团队约定，配置前先执行：
 
-目标日期：2026-07-18 至 2026-07-19。
+```sh
+. scripts/vcpkg-vars.sh
+```
 
-最低可验收结果：
+脚本默认查找 `$HOME/tools/vcpkg` 和 `$HOME/tools/local/usr/bin`，也允许在当前 shell 中通过 `VCPKG_ROOT` 或 `TOOLS_ROOT` 覆盖。脚本只设置当前终端环境，不应把展开后的个人绝对路径提交到仓库。
 
-- Debug 和 Release 至少各构建一次。
-- Windows 和 Linux/WSL 至少各完成一次构建或运行记录；如果某平台未验证，需要说明原因。
-- 完整一局流程：开始、战斗、生存计时、成长、Boss/最终阶段、胜利或失败、重开。
-- 至少 1 个单场景、2 种敌人、1 条难度增长曲线、1 种成长机制。
-- 使用实际图片资源或风格一致的占位资源，不能主要依赖调试矩形。
-- Model 层至少有若干可重复执行的测试或烟测。
-- 文档包含运行方式、分层说明、素材来源、已知限制和后续改进。
+配置与构建：
 
-预期完整展示：
+```sh
+cmake -S . -B ../CppFactoryDesign-build -G "Ninja Multi-Config"
+cmake --build ../CppFactoryDesign-build --config Debug
+cmake --build ../CppFactoryDesign-build --config Release
+```
 
-- 本地双人：至少能看到两名玩家同屏移动、受伤和参与战斗，且 `P2` 的鼠标定向射击可演示。
-- Boss 后反转终局：进入 `P1` 化身 Boss、`P2` 单人收尾的阶段，或至少有可演示的状态切换、技能入口与胜负判定。
-- 如果反转终局未完全完成，需要在演示和文档中说明已完成到双人生存、角色切换、Boss 技能入口还是终局结算。
+Linux 桌面可直接运行 GUI。WSL 需要 WSLg 或可用的 X11/Wayland 图形会话；无图形会话时仍可执行由 CTest 配置为最小平台插件的自动测试。
 
-## 9. 两周任务拆分
+## 6. 运行与测试
 
-### 第 1 阶段：定题与环境
+主要构建目标：
 
-- 确认 Qt 6、CMake、vcpkg、Ninja Multi-Config 路线。
-- 确认 Windows 侧工具链和 Linux/WSL 侧构建命令。
-- 补充 README、需求文档和实现日志。
+- `survival_view_demo`：游戏 GUI。
+- `survival_model_tests`：Model 规则测试。
+- `survival_viewmodel_tests`：ViewModel 和绑定测试。
+- `survival_input_playthrough_tests`：键盘、鼠标和完整流程回放测试。
 
-### 第 2 阶段：工程骨架
+运行全部测试：
 
-- 创建顶层 CMake 和 vcpkg manifest。
-- 建立最小 Qt 窗口。
-- 建立 `app/common/model/viewmodel/view` 最小目录。
-- 跑通 Debug 构建。
+```sh
+ctest --test-dir ../CppFactoryDesign-build -C Debug --output-on-failure
+ctest --test-dir ../CppFactoryDesign-build -C Release --output-on-failure
+```
 
-### 第 3 阶段：MVVM 最小闭环
+Linux / WSL GUI 烟测：
 
-- Model 保存玩家位置、场景边界和基础计时，玩家结构预留 `playerId`。
-- ViewModel 提供按玩家 ID 区分的移动命令和可绘制快照。
-- View 接收输入、调用命令、按状态绘制。
-- 用定时器推进游戏 tick。
+```sh
+../CppFactoryDesign-build/code/Debug/survival_view_demo --smoke
+```
 
-### 第 4 阶段：核心战斗
+Windows GUI 烟测：
 
-- 加入子弹、敌人、刷怪、碰撞、生命值。
-- 加入失败状态和重开。
-- 修复穿墙、重复伤害、子弹泄漏等基础问题。
+```powershell
+.\build-qt6\code\Debug\survival_view_demo.exe --smoke
+```
 
-### 第 5 阶段：内容和成长
+最终交付前必须满足：
 
-- 加入时间难度增长和生存目标。
-- 加入掉落或三选一增益。
-- 加入至少 2 种敌人和 1 个 Boss 或最终阶段。
-- 加入第二玩家输入、生命显示、鼠标瞄准和基础同屏绘制。
-- 加入 Boss 后角色反转、Boss 技能入口和简单胜负判定。
-- 替换主要占位素材。
+- Debug 和 Release 均可配置、构建。
+- 四项 CTest 在至少一个目标平台全部通过。
+- GUI 可以启动、绘制非空场景并正常关闭。
+- Windows 与 Linux/WSL 各保留至少一次构建或运行记录，结果写入 `docs/dev-log.md`。
 
-### 第 6 阶段：验收整理
+## 7. 常见问题
 
-- 跑 Debug/Release 构建。
-- 补充测试或烟测。
-- 记录 Windows/Linux 验证情况。
-- 整理素材来源、演示流程、已知限制。
+### CMake 找不到 Qt 6
 
-## 10. 风险与裁剪策略
+确认安装了 Qt Core、Widgets 和 Test 组件，并通过当前 shell 的 `CMAKE_PREFIX_PATH` 指向 Qt 安装前缀。不要在 `CMakeLists.txt` 中写死本机路径。
 
-- Qt 安装或链接耗时过长：先保证一台机器能跑，再把安装问题记录到环境文档；必要时评估 FLTK 备选。
-- 美术素材不足：用统一风格的几何/像素占位图，优先保证玩法和架构。
-- ViewModel 膨胀：按玩家、场景、升级面板拆小类，但不要过早制造大量接口。
-- 背刺终局做不完：优先保留“一局闭环”，再保留双人生存与 `P2` 鼠标瞄准，最后再补角色反转后的 Boss 技能和结算细节。
-- 游戏内容做不完：优先保留“一局闭环”，减少敌人种类、升级数量、Boss 技能数量和终局特效。
-- 跨平台问题：不要写死路径；资源用相对路径或 Qt 资源系统；构建命令写入 README。
-## Qt notification convention (2026-07-14)
+### Windows 程序提示缺少 DLL 或入口点不存在
 
-All new UI-state and property-change notifications use Qt signal/slot. A ViewModel emits a named signal after updating its read-only state, and `GameApp` connects that signal to a View refresh slot. Do not introduce `PropertyTrigger`, `ViewPropertyId`, callback registration, or manual notification cookies for new View/ViewModel work.
+通常是 Qt 与编译器运行库版本不匹配，或 MSYS、Anaconda 的 DLL 排在 Qt 官方目录之前。重新检查 `PATH` 顺序，并确保 Qt 套件和编译器来自同一工具链。
 
-`GameSessionViewModel` emits scene, HUD, and arena-size signals. `GameSceneViewModel` forwards scene and arena-size signals; `GameHudViewModel` derives display text and emits status/paused signals. `MainWindow` receives these signals through its refresh slots.
+### 找不到 Ninja
+
+确认 `ninja --version` 可以运行。Linux / WSL 可以安装 `ninja-build`；Windows 可以使用 Qt 工具包、CMake 安装附带的 Ninja，或单独安装 Ninja。
+
+### WSL 无法打开窗口
+
+确认当前环境提供 WSLg 或有效的 `DISPLAY` / Wayland 会话。只做自动回归时可以直接运行 CTest，输入回放测试已配置无窗口平台插件。
+
+## 8. 不应提交的本地内容
+
+- 构建目录和 CMake 生成文件。
+- vcpkg 仓库、下载缓存和 `vcpkg_installed/`。
+- Qt、MinGW、MSVC、Ninja 等本机安装目录。
+- IDE 缓存、用户设置和机器专用路径。
+- 本地临时素材目录 `tmp/`。
+
+项目环境发生变化时，应同步修改本文、`README.md` 和 `docs/dev-log.md`，保证命令与实际 CMake 配置一致。

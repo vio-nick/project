@@ -2,9 +2,8 @@
 
 This repository is a C++ course project workspace for a cross-platform GUI
 survival shooter game. Follow the team workflow in `team_rule.md`, and keep
-project direction, requirements, and local setup details aligned with
-`README.md`, `docs/requirements.md`, `docs/environment.md`, and
-`docs/dev-log.md`.
+project direction and local setup details aligned with `README.md`,
+`docs/requirements.md`, and `docs/dev-log.md`.
 
 ## Project Context
 
@@ -60,7 +59,7 @@ Do not commit local vcpkg repositories, downloaded packages, build directories,
 IDE caches, or installed binary tools.
 
 Do not commit machine-specific Qt paths. If Qt is installed outside vcpkg,
-document the required local setup in `docs/environment.md` without hardcoding a
+document the required local setup in `docs/requirements.md` without hardcoding a
 developer's absolute path into build files.
 
 ## Collaboration Rules
@@ -124,9 +123,8 @@ developer's absolute path into build files.
 
 - Keep `README.md` focused on the current project direction, setup entry point,
   milestones, and next steps.
-- Keep detailed feature scope, MVVM responsibilities, asset requirements, and
-  acceptance criteria in `docs/requirements.md`.
-- Keep environment and Qt setup notes in `docs/environment.md`.
+- Keep environment, Qt, compiler, CMake, and Ninja requirements in
+  `docs/requirements.md`.
 - Update `docs/dev-log.md` after meaningful changes with what changed, how it
   was verified, known limits, and next steps.
 - If implementation reality diverges from the plan, update the docs instead of

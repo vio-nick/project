@@ -59,7 +59,7 @@ P1 是前期助战者，自动锁定敌人射击，不能获得经验。P2 使�
 - Qt 6 的 Core、Widgets、Test 组件。
 - 推荐使用 Ninja Multi-Config。
 
-已在 Windows 上验证的组合为 Qt 6.8.3、Qt 官方 MinGW 13.1 与 Ninja Multi-Config。更完整的环境说明见 [docs/environment.md](docs/environment.md)。
+已在 Windows 上验证的组合为 Qt 6.8.3、Qt 官方 MinGW 13.1 与 Ninja Multi-Config。完整环境要求见 [docs/requirements.md](docs/requirements.md)。
 
 ### Windows
 
@@ -92,7 +92,7 @@ cmake --build build-qt6-mingw1310 --config Release
 
 ### Linux / WSL
 
-先加载仓库提供的环境变量，再使用相同的 CMake 入口。Qt 6 的安装与图形会话配置因发行版而异，具体记录见 [docs/environment.md](docs/environment.md)。
+先加载仓库提供的环境变量，再使用相同的 CMake 入口。Qt 6 的安装与图形会话配置因发行版而异，具体说明见 [docs/requirements.md](docs/requirements.md)。
 
 ```sh
 . scripts/vcpkg-vars.sh
@@ -152,7 +152,7 @@ scripts/        环境与素材校验辅助脚本
 
 ## 素材与许可
 
-运行时素材统一通过 Qt 资源系统加载。每个选用素材的来源、作者、许可与接入状态记录在 [code/assets/assets.json](code/assets/assets.json) 和 [docs/art-assets-status.md](docs/art-assets-status.md)，相关许可文本位于 `code/assets/source/licenses/`。
+运行时素材统一通过 Qt 资源系统加载。每个选用素材的来源、作者、许可与接入状态记录在 [code/assets/assets.json](code/assets/assets.json)，相关许可文本位于 `code/assets/source/licenses/`。
 
 仓库没有单独声明统一的软件发布许可证。使用、分发或替换素材前，应分别核对其中的第三方许可要求；尤其是标记为需署名或需回查页面条款的素材。
 
@@ -160,11 +160,11 @@ scripts/        环境与素材校验辅助脚本
 
 - 游戏仅支持本地同屏双人，不提供网络联机。
 - 目前只有一个竞技场和固定的核心成长路线。
-- 部分 Boss、UI 与特效素材仍是临时复用或待替换资源，详见素材状态文档。
+- 部分 Boss、UI 与特效素材仍是临时复用或待替换资源，登记状态以 `code/assets/assets.json` 为准。
 - 演示快捷键保留在正式程序中，便于课程展示与回归测试。
 
 ## 协作与文档
 
 日常集成使用 `dev`，稳定演示使用 `main`。功能开发应从最新 `dev` 创建个人分支，并以 PR 合并回 `dev`；提交不应携带构建目录、IDE 缓存或本机安装路径。完整规则见 [team_rule.md](team_rule.md) 与 [AGENTS.md](AGENTS.md)。
 
-需求范围见 [docs/requirements.md](docs/requirements.md)，环境设置见 [docs/environment.md](docs/environment.md)，实现与验证记录见 [docs/dev-log.md](docs/dev-log.md)。
+环境要求见 [docs/requirements.md](docs/requirements.md)，实现与验证记录见 [docs/dev-log.md](docs/dev-log.md)。

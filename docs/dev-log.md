@@ -2,6 +2,21 @@
 
 ## 2026-07-16
 
+### final 分支文档收敛
+
+#### 已完成
+
+- 从当前 `main` 创建 `final` 分支，用于最终交付整理。
+- 删除 `docs/art-assets-checklist.md`、`docs/art-assets-status.md`、`docs/environment-checklist.md` 和 `docs/environment.md`，减少重复且已经过期的说明入口。
+- 将 `docs/requirements.md` 重写为统一环境要求，明确 CMake 3.20+、C++20、Qt 6 Core/Widgets/Test、Ninja Multi-Config、Windows 与 Linux/WSL 工具链，以及构建、运行、测试和常见故障处理方式。
+- 同步更新 README、AGENTS 和团队分工文档中的引用；素材来源改以 `code/assets/assets.json` 和许可证目录为准。
+
+#### 验证
+
+- 按新环境要求加载 `scripts/vcpkg-vars.sh`，Debug 构建成功。
+- Debug CTest 为 `4/4` 通过，其中包含 GUI 烟测。
+- 已检查当前文档入口，不再包含指向四个已删除文档的链接。
+
 ### MVVM 更新集成与临时素材清理
 
 #### 已完成
@@ -872,7 +887,7 @@
 
 - 将项目主方案从“Boss 后最终 PvP”调整为“`P1` 前期助战、`P2` 主成长，击败 Boss 后 `P1` 背刺并化身终局 Boss”的非对称反转结构。
 - 明确双人输入方案：`P1` 使用 `WASD`，前期子弹自动追踪且不参与升级；`P2` 使用方向键移动并通过鼠标控制射击方向，作为前期唯一主成长角色。
-- 在 [README.md](/C:/Users/Administrator/Desktop/project/README.md)、[docs/requirements.md](/C:/Users/Administrator/Desktop/project/docs/requirements.md)、[docs/environment.md](/C:/Users/Administrator/Desktop/project/docs/environment.md)、[docs/environment-checklist.md](/C:/Users/Administrator/Desktop/project/docs/environment-checklist.md) 和 [docs/team-assignment.md](/C:/Users/Administrator/Desktop/project/docs/team-assignment.md) 中同步更新了玩法定位、控制方案、终局结构和协作分工说明。
+- 在 `README.md`、`docs/requirements.md`、原 `docs/environment.md`、原 `docs/environment-checklist.md` 和 `docs/team-assignment.md` 中同步更新了玩法定位、控制方案、终局结构和协作分工说明。
 - 为终局阶段补充文档约束：`P1` 的 Boss 形态需要独立技能键，并以弹幕、天降火球、召唤小兵等技能作为目标能力范围。
 
 #### 当前决策

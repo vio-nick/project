@@ -1,6 +1,6 @@
 # 三人小组分工方案
 
-本文基于 `README.md`、`team_rule.md`、`docs/requirements.md`、`docs/environment.md`、`docs/environment-checklist.md`、`docs/dev-log.md` 和 `docs/SJ-26-notes.md` 整理，并针对“小组三个人尽量独立开发”的目标，对原分工方案做了降依赖重排。
+本文基于 `README.md`、`team_rule.md`、`docs/requirements.md`、`docs/dev-log.md` 和 `docs/SJ-26-notes.md` 整理，并针对“小组三个人尽量独立开发”的目标，对原分工方案做了降依赖重排。
 
 ## 审查结论
 
