@@ -116,6 +116,7 @@ void enterFinalBattle(GameModel& model)
     require(model.phase() == shooter::GamePhase::finalBattle, "defeating the cooperative boss should start the final battle");
 }
 
+// 验证 P2 移动后会被限制在竞技场边界内，不会越界。
 void testPlayerMovementAndClamp()
 {
     GameConfig config {};
@@ -134,6 +135,7 @@ void testPlayerMovementAndClamp()
         "P2 should clamp to the right arena boundary");
 }
 
+// 验证 P2 开火会生成沿当前瞄准方向飞行的投射物。
 void testProjectileSpawnsWhenFiring()
 {
     GameModel model {};
@@ -144,6 +146,7 @@ void testProjectileSpawnsWhenFiring()
     require(model.snapshot().projectiles.front().velocity.y < 0.0F, "projectile should follow the current aim direction");
 }
 
+// 验证投射物超过配置的生命周期后会从场景中移除。
 void testProjectileExpiresAfterLifetime()
 {
     GameConfig config {};
@@ -159,6 +162,7 @@ void testProjectileExpiresAfterLifetime()
     require(model.snapshot().projectiles.empty(), "projectile should be removed after its lifetime elapses");
 }
 
+// 验证暂停阶段不会推进游戏时间，恢复后才继续更新。
 void testPauseStopsTickProgress()
 {
     GameModel model {};
@@ -174,6 +178,7 @@ void testPauseStopsTickProgress()
     require(model.snapshot().hud.elapsedSeconds > 0.0F, "resumed model should advance elapsed time again");
 }
 
+// 验证阶段选择能从干净状态构造生存、协作 Boss 与最终 PvP 三个可玩阶段。
 void testStageSelectionBuildsEachPlayableStage()
 {
     GameModel model {};
@@ -197,6 +202,7 @@ void testStageSelectionBuildsEachPlayableStage()
     require(model.snapshot().enemies.empty(), "survival selection should start from a clean enemy list");
 }
 
+// 验证普通敌人按刷怪计时器出生，并写入场景快照。
 void testEnemySpawnsOverTime()
 {
     GameConfig config {};
@@ -210,6 +216,7 @@ void testEnemySpawnsOverTime()
     require(model.snapshot().hud.enemyCount == 1, "HUD should report spawned enemies");
 }
 
+// 验证开启随机出生后，敌人从竞技场边缘出现且连续位置不固定。
 void testEnemiesSpawnAtRandomArenaEdges()
 {
     GameConfig config {};
@@ -245,6 +252,7 @@ void testEnemiesSpawnAtRandomArenaEdges()
         "fixed enemy spawn seed should replay the same spawn sequence after restart");
 }
 
+// 验证玩家子弹命中敌人会造成伤害、击杀敌人并生成经验球。
 void testProjectileDefeatsEnemy()
 {
     GameConfig config {};
@@ -266,6 +274,7 @@ void testProjectileDefeatsEnemy()
     require(model.snapshot().hud.defeatedEnemyCount == 1, "HUD should count defeated enemies");
 }
 
+// 验证协作阶段 P1 阵亡只会停止 P1 行动，不会立即判定整局失败。
 void testP1DeathDoesNotDefeatGame()
 {
     GameConfig config {};
@@ -287,6 +296,7 @@ void testP1DeathDoesNotDefeatGame()
     require(model.phase() == shooter::GamePhase::playing, "P1 death should not end the game");
 }
 
+// 验证 P2 生命归零会进入失败阶段，作为整局失败条件。
 void testP2DeathDefeatsGame()
 {
     GameConfig config {};
@@ -309,6 +319,7 @@ void testP2DeathDefeatsGame()
     require(model.phase() == shooter::GamePhase::defeated, "P2 death must end the game");
 }
 
+// 验证两名玩家的输入和移动状态相互独立。
 void testPlayersMoveIndependently()
 {
     GameModel model {};
@@ -323,6 +334,7 @@ void testPlayersMoveIndependently()
     require(playerSnapshot(model.snapshot(), PlayerId::two).position.x > initialPlayerTwoX, "P2 should move from its own input");
 }
 
+// 验证两个玩家重叠时会被碰撞分离，不会保留在同一位置。
 void testPlayersDoNotRemainOverlapped()
 {
     GameConfig config {};
@@ -342,6 +354,7 @@ void testPlayersDoNotRemainOverlapped()
     require(actualDistance + 0.05F >= minimumDistance, "players should be pushed apart after overlapping");
 }
 
+// 验证玩家与敌人发生重叠后会被碰撞分离。
 void testPlayerAndEnemyDoNotRemainOverlapped()
 {
     GameConfig config {};
@@ -368,6 +381,7 @@ void testPlayerAndEnemyDoNotRemainOverlapped()
     require(actualDistance + 0.05F >= minimumDistance, "player and enemy should be pushed apart after overlapping");
 }
 
+// 验证障碍物阻挡玩家移动，且不会让玩家停留在墙体内部。
 void testPlayerMovementIsBlockedByObstacle()
 {
     GameConfig config {};
@@ -388,6 +402,7 @@ void testPlayerMovementIsBlockedByObstacle()
         "player movement should stop at the obstacle boundary instead of passing through");
 }
 
+// 验证最终 Boss 冲锋同样受障碍物阻挡，不能穿墙移动。
 void testFinalBossDashIsBlockedByObstacle()
 {
     GameConfig config = finalBattleTestConfig();
@@ -424,6 +439,7 @@ void testFinalBossDashIsBlockedByObstacle()
         "final boss dash should damage the obstacle it collides with");
 }
 
+// 验证投射物命中障碍物会消失并扣除障碍物耐久。
 void testProjectileHitsObstacleAndIsRemoved()
 {
     GameConfig config {};
@@ -446,6 +462,7 @@ void testProjectileHitsObstacleAndIsRemoved()
         "projectile collision should reduce obstacle health");
 }
 
+// 验证连续命中可摧毁障碍物，摧毁后其快照记录会被移除。
 void testProjectilesCanDestroyObstacle()
 {
     GameConfig config {};
@@ -474,6 +491,7 @@ void testProjectilesCanDestroyObstacle()
     require(destroyedObstacle == model.snapshot().obstacles.cend(), "destroyed obstacle should disappear from the snapshot");
 }
 
+// 验证生存阶段 P1 会自动锁定最近敌人并按支援射速开火。
 void testPlayerOneAutomaticallyTargetsEnemy()
 {
     GameConfig config {};
@@ -489,6 +507,7 @@ void testPlayerOneAutomaticallyTargetsEnemy()
     require(!model.snapshot().projectiles.empty(), "P1 should automatically fire at its target");
 }
 
+// 验证远程敌人优先选择距离最近的存活玩家作为射击目标。
 void testRangedEnemyTargetsNearestPlayer()
 {
     GameConfig config {};
@@ -512,6 +531,7 @@ void testRangedEnemyTargetsNearestPlayer()
     require(playerSnapshot(model.snapshot(), PlayerId::two).health < config.playerMaxHealth, "ranged fire should target the nearest player");
 }
 
+// 验证重开会清空战斗残留并恢复两名玩家的初始位置和属性。
 void testRestartRestoresBothPlayers()
 {
     GameModel model {};
@@ -527,6 +547,7 @@ void testRestartRestoresBothPlayers()
     require(snapshot.projectiles.empty(), "restart should remove active projectiles");
 }
 
+// 验证达到生存时长阈值后会停止普通刷怪并生成唯一协作 Boss。
 void testBossFightStartsAfterSurvivalTime()
 {
     GameConfig config {};
@@ -547,6 +568,7 @@ void testBossFightStartsAfterSurvivalTime()
     require(model.snapshot().enemies.front().health == config.bossHealth, "boss should use its configured health");
 }
 
+// 验证击败协作 Boss 后会自动清场并切换至最终 PvP 阶段。
 void testDefeatingBossStartsFinalBattle()
 {
     GameConfig config = finalBattleTestConfig();
@@ -563,6 +585,7 @@ void testDefeatingBossStartsFinalBattle()
     require(playerTwo.alive && playerTwo.health == playerTwo.maxHealth, "P2 should enter the final battle at full health");
 }
 
+// 验证最终 Boss 的扇形弹幕、冲锋和召唤技能均可触发并受冷却约束。
 void testFinalBossAbilitiesAndSummonedMinions()
 {
     GameConfig config = finalBattleTestConfig();
@@ -602,6 +625,7 @@ void testFinalBossAbilitiesAndSummonedMinions()
     require(model.snapshot().experienceOrbs.empty(), "defeated summoned minions should not drop experience");
 }
 
+// 验证 PvP 的两种结算：P2 击败 P1 Boss 获胜，P2 阵亡失败且失败优先。
 void testFinalBattleVictoryAndP2Defeat()
 {
     GameConfig victoryConfig = finalBattleTestConfig();
@@ -623,6 +647,7 @@ void testFinalBattleVictoryAndP2Defeat()
     require(defeatModel.phase() == shooter::GamePhase::defeated, "P2 death should take priority during the final battle");
 }
 
+// 验证协作 Boss 会按配置产生扇形弹幕并进入蓄力冲锋状态。
 void testBossSkillsCreateBurstAndCharge()
 {
     GameConfig config {};
@@ -659,6 +684,7 @@ void testBossSkillsCreateBurstAndCharge()
         "boss charge should move faster than its normal chase speed");
 }
 
+// 验证经验球仅由 P2 拾取并推动 P2 的等级与经验进度。
 void testExperienceOrbsOnlyIncreaseP2Experience()
 {
     GameConfig config = experienceTestConfig();
@@ -680,6 +706,7 @@ void testExperienceOrbsOnlyIncreaseP2Experience()
     require(playerSnapshot(model.snapshot(), PlayerId::two).experience == 1, "P2 should gain one experience per orb");
 }
 
+// 验证 P2 升级时只随机提升伤害、射速或移速中的一项，且不影响 P1。
 void testP2UpgradeChangesExactlyOneP2Attribute()
 {
     GameConfig config = experienceTestConfig();
@@ -703,6 +730,7 @@ void testP2UpgradeChangesExactlyOneP2Attribute()
     require(nearlyEqual(playerOne.moveSpeed, config.playerMoveSpeed), "P1 move speed should stay at its base value");
 }
 
+// 验证重开会重置 P2 成长数据，并在固定随机种子下复现相同升级结果。
 void testRestartResetsP2GrowthAndFixedUpgradeSequence()
 {
     GameConfig config = experienceTestConfig();

@@ -56,6 +56,7 @@ private slots:
     void signalNotificationsReachBoundViewModels();
 };
 
+// 验证 ViewModel 按玩家 ID 转发移动命令，并更新两个玩家的场景快照。
 void SessionViewModelTests::movesPlayersThroughPlayerIdCommands()
 {
     shooter::GameModel model {};
@@ -79,6 +80,7 @@ void SessionViewModelTests::movesPlayersThroughPlayerIdCommands()
     QVERIFY(sceneViewModel.scene()->players.at(1).position.x > playerTwoStartX);
 }
 
+// 验证暂停命令会停止帧推进，并将暂停状态同步给场景和 HUD。
 void SessionViewModelTests::pauseStopsTickProgress()
 {
     shooter::GameModel model {};
@@ -95,6 +97,7 @@ void SessionViewModelTests::pauseStopsTickProgress()
     QVERIFY(hudViewModel.paused());
 }
 
+// 验证重开命令会恢复初始快照并清理已生成的投射物。
 void SessionViewModelTests::restartResetsSceneState()
 {
     shooter::GameModel model {};
@@ -121,6 +124,7 @@ void SessionViewModelTests::restartResetsSceneState()
     QVERIFY(sceneViewModel.scene()->projectiles.empty());
 }
 
+// 验证阶段选择命令会更新场景快照，并让 HUD 显示对应阶段名称。
 void SessionViewModelTests::stageSelectionUpdatesSceneAndHud()
 {
     shooter::GameModel model {};
@@ -139,6 +143,7 @@ void SessionViewModelTests::stageSelectionUpdatesSceneAndHud()
     QVERIFY(hudViewModel.statusMessage()->startsWith("Final Battle |"));
 }
 
+// 验证 P2 的瞄准输入经 ViewModel 进入 Model 后会决定子弹飞行方向。
 void SessionViewModelTests::mouseAimControlsProjectileDirection()
 {
     shooter::GameModel model {};
@@ -157,6 +162,7 @@ void SessionViewModelTests::mouseAimControlsProjectileDirection()
     QVERIFY(sceneViewModel.scene()->projectiles.front().velocity.y < 0.0F);
 }
 
+// 验证 Model 刷怪后，SceneViewModel 会收到并暴露最新敌人快照。
 void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
 {
     shooter::GameConfig config {};
@@ -172,6 +178,7 @@ void SessionViewModelTests::enemySpawnUpdatesSceneSnapshot()
     QCOMPARE(sceneViewModel.scene()->hud.enemyCount, 1);
 }
 
+// 验证生存计时进入 Boss 阶段后，场景敌人与 HUD 文本会同步切换。
 void SessionViewModelTests::bossPhaseUpdatesSceneAndHud()
 {
     shooter::GameConfig config {};
@@ -192,6 +199,7 @@ void SessionViewModelTests::bossPhaseUpdatesSceneAndHud()
     QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Fight |"));
 }
 
+// 验证协作 Boss 的蓄力状态能从场景快照传递到 HUD 提示。
 void SessionViewModelTests::bossChargeStateReachesHud()
 {
     shooter::GameConfig config {};
@@ -211,6 +219,7 @@ void SessionViewModelTests::bossChargeStateReachesHud()
     QVERIFY(hudViewModel.statusMessage()->startsWith("Boss Charging |"));
 }
 
+// 验证最终 Boss 技能命令会生成弹幕，并同步刷新场景和冷却 HUD。
 void SessionViewModelTests::finalBossAbilityUpdatesSceneAndHud()
 {
     shooter::GameModel model(finalBattleViewModelTestConfig());
@@ -246,6 +255,7 @@ void SessionViewModelTests::finalBossAbilityUpdatesSceneAndHud()
     QVERIFY(hudViewModel.statusMessage()->contains("P1 Boss F:"));
 }
 
+// 验证 HUD 初始文本包含 P2 的等级、经验和最近升级状态。
 void SessionViewModelTests::hudExposesP2GrowthState()
 {
     shooter::GameModel model {};
@@ -256,6 +266,7 @@ void SessionViewModelTests::hudExposesP2GrowthState()
     QVERIFY(hudViewModel.statusMessage()->contains("Upgrade: None"));
 }
 
+// 验证 Model 状态变化会经绑定信号通知场景、HUD 与暂停属性消费者。
 void SessionViewModelTests::signalNotificationsReachBoundViewModels()
 {
     shooter::GameModel model {};
