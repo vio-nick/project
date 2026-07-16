@@ -1,5 +1,24 @@
 # 实现日志
 
+## 2026-07-16
+
+### 已完成
+
+- 新增 `survival_input_playthrough_tests`，通过 Qt Test 向真实 `MainWindow` 和 `GameWidget` 注入按键与鼠标事件。
+- 覆盖 `W/A/S/D`、方向键、`1/2/3`、`P`、`R`、`F/G/H` 以及鼠标左键瞄准/射击。
+- 使用固定的轻量测试配置模拟 PvP 收尾：P2 鼠标射击击败最终 Boss，并断言游戏进入 `victory`。
+
+### 验证
+
+- 已执行 `cmake --build build-qt6-mingw1310 --config Debug --target survival_input_playthrough_tests`，构建成功。
+- 修复了测试辅助函数将 `Qt::Key` 退化为 `int` 的问题。该转换错误调用 Qt Test 的 ASCII 按键重载，方向键会在 `qasciikey.cpp` 触发断言并以 `0xc0000602` 退出。
+- 已执行 `ctest --test-dir build-qt6-mingw1310 -C Debug -R survival_input_playthrough_tests --output-on-failure`，结果为 `1/1` 通过。
+- PvP 胜利回放使用 `420` 的正常投射物速度，避免现有最终 Boss 碰撞仅检查投射物帧末位置时出现跨越目标的测试假阴性。
+- 新增 `--visual` 回放参数：使用正常 Qt 窗口显示按键和鼠标输入，每一步保留短暂停顿，方便人工观察自动回放从移动、阶段切换、Boss 技能到胜利的过程。
+- `survival_input_playthrough_tests.exe` 现在无参数即启动与实际程序一致尺寸的可视化回放，可直接双击运行；CTest 显式传入 `--headless`，继续执行快速无窗口回归测试。
+- 已直接无参数运行 `survival_input_playthrough_tests.exe -v1`，可视化回放完成并以退出码 `0` 结束，验证双击执行路径可用。
+- 已执行 `survival_input_playthrough_tests.exe --visual -v1`，可视化回放完成且进程以退出码 `0` 结束。
+
 本文用于记录项目每天的推进、验证方式、风险和后续任务。每次较大的代码或文档变更后，都应补充一条简短记录，方便写 PR 描述和最终报告。
 
 > 语言约定：本日志的标题、说明、结论和后续记录一律使用中文；代码标识符、命令、路径和产品名称保留原文。新更新的日志插入到本文开头。

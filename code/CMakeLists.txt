@@ -115,4 +115,33 @@ set(viewmodel_sources
     endif()
 
     add_test(NAME survival_viewmodel_tests COMMAND survival_viewmodel_tests)
+
+    add_executable(
+        survival_input_playthrough_tests
+        tests/InputPlaythroughTests.cpp
+        view/ViewBindings.h
+        view/GameWidget.h
+        view/GameWidget.cpp
+        view/MainWindow.h
+        view/MainWindow.cpp
+        assets/assets.qrc
+    )
+
+    target_include_directories(survival_input_playthrough_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(
+        survival_input_playthrough_tests
+        PRIVATE
+            survival_viewmodel
+            Qt${QT_VERSION_MAJOR}::Test
+            Qt${QT_VERSION_MAJOR}::Widgets
+    )
+
+    if(MSVC)
+        target_compile_options(survival_input_playthrough_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(survival_input_playthrough_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_test(NAME survival_input_playthrough_tests COMMAND survival_input_playthrough_tests --headless)
+    set_tests_properties(survival_input_playthrough_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=minimal")
 add_test(NAME survival_view_demo_smoke COMMAND survival_view_demo --smoke)
