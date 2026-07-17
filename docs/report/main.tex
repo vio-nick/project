@@ -1,7 +1,7 @@
 % !TeX program = xelatex
 % 本模板依据 docs/final_submit_requirements.md 中
 % “### 1. 项目成果与总结（PDF 文件）”整理。
-% 正文目前只保留结构、占位符和填写要求，不包含实际报告内容。
+% 正文依据最终代码、README、架构规范与开发日志整理。
 
 \PassOptionsToPackage{quiet}{fontspec}
 \documentclass[12pt,a4paper,UTF8]{ctexart}
@@ -24,8 +24,7 @@
 \newcommand{\memberBId}{3240103871}
 \newcommand{\memberCName}{赵梦磊}
 \newcommand{\memberCId}{3240104215}
-% 最终提交日期确认后再填写。
-\newcommand{\reportDate}{（填写提交日期）}
+\newcommand{\reportDate}{2026 年 7 月 17 日}
 
 % -------------------- 版式设置 --------------------
 \ctexset{
@@ -48,30 +47,17 @@
 \rfoot{}
 \renewcommand{\arraystretch}{1.35}
 \setlength{\tabcolsep}{7pt}
+\lstset{
+  language=bash,
+  basicstyle=\ttfamily\small,
+  numbers=none,
+  frame=single,
+  xleftmargin=0.5em,
+  framexleftmargin=0.4em
+}
 
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
-
-% 用于尚未填写的文字段落。填写时直接删除该命令并写入正文。
-\newcommand{\contentplaceholder}[1]{%
-  \begin{quote}
-    \color{gray}\itshape #1
-  \end{quote}
-}
-
-% 用于截图版位。填写时用 \includegraphics 替换方框，并保留准确图注。
-\newcommand{\screenshotplaceholder}[2]{%
-  \begin{figure}[H]
-    \centering
-    \fbox{%
-      \begin{minipage}[c][5.8cm][c]{0.84\textwidth}
-        \centering
-        \color{gray}\large #1
-      \end{minipage}%
-    }
-    \caption{#2}
-  \end{figure}
-}
 
 \newcommand{\projectcover}{%
   \begin{titlepage}
@@ -124,80 +110,308 @@
 
 % ============================================================
 \section{项目概述}
-% 填写要求：简要说明项目目标、最终交付形态、核心玩法或功能，以及
-% 最终完成范围。这里只提供背景，详细成果应在“成果展示”中结合证据说明。
 
 \subsection{项目目标与定位}
-\contentplaceholder{待填写：项目目标、用户场景与课程项目定位。}
+
+本项目面向课程综合实践，目标是在两周开发周期内完成一个可构建、可游玩、可测试的
+C++ GUI 游戏。团队选择 Qt 6 Widgets 与 C++20，制作单竞技场、
+本地同屏双人的俯视角生存射击游戏。玩法受到《Vampire Survivors》的时间生存循环启发，
+但把重点放在双人协作与结局反转：P1 前期负责自动瞄准支援，P2 负责鼠标瞄准和经验成长；
+二人击败协作 Boss 后，P1 背刺并化身终局 Boss，由两名玩家进行非对称 PvP 收尾。
 
 \subsection{最终成果概览}
-\contentplaceholder{待填写：最终实现的核心功能、技术特点与交付结果概览。}
+
+最终程序实现了双人移动与不同瞄准方式、两类普通敌人、随时间加快的刷怪、投射物与接触
+伤害、可破坏障碍、经验球和 P2 随机升级。协作 Boss 具有远程攻击、扇形弹幕和冲锋；
+Boss 被击败后进入五句逐句推进的背刺对话，随后 P1 获得扇形弹幕、冲锋和召唤小兵三项
+终局技能。程序同时提供暂停、重开和三个演示阶段快捷键，方便课堂展示和快速回归。
+
+工程采用严格 MVVM 分层。Model层维护规则和领域状态，三个 ViewModel 分别负责会话、场景
+与 HUD，并暴露只读快照、命令和通知。View 负责 Qt 输入和绘制，App 则负责对象创建、
+绑定和生命周期。
+构建系统为 CMake，运行时图片通过 Qt 资源系统嵌入。最终 Debug、Release 均在 Windows 与
+WSL 环境留有成功记录，四项 CTest 覆盖 Model、ViewModel、真实键鼠回放和 GUI 烟测。
+
+\begin{table}[H]
+  \centering
+  \caption{最终交付能力概览}
+  \begin{tabularx}{\textwidth}{C{3.0cm}YY}
+    \toprule
+    \textbf{维度} & \textbf{实现结果} & \textbf{主要证据} \\
+    \midrule
+    完整玩法 & 生存、协作 Boss、五句剧情、终局 PvP 与胜负结算 & Model 状态机、输入回放、图 1--5 \\
+    工程架构 & Qt 6 Widgets + C++20 + MVVM，属性/命令/通知三类绑定 & 架构文档与分层源码 \\
+    自动验证 & 4 项 CTest，另有可视化全流程输入回放 & 测试源码与开发日志 \\
+    跨平台 & Windows MinGW 与 Linux/WSL 的 Debug、Release 构建记录 & README、需求文档、开发日志 \\
+    资源管理 & Qt qrc 嵌入，素材来源与许可逐项登记 & \texttt{assets.qrc}、\texttt{assets.json} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 % ============================================================
 \section{成果展示}
-% 明确要求：至少提供 3 张截图，且必须清晰呈现项目的实际运行效果。
-% 每张截图应配图注，并在相邻正文中说明画面对应的功能、状态和结果。
-% 不要用设计稿、占位图或旧版本画面替代最终程序的实际运行截图。
 
 \subsection{核心运行效果}
-\contentplaceholder{待填写：概括截图所覆盖的核心流程与演示环境。}
 
-\screenshotplaceholder{替换为实际运行截图 1}{实际运行效果一：填写场景与功能}
+图 1--5 选自团队在 Windows 实机运行最终版本时截取的原始画面，覆盖生存、协作 Boss、
+背刺对话、终局 Boss 技能和胜利结算。这组画面保留了正常游戏数值、
+敌人密度与连续游玩结果图在排版时统一裁去窗口标题栏和任务栏，
+游戏区域保持原始内容。
 
-\screenshotplaceholder{替换为实际运行截图 2}{实际运行效果二：填写场景与功能}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{game_survival_final.png}
+  \caption{Stage 1 生存阶段：双人作战、敌群、掉落物与可破坏掩体}
+\end{figure}
 
-\screenshotplaceholder{替换为实际运行截图 3}{实际运行效果三：填写场景与功能}
+图 1 展示已经进入战斗循环的 Stage 1。两名玩家位于场地中央，追踪敌人和远程敌人从不同
+方向接近，画面同时出现双方投射物、受击特效与经验球。右上 HUD 显示 P2 已升至 2 级并
+积累经验，说明击杀--掉落--拾取--升级链路正在运行；四角掩体的不同血量条也反映障碍会
+阻挡移动与弹道，并能被攻击逐步破坏。P1 自动瞄准支援，P2 则以鼠标控制输出方向。
 
-\subsection{辅助工具与协作证据（如适用）}
-% 可选要求：可补充版本控制、自动化测试、构建、集成或协作工具截图。
-% 只展示团队实际使用过的工具；未使用的工具不要为了凑内容而加入。
-% 如需截图，可复制下方命令并填写真实图注：
-% \screenshotplaceholder{替换为实际工具截图}{填写工具名称、用途与结果}
-\contentplaceholder{待填写或删除：实际使用的协作、开发、构建、测试或集成工具及其作用。}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{game_boss_final.png}
+  \caption{Stage 2 协作 Boss 阶段：高密度弹幕、召唤物与 Boss 总血条}
+\end{figure}
 
-% ============================================================
-\section{智能体使用说明（如适用）}
-% 若项目实际使用了智能体，本节必须详细填写，不能只写“使用 AI 辅助”。
-% 所有配置、工具、对话与效果描述都应基于真实使用记录。
+图 2 展示 Stage 2 的实际交战状态。Boss、召唤物、扇形弹幕和多种命中特效同时存在，底部
+总血条用于持续观察 Boss 剩余生命。此时左上 HUD 显示 P1 已阵亡，而 P2 仍以 5 级角色
+继续战斗，直观验证“P1 前期是支援者，P1 阵亡不立即判负”的非对称规则。P2 利用走位
+和成长结果独立处理剩余敌群，直到协作 Boss 被击败。
 
-\subsection{智能体配置细节}
-% 明确要求：说明所用智能体、运行入口、主要配置和关键约束。
-\contentplaceholder{待填写：智能体名称、使用方式、配置范围与安全边界。}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{game_dialog_final.png}
+  \caption{Stage 3 转场：Boss 击败后的 P1 背刺对话}
+\end{figure}
 
-\subsection{MCP Server 设置过程}
-% 明确要求：记录实际使用的 MCP Server、配置步骤、权限与用途。
-% 如果没有使用 MCP Server，应明确写“未使用”及原因，不要虚构配置。
-\contentplaceholder{待填写：MCP Server 配置、连接过程、用途；或说明未使用。}
+图 3 是 Stage 2 与终局 PvP 之间的剧情状态。协作 Boss 被击败后，战斗更新暂时冻结，
+角色保持原位置并在说话者附近显示单句气泡；截图中的 P1 台词“别回头，最后一轮。”完成
+背刺揭示。玩家使用 \texttt{Space} 或 \texttt{Enter} 逐句推进，第五句确认后执行 P1
+变身和清场；剧情阶段保持战斗冻结，使对话完整呈现。
 
-\subsection{规则文档与技能文档}
-% 明确要求：说明实际采用的规则文档、技能文档及其如何约束智能体行为。
-\contentplaceholder{待填写：文档路径、核心规则、技能用途与执行效果。}
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{game_final_fan.png}
+    \caption{\texttt{F}：扇形弹幕}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{game_final_dash.png}
+    \caption{\texttt{G}：冲锋}
+  \end{subfigure}
 
-\subsection{关键人机对话记录}
-% 明确要求：整理每轮人机对话的关键记录。建议按任务阶段归纳，保留
-% 任务目标、关键指令、智能体产出、人工判断和最终落地结果，而不是粘贴全部聊天。
+  \medskip
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{game_final_summon.png}
+    \caption{\texttt{H}：召唤小兵}
+  \end{subfigure}
+  \caption{Stage 3 终局战：P1 Boss 的三项主动技能}
+\end{figure}
+
+图 4 对照展示终局 P1 Boss 的完整技能组。\texttt{F} 发射多枚敌对投射物形成扇面封锁，
+\texttt{G} 沿最后移动或瞄准方向高速冲锋并留下能量特效，\texttt{H} 在身后召唤两名追踪
+小兵。左上技能面板实时显示三项冷却，右上 HUD 则保留 P2 的生命、等级和经验。该阶段把
+前期合作关系改为非对称对抗：P1 以 \texttt{WASD} 和技能键控制 Boss，P2 继续使用方向键、
+鼠标瞄准和左键射击。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{game_victory_final.png}
+  \caption{终局结算：P2 击败 P1 Boss 后进入胜利状态}
+\end{figure}
+
+图 5 展示完整流程的成功终点。P1 Boss 总血条已经清空，场景覆盖层明确显示
+\textit{Victory} 与“P2 defeated the final boss”，同时保留终局战结束瞬间的角色和弹道
+状态。此时 Model 停止继续结算战斗，按 \texttt{R} 可重置玩家、敌人、投射物、经验球与
+阶段状态并重新开始；若 P2 先阵亡，则进入对应的失败覆盖层。
+
+\subsection{辅助工具与协作证据}
+
+\subsubsection{分支策略的实际演变}
+
+团队实际使用 Git、GitHub 管理协作。项目早期按团队规则把 \texttt{dev}
+设为日常集成分支，再从中创建个人功能分支；\texttt{main} 承载阶段性稳定版本。7 月 11 日
+开始严格 MVVM 重构后，旧 \texttt{dev} 中的 View、ViewModel 和 Model 仍保留较多直接依赖，
+而新建的 \texttt{mvvm} 已经收缩为经过复核的最小架构基线，固定了 App 组合根、三个
+ViewModel 以及属性、命令、通知三类绑定。若继续把新代码合回旧 \texttt{dev}，会反复引入
+已经清理的耦合并扩大冲突，因此团队明确废弃 \texttt{dev}，改用 \texttt{mvvm} 承担后续
+日常集成；核心战斗、双人、经验、Boss、PvP、素材和测试均在该基线上逐步恢复。
+
+图 6 中 \texttt{dev} 停在架构调整入口附近，\texttt{mvvm} 则继续累积框架修正、通知统一和
+功能恢复提交；\texttt{refactor/mvvm-decoupled} 是用于独立验证绑定方案的短期分支。完成
+玩法收口后，团队把通过验证的 \texttt{mvvm} 合入 \texttt{main}，后续开发主线继续沿用
+\texttt{mvvm} 的严格分层基线。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{git_history.png}
+  \caption{Git 历史：开发主线由 dev 转向 mvvm 的架构收敛过程}
+\end{figure}
+
+\texttt{mid-term} 和 \texttt{final} 是从稳定节点切出的里程碑快照，作为一个固定的分支专门用来撰写报告内容。
+\texttt{mid-term} 固定中期代码和图片并承载中期报告内容；\texttt{final} 在最终玩法合入
+\texttt{main} 后创建，用于删除临时资源、统一环境说明、整理最终截图和生成 PDF。报告排版、
+图片调整和 PDF 生成集中在快照分支，\texttt{mvvm} 继续承担玩法迭代；报告引用的代码、测试
+结果和截图始终对应一个可复现的固定版本。
+
+图 7 截取从双人模式到最终玩法合入 \texttt{main} 的真实历史，可看到三位成员围绕经验与
+Boss、随机敌人、PvP、障碍物、像素素材、HUD、自动操作回放和剧情转场连续提交；旁侧的
+\texttt{mid-term} 分支集中承载报告提交，体现了开发迭代与报告固版的隔离。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{git_history_2.png}
+  \caption{Git 历史：mvvm 玩法集成、mid-term 固版与 main 收敛}
+\end{figure}
+
+图中的临时文档删除位于开发分支，后续集成和 final 整理恢复了最终所需文档。保留这些节点
+能够完整呈现分支演进，也为中间提交与最终目录状态提供必要上下文。
+
+\subsubsection{全流程自动模拟操作测试}
+
+图 7 中的提交 \texttt{b03afff} 专门引入 \texttt{survival\_input\_playthrough\_tests}。
+这是对真实游戏窗口进行自动操作的回放程序；Model/ViewModel 单元测试
+在下一小节单独说明。回放测试创建与正式程序相同的 \texttt{GameModel}、三个 ViewModel、
+\texttt{MainWindow} 和 \texttt{GameWidget}，建立同样的信号槽绑定，再使用 Qt Test 的
+\texttt{keyPress}、\texttt{keyClick} 和 \texttt{mousePress} 向窗口注入用户事件。
 
 \begin{table}[H]
   \centering
   \small
+  \caption{b03afff 引入的自动模拟操作场景}
+  \begin{tabularx}{\textwidth}{C{3.0cm}YY}
+    \toprule
+    \textbf{操作场景} & \textbf{真实输入序列} & \textbf{自动断言} \\
+    \midrule
+    双人移动 & P1 的 \texttt{W/A/S/D}；P2 的四个方向键 & 两名玩家沿对应方向移动，松键后位置与输入状态正确 \\
+    阶段与全局命令 & \texttt{2/1/3} 切换阶段，\texttt{P} 暂停/继续，\texttt{R} 重开，\texttt{F/G/H} 释放 Boss 技能 & Boss/生存/终局阶段正确，暂停与重开生效，弹幕、冲锋冷却和召唤数量符合配置 \\
+    鼠标 PvP 收尾 & 将鼠标坐标换算到 P1 Boss，按下左键并逐帧推进 & View 发出开火信号，P2 子弹击败 P1，阶段进入 \texttt{victory}，P2 保持存活 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+同一可执行文件提供两种模式：\texttt{--visual} 使用正常窗口和每步约 350 ms 停顿，成员可以
+直接观察自动移动、阶段切换、Boss 技能和胜利收尾；CTest 使用 \texttt{--headless} 和
+\texttt{QT\_QPA\_PLATFORM=minimal} 快速执行。后续加入五句背刺剧情后，同一回放链扩展了
+\texttt{Space/Enter} 逐句推进，并继续沿用 \texttt{b03afff} 建立的真实事件注入机制。
+
+\subsubsection{其他回归测试}
+
+除全流程自动操作回放外，项目另有三类常规回归：Model 测试直接验证移动、碰撞、伤害、
+生成、升级、Boss 技能和阶段切换；ViewModel 测试使用 \texttt{QSignalSpy} 检查快照与 Qt
+signal/slot 通知；GUI 烟测验证程序能够启动并干净退出。CMake/CTest 把这三类回归与自动
+操作回放注册为四个独立目标，图 8 对它们的执行结果作统一汇总。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{CTest_final.png}
+  \caption{WSL 最终 Debug CTest：模型、ViewModel、输入回放和 GUI 烟测全部通过}
+\end{figure}
+
+图 8 保留了实际测试命令、四个测试目标、各项目耗时以及汇总结论。最终结果为
+\texttt{100\% tests passed, 0 tests failed out of 4}；同一组测试也在 Release 配置和
+Windows 环境留下通过记录。测试结果与每次重要修复的命令均持续记录在开发日志中。
+
+% ============================================================
+\section{智能体使用说明}
+
+\subsection{智能体配置与内置工具}
+
+项目使用 OpenAI Codex 作为仓库工作区内的编程智能体，由成员以自然语言给出目标、约束和
+验收条件。Codex 使用自身提供的文件检索、内容读取、差异检查、补丁编辑和 shell 执行工具，
+再通过命令行调用 Git、CMake、Ninja、CTest、XeLaTeX 等项目工具；需要编码检查或批量机械
+处理时，也会运行项目脚本或 Python 脚本。例如开发日志记录的
+\texttt{utf8-chinese-doc-guard} Python 脚本用于检查中文文档编码。脚本承担可重复的机械
+工作；C++ 规则、界面行为和文档结论通过差异检查、编译、测试或人工审阅确认。
+
+仓库根目录的 \texttt{AGENTS.md} 是 Codex 的项目级配置，规定 Qt/CMake 技术栈、MVVM
+职责边界、目录范围、跨平台要求、素材许可、验证义务和文档同步方式；
+\texttt{team\_rule.md} 则约束分支、提交、PR 和评审。智能体产出的代码先经过成员差异检查、
+本地验证和 PR 评审，再进入 \texttt{main}、早期 \texttt{dev} 或后期 \texttt{mvvm}。
+项目工具链采用 Codex 内置工作区工具和本地命令行；项目未配置 MCP Server，也未连接数据库
+或外部业务系统。
+
+报告记录仓库中可复核的任务输入、文件差异、命令输出、提交记录和开发日志，团队据此判断
+智能体产出是否可保留。
+
+\subsection{规则文档、脚本与日志记录}
+
+除 \texttt{AGENTS.md} 和团队规则外，Codex 在实现前会读取 MVVM 架构规范，按属性、命令、
+通知三类绑定和依赖方向判断代码归属；README 与环境需求文档分别作为当前玩法和构建环境
+基线。实现与计划发生变化时，智能体同步更新源码和相关入口文档。
+
+持续维护 \texttt{docs/dev-log.md} 是智能体在本项目中的重要作用。每次有意义的修改后，
+Codex 按“已完成、验证、已知限制、下一步”记录实现事实、执行命令和失败原因；例如 MVVM
+通知方案调整、Windows DLL 冲突、Qt 按键重载错误、素材许可限制和跨平台测试结果都保留了
+可追溯记录。开发日志为跨成员交接、PR 描述、后续智能体会话和最终报告提供持久、统一的
+事实来源。日志仍由成员复核：智能体负责及时、结构化地记录，人工负责
+确认功能是否真的完成、验证是否足够，以及限制是否表述准确。
+
+\subsection{关键人机对话记录}
+
+表 2 依据 \texttt{docs/dev-log.md}、提交信息和最终代码，按产生可交付结果的关键任务轮次
+归纳为可追溯的任务级摘要。逐字聊天记录未作为源码资产提交，因此本节采用任务摘要形式。
+
+\begin{table}[H]
+  \centering
+  \scriptsize
   \caption{关键人机对话记录}
-  \begin{tabularx}{\textwidth}{C{1.2cm}C{2.2cm}YYY}
+  \begin{tabularx}{\textwidth}{C{0.7cm}C{1.6cm}YYY}
     \toprule
     \textbf{轮次} & \textbf{参与成员} & \textbf{任务与关键指令} & \textbf{智能体产出} & \textbf{人工复核与落地结果} \\
     \midrule
-    \multicolumn{5}{c}{\color{gray}\itshape 待按关键任务逐行填写} \\
+    1 & 全员 & 将原羽毛球方向调整为两周可完成的本地双人生存射击，先闭环再扩展 & 整理范围、里程碑、目录和风险 & 人工确认 Qt 6、单竞技场和本地同屏，并同步 README/需求 \\
+    2 & 吕鸣扬 & 冻结共享快照并建立可脱离窗口测试的 Model 最小闭环 & 生成类型、配置、GameModel 与模型测试骨架 & 检查移动、伤害、升级、Boss/PvP 后纳入主工程 \\
+    3 & 吴联闳 & 建立严格 MVVM，清除 View 对具体 ViewModel/Model 的直接依赖 & 拆分 Session/Scene/Hud ViewModel 和三类绑定 & 依据课件反复评审，最终统一为 Qt signal/slot 通知 \\
+    4 & 吕、吴 & 扩展双人、敌人、障碍、Boss 与背刺终局，并修复输入/碰撞问题 & 根据反馈修改规则、输入、HUD、特效并补回归测试 & 人工试玩决定密度、技能观感、HUD 布局和终局胜负体验 \\
+    5 & 赵梦磊 & 筛选可再分发像素素材并建立随程序分发的资源体系 & 按人工选材整理 qrc、assets.json、许可文本和接入代码 & 人工决定贴图、颜色行、尺寸与特效方向，复核来源和实机效果 \\
+    6 & 全员 & 建立可重复的全流程与跨平台验证，定位 DLL、按键重载等失败 & 增加输入回放、GUI 烟测和排错建议 & Windows/WSL Debug、Release 构建与 4/4 CTest 留痕 \\
+    7 & 赵梦磊 & 收敛最终交付文档、清理临时文件并形成成果报告 & 持续整理开发日志，更新 README、环境、报告和复现命令 & 对照最终代码、日志和提交要求人工复核，生成最终 PDF \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{团队成员与智能体的分工协作机制}
-% 明确要求：区分成员决策、实现、复核责任与智能体承担的辅助任务。
-\contentplaceholder{待填写：任务拆分、人工审核、验证流程与责任边界。}
+
+团队先冻结 \texttt{common/} 中的共享契约，再分成三条可并行主线：吕鸣扬主责 Model、
+规则状态机和模型测试；吴联闳主责 ViewModel、View、输入与玩法表现；赵梦磊主责 App/CMake
+集成、资源许可、跨平台环境和交付文档。接口变化通过文档和分支协商；早期功能分支合入
+\texttt{dev}，严格 MVVM 重构后改为合入 \texttt{mvvm}，稳定玩法再进入 \texttt{main}；
+\texttt{mid-term/final} 专用于冻结报告版本，日常功能继续在活动集成分支开发。
+
+智能体承担高频、可验证的辅助工作：检索关联文件、生成候选实现、执行命令行和 Python
+脚本、补测试、分析错误、整理素材清单、同步文档，并把每轮结果写入开发日志。成员负责提出
+目标与约束、判断候选是否符合玩法和课程标准、人工试玩 GUI、复核素材授权和决定合并。
+典型闭环为“成员给出任务与验收标准--Codex 检索并修改--本地构建/测试--成员检查差异和
+画面--Codex 记录完成项、验证与限制--PR 评审”。
+
+贴图、美术、UI 和特效尤其强调人工优先。Codex 可以检索素材元数据、接入 qrc、裁剪图集、
+计算旋转和缩放，并按反馈快速修改代码；成员通过实机试玩、截图对比和逐帧观察判断实际
+战斗中的辨识度、节奏和审美。项目中 HUD 从世界坐标移到两侧、Boss 总血条位置与填充比例、普通
+敌人血条简化、召唤圆圈移除、对话气泡位置，以及冲刺特效的锚点和反向旋转等 fix，主要都
+来自成员的实机审核。人工先指出画面问题并确认修改结果，智能体再负责实现、构建和回归；
+最终视觉方案由成员定稿。
 
 \subsection{实际应用效果与当前问题}
-% 明确要求：同时写实际收益和现存问题，包括错误、返工、局限或风险，
-% 并说明团队采取了什么复核或纠正措施。
-\contentplaceholder{待填写：效率与质量收益、典型问题、限制及改进措施。}
+
+智能体显著提高了跨文件修改、回归补齐和记录整理的速度。例如 MVVM 通知机制调整时，需要
+同步 View、多个 ViewModel、App 绑定、测试、架构说明和开发日志；输入回放则同时覆盖真实
+Qt 事件、模型阶段和胜负结果。持续日志记录跨会话保留失败尝试、修复依据、已验证平台和
+已知限制，也使最终报告能够直接依据实现证据撰写。
+
+问题同样明显。第一，智能体容易沿用旧计划或旧接口，项目曾经历 PropertyTrigger 与 Qt
+signal/slot 两种方案的反复调整；团队通过课件复核和严格验收清单收敛。第二，自动生成的
+测试也可能犯 API 重载错误，例如方向键被退化为 \texttt{int} 后误入 Qt ASCII 按键重载，
+最终通过崩溃日志和最小回归定位修正。第三，素材授权、HUD 遮挡、贴图朝向、特效跟随和
+画面密度由成员实机审核，部分 itch.io 页面条款也需在发布前人工回查。第四，Windows 的
+MSYS/Anaconda DLL 抢占问题在真实运行环境中暴露。由此形成的改进是：关键行为由测试覆盖，
+GUI 经过实际启动，日志记录可追溯事实，许可和最终视觉体验由成员确认。
 
 % ============================================================
 \section{学习回顾与团队总结}
@@ -205,13 +419,60 @@
 % 应结合项目中的真实决策、问题和证据，避免只列课程名词。
 
 \subsection{知识掌握：理论理解与概念应用}
-\contentplaceholder{待填写：掌握的理论、概念如何用于项目，以及认识上的变化。}
+
+项目依据严格 MVVM 将系统划分为 Model、ViewModel、View 和 App 四个协作层，并以
+\texttt{common/} 保存跨层稳定契约。团队以每层职责、依赖方向和交互入口作为分层判断标准，
+并依据显示需求决定数据采用只读转发或 ViewModel 转换。
+
+\textbf{Model} 是规则与真实状态的唯一来源。\texttt{GameModel} 负责帧推进、移动限制、
+碰撞、伤害、冷却、敌人生成和阶段切换；\texttt{GamePhase} 则明确表示生存、协作 Boss、
+对话、终局、暂停、失败和胜利。Model 使用普通 C++ 数据维护 \texttt{GameSnapshot}，与
+Qt 窗口和绘制类保持独立，因而核心规则可脱离 GUI 独立测试。
+
+\textbf{ViewModel} 负责协调 Model，并把状态整理为 View 可消费的属性和逻辑命令。
+\texttt{GameSessionViewModel} 接收 Model 通知、暴露只读场景快照，并提供输入、暂停、重开
+和帧推进等命令；\texttt{GameSceneViewModel} 转发场景及竞技场尺寸；
+\texttt{GameHudViewModel} 将领域数值转换为状态文本和暂停信息。ViewModel 可以直接调用
+Model，其职责集中于模型协调、显示投影、逻辑命令和刷新通知。
+
+\textbf{View} 由 \texttt{MainWindow} 和 \texttt{GameWidget} 承担，负责 Qt 控件、布局、
+坐标换算、画面绘制和局部键鼠状态。它把原始事件整理为 \texttt{PlayerInput} 等命令参数，
+通过 App 注入的只读属性获取状态，并通过绑定信号表达用户命令；伤害、碰撞和阶段规则统一
+由 Model 执行。
+
+\textbf{App} 是组合根。\texttt{GameApp} 创建 Model、各 ViewModel、View 和
+\texttt{GameLoop}，建立绑定并保证对象借用与析构顺序；\texttt{GameLoop} 负责按帧调度，
+游戏规则集中在 Model。\texttt{common/} 保存 \texttt{Vec2}、\texttt{PlayerId}、
+\texttt{GamePhase}、\texttt{PlayerInput} 和只读快照等跨层轻量契约。
+
+四层通过三类绑定形成闭环：属性绑定回答 View“读取什么”，本项目以稳定的只读属性指针
+提供快照；命令绑定回答 View“如何表达意图”，由 Qt signal/slot 把输入参数送到
+ViewModel；通知绑定回答“何时刷新”，状态变化必须沿
+\texttt{Model -> ViewModel -> View} 两段通知链传播。\texttt{GameSnapshot} 若已经满足
+绘制需要便可只读转发，HUD 文本等显示转换才放入 ViewModel。通过这一实践，团队理解了
+MVVM 的核心是单一状态来源、明确依赖和可验证边界。
 
 \subsection{技能提升：技术能力与实践水平}
-\contentplaceholder{待填写：工程、编码、调试、测试、工具链或文档能力的提升。}
+
+技术上，团队完整经历了 CMake 多配置构建、Qt AUTORCC/AUTOMOC、signal/slot、QPainter
+绘制、键鼠事件、资源嵌入和 Windows/WSL 工具链适配。规则实现涉及向量归一化、线段碰撞、
+实体分离、冷却计时、随机生成和阶段转换；表现层涉及图集裁剪、方向翻转、HUD 缩放与短时
+特效事件。
+
+测试能力的提升尤其明显。项目从单一模型烟测扩展到四层验证：纯规则断言、ViewModel
+信号监视、真实 Qt 输入回放和 GUI 启动烟测。固定随机种子和轻量配置让复杂流程可重复，
+可视化回放进一步提供完整画面观察。对 DLL 入口点、Qt 重载和跨平台路径
+问题的排查，也让团队理解了构建、链接、运行环境和业务逻辑是不同的故障层次。
 
 \subsection{团队协作：沟通、协调与合作经验}
-\contentplaceholder{待填写：分工、接口协商、版本控制、评审与联调经验。}
+
+最有效的协作经验是“先冻结最小共享契约，再并行推进”。Model、ViewModel/View 和工程
+资源三条主线共享必要的快照与命令，并据此并行推进。联调按移动、碰撞、升级、Boss、终局
+等小节点进行，降低一次合并大量功能的风险。
+
+Git 分支和开发日志承担了异步沟通作用。提交按功能聚焦，重要改动记录“完成内容、验证、
+限制和下一步”，使另一位成员能够理解上下文。团队也认识到，分支数量和快速迭代会增加
+冲突成本；越接近验收，越应停止修改共享接口，把精力转向回归、文档和画面收口。
 
 % ============================================================
 \section{个人总结}
@@ -222,35 +483,145 @@
 \subsection{成员 A：\memberAName}
 
 \subsubsection{承担的角色与工作}
-\contentplaceholder{由成员 A 独立填写。}
+
+我主要承担 Model 与规则主线，负责冻结基础类型和只读快照，建立 \texttt{GameModel} 的
+时间推进、移动边界、生成、碰撞、伤害、经验升级和阶段状态机。后续围绕非对称双人方案
+完善 P1 自动支援、P2 成长、协作 Boss、五句背刺剧情以及终局 Boss 三项技能，并补充模型
+和输入流程测试。我也参与玩法范围与操作方式的确定，确保规则能在课程周期内形成闭环。
 
 \subsubsection{主要挑战及应对策略}
-\contentplaceholder{由成员 A 独立填写。}
+
+我在最初联调规则与界面时，遇到的第一个问题是子弹看似命中却没有造成伤害。排查后，我把
+GUI 从原有模拟逻辑切换到真实 \texttt{GameModel}，同时补齐敌人最大生命快照、血条和接触
+伤害的 ViewModel 回归。随后我又遇到移动过程中按键偶发失灵：旧实现把输入压缩为最终横纵轴
+数值，按住相反方向再松开其中一键会把整条轴清零。我改为分别保存每个方向键的按下状态，
+再汇总 \texttt{PlayerInput}，并用“松开一个方向后另一个方向仍生效”的测试固定该行为。
+
+第二个挑战是严格 MVVM 重构期间仍要保持游戏可恢复。早期实现存在 View 直接依赖具体
+ViewModel、App 组合根缺失和输入状态跨层等问题；我与成员先主动收缩为 P2 移动射击的
+最小基线，再逐步接回双人、敌人、升级和 Boss。通知方案也经历了属性回调、
+\texttt{PropertyTrigger} 到具名 Qt signal/slot 的多次校正。我依据课件重新划定属性、命令、
+通知和生命周期边界，并让模型测试、\texttt{QSignalSpy} 与 GUI 烟测共同守住每轮重构。
+
+编写自动输入测试时，我也犯过类型错误：辅助函数把 \texttt{Qt::Key} 退化成
+\texttt{int}，方向键误入 Qt Test 的 ASCII 重载并触发断言退出。我保留枚举类型、缩小复现
+场景，再同时运行无窗口回归和可视化回放。规则扩展后，我还把随机种子、阶段时间和伤害
+开关集中到 \texttt{GameConfig}，让碰撞、掉落、剧情和胜负能在小场景中稳定复现。
 
 \subsubsection{成长与深度反思}
-\contentplaceholder{由成员 A 独立填写。}
+
+这些返工让我从“功能能运行”转向关注状态边界、类型语义和回归成本。子弹、输入和阶段
+切换看似是局部问题，实际都跨越 Model 状态、ViewModel 投影与 View 反馈；单独验证最终画面
+容易漏掉中间状态。以后我会先写出规则不变量和阶段转换表，再分别用 Model 断言、
+ViewModel 通知检查和真实输入回放验证，使问题能够在对应层及时定位。
+
+在 MVVM 重构中，我认识到架构需要依据课程规范和实际代码持续校准。过度抽象会制造无意义
+复制，边界过松又会让 View 重新掌握规则。更稳妥的方法是先依据课件冻结最小共享契约，用
+最小闭环验证依赖方向，
+再小步恢复玩法，并在开发日志中记录被取代的方案和原因。我也认识到自动测试代码同样需要
+类型审查和失败验证；测试价值取决于执行路径和断言质量。在两周周期内，一个清晰、可验证
+且能持续回归的核心循环，比堆叠超出课程周期的功能更有价值。
 
 \subsection{成员 B：\memberBName}
 
 \subsubsection{承担的角色与工作}
-\contentplaceholder{由成员 B 独立填写。}
+
+我主要承担 ViewModel、View 与实际玩法表现，负责 Qt 窗口、输入映射、画面缩放、HUD、
+阶段提示和特效接入，并参与双人、随机敌人、地形障碍、协作 Boss 与 PvP 的联调。架构
+收敛阶段，我参与把 View 与具体 Model/ViewModel 解耦，使用只读属性、命令和 Qt 信号槽
+建立绑定；后期重点调整 Boss 表现、两侧 HUD、总血条和冲刺特效，使复杂阶段仍可读。
 
 \subsubsection{主要挑战及应对策略}
-\contentplaceholder{由成员 B 独立填写。}
+
+严格 MVVM 基线建立后，最大的挑战是在分层边界内恢复旧玩法。我依次接回核心
+战斗、双人、经验和 Boss 技能，每一步都会同时影响规则状态、只读快照、HUD 和输入。我在
+联调中坚持让生成、伤害、碰撞和结算留在 Model，ViewModel 负责投影与转发，View 依据快照
+绘制，使恢复后的功能继续遵循新架构。
+
+复杂玩法组合后，我发现 Boss 会在墙角来回抖动或长时间贴墙。地形、视线、搜索点与冲锋
+碰撞互相影响，局部修复还容易引出新的卡角路径。我采用方向采样、稳定的左右绕行偏好和
+短时搜索目标，并为绕障、隔墙不开火和冲锋受阻增加模型回归。遇到玩家、敌人和终局 Boss
+在同一位置重叠时，我又把实体分离规则放回 Model，解决画面上重叠但伤害仍持续结算的问题。
+
+平衡和表现同样需要人工校准。随机出生上线后，我先降低了刷怪频率，但实机试玩发现压迫感
+不足，于是恢复前期密度。这让我意识到节奏是否合适仍需实机试玩判断。我将随机种子与默认
+平衡值分离，让测试固定复现、实机玩法保留变化；界面以 $960\times540$ 为设计基准，通过
+不同窗口、不同阶段和高密度战斗检查 HUD、Boss 血条与特效遮挡，最终取舍以成员试玩和
+截图审核为准。
 
 \subsubsection{成长与深度反思}
-\contentplaceholder{由成员 B 独立填写。}
+
+这些问题让我认识到，游戏行为来自多个功能的组合。Boss 移动、掩体、视线、冲锋
+和实体分离分别正确，组合后仍可能形成抖动、卡角或无风险打法；数值调整也可能让测试继续
+通过，却使实际节奏变差。因此自动测试应固定规则边界和不变量，随机性与难度则应使用独立
+测试配置，最终手感通过多人试玩、截图和可视化回放判断。
+
+我也更深入理解了界面层同时承担显示投影、通知粒度、坐标系统和短时事件，这些内容都需要
+明确来源。严格 MVVM 初期增加了连接和接口工作，但后来替换素材、移动 HUD
+或调整规则时，修改可以集中在对应职责层。以后我会更早建立高密度场景、多尺寸窗口和三阶段
+回放清单，并把特效设计为明确事件，以连续状态表达持久属性；对于 Boss 导航，我会在局部
+规则开始反复叠加时及时评估 waypoint 等更系统的方案。
 
 \subsection{成员 C：\memberCName}
 
 \subsubsection{承担的角色与工作}
-\contentplaceholder{由成员 C 独立填写。}
+
+我主要承担工程集成、跨平台环境、素材与文档收口。工作包括 CMake/目录规范、App 装配和
+生命周期约束、Windows/WSL 构建记录、像素素材筛选、Qt qrc 接入、\texttt{assets.json}
+及许可文本维护。我持续更新 README、需求、开发日志和 MVVM 规范，最终清理课件、原始
+素材包与临时目录，并依据提交要求整理成果报告和可复现命令。
 
 \subsubsection{主要挑战及应对策略}
-\contentplaceholder{由成员 C 独立填写。}
+
+我首先遇到的是“已经编译成功，程序却无法进入测试”的问题。Windows 的 \texttt{Debug}、
+\texttt{Release} 目标都能完成构建，但 \texttt{Release CTest} 和程序启动会直接以
+\texttt{0xc0000139} 退出，连测试
+用例输出都没有出现。我逐项核对实际加载的动态库和 PATH 顺序，确认 MSYS/Anaconda 的同名
+MinGW DLL 抢在 Qt 官方工具链之前加载。我把 Qt 6.8.3 和匹配的 MinGW 目录放到 PATH 前端，
+再重新执行两种配置的构建、4 项 CTest 和 GUI 烟测，确认问题消失。WSL 侧则使用 Qt 6.4.2
+分别验证 Debug、Release，并把无窗口测试与通过 WSLg 打开的人工运行分开记录。
+
+素材工作的第一道难点是先完成知识产权审核，再评价图片的画面适配。我为候选素材逐项核对
+作者、来源页面、许可类型、署名和再分发条件，并把许可文本与使用状态写入
+\texttt{assets.json} 和许可证目录。正式资源采用来源和再分发权利清晰的运行时文件，并在
+许可复核后加入 qrc。这个过程中我还清理了被误跟踪的 979 个 \texttt{tmp/} 候选文件和完整
+素材包，最终仓库保留游戏实际使用的文件。
+
+第二道难点是素材进入实际画面后的适配。原界面大量使用 \texttt{QPainter} 几何图形，换成
+\texttt{QPixmap} 需要同时扩展绘制逻辑：图集需要增加单元格裁剪和动画选择，角色需要方向
+翻转，特效需要单独保存触发位置、方向和持续时间，HUD 还要重新计算缩放和绘制条件。我在
+实机画面中先后发现 Boss 冲刺特效方向相反且跟随实体移动、不同窗口下 UI 比例失衡、血条
+填充与血槽边框错位，以及 Stage 3 同时绘制 P1 生命条和 Boss 总血条且填充不完整。针对这些
+问题，我在 View 层把冲刺改成独立事件并校准锚点和旋转，以 $960\times540$ 为基准统一
+缩放，按槽框内部轨道计算填充，并为 Stage 3 单独调整血条显示条件。每轮修改都在普通窗口、
+全屏和三个阶段中运行，再由成员根据截图和实际观感确认。
+
+文档收口时，我面对的是功能更新与报告修改之间的直接冲突。玩法、操作、测试数量或界面
+继续变化后，正文和截图会立即过期；而 TeX、图片和 PDF 的大量修改如果留在活动集成分支，
+又会给代码合并制造无关冲突。我的处理方式是在中期和最终节点先选定一个已经构建、测试并
+人工运行通过的提交，再从该提交迁出静态的 \texttt{mid-term} 或 \texttt{final} 分支。这些
+分支专门修改报告、截图和交付说明；后续玩法继续在 \texttt{mvvm} 等
+活动分支迭代，从而让报告始终对应一个固定、可复现的版本。
 
 \subsubsection{成长与深度反思}
-\contentplaceholder{由成员 C 独立填写。}
+
+这次工作让我重新理解了素材管理的完成标准。首先要保证来源和许可证可靠，尊重作者署名、
+使用范围和再分发条件；在此基础上，还要保证素材真正适合当前游戏。qrc 和
+\texttt{QPixmap} 完成资源的技术加载，许可证审查保障合规使用，实机审核负责确认最终画面。
+以后我会继续采用“本地候选--许可复核--正式资源--qrc 接入--清单校验”的
+单向流程，把合法性检查放在正式接入之前。
+
+我也认识到 View 层的素材替换本身是一项实现工作。原有 \texttt{QPainter} 图形包含坐标、
+比例、状态和时序语义，贴图需要重新实现这些逻辑。冲刺方向、特效锚点、UI 缩放、血条轨道
+和阶段显示条件都需结合具体素材重新设计。代码检查负责确认分层和计算过程，成员通过
+实际运行、截图对比和逐帧观察判断角色朝向、特效跟随、HUD 遮挡和血槽完整性，并据此确定
+最终视觉结果。
+
+跨平台故障和报告收口也让我认识到，可复现对象应当对应一个明确版本。构建成功后仍要验证
+实际运行库和 GUI；撰写报告前则要先冻结代码基线。以后我会在每个
+里程碑选择已通过构建、测试和人工运行的提交，从它迁出专用于报告的静态分支，并在报告中
+记录对应版本。这样功能开发和成果整理各自保持稳定，减少无关合并冲突，并保持报告内容与
+对应版本一致。
 
 % ============================================================
 \section{课程改进建议}
@@ -258,13 +629,26 @@
 % 可以从课程内容、组织形式和教学方法展开；避免只写笼统评价。
 
 \subsection{课程内容建议}
-\contentplaceholder{待填写：建议调整、补充或深化的课程内容及理由。}
+
+建议在 MVVM 概念之后增加一个“从耦合实现到严格绑定”的完整 Qt 示例，明确属性、命令、
+通知、组合根和生命周期分别解决什么问题，并展示直接持有 ViewModel 指针与绑定接口的
+差异。还可增加 CMake 多配置、Qt 部署、动态库搜索顺序和素材开源许可的短单元；这些内容
+在真实跨平台交付中很常见，却容易被单平台示例掩盖。
 
 \subsection{课程组织形式建议}
-\contentplaceholder{待填写：对进度、项目安排、团队协作或验收方式的建议。}
+
+建议在项目开始时设置三次轻量检查点：第一周初验收范围与共享契约，第一周末验收最小可
+运行闭环，提交前验收跨平台复现与材料清单。每次采用短演示、测试结果和风险列表，控制文档
+篇幅。这样能更早发现团队把范围定得过大、接口串行依赖或跨机器环境配置不一致。
+最终评分也可把“完整闭环、可重复测试、真实协作记录”与功能数量分开评价。
 
 \subsection{教学方法建议}
-\contentplaceholder{待填写：对示例、讲解、反馈、实践或工具支持方式的建议。}
+
+建议采用一次现场代码评审和一次故障排查工作坊。评审可让学生依据依赖图判断某段代码应
+属于 Model、ViewModel 还是 View；排错则提供故意混入错误 Qt DLL、失效资源路径或不稳定
+测试的工程，让学生从日志逐层定位。对于智能体辅助，建议要求学生同时提交“有效产出、
+失败案例、人工复核方法”三项证据，引导大家从产出速度、结果质量和验证过程三个方面评价
+智能体辅助效果。
 
 % ============================================================
 \clearpage
@@ -275,27 +659,76 @@
 % 某位成员机器上不可复用的绝对路径。
 
 \subsection{环境准备}
-% 后续填写：依赖版本、环境变量加载、Qt 工具链准备和工作目录说明。
-\contentplaceholder{待填写：运行后续命令前所需的环境与依赖准备。}
+
+最低要求为 CMake 3.20、支持 C++20 的编译器、Qt 6 Core/Widgets/Test 与 Ninja
+Multi-Config。命令从仓库根目录执行。Linux/WSL 先加载项目提供的工具环境：
+
+\begin{lstlisting}
+. scripts/vcpkg-vars.sh
+\end{lstlisting}
+
+Windows 已验证组合为 Qt 6.8.3 与 Qt 官方 MinGW 13.1；可将安装根目录保存为环境变量，
+共享 CMake 文件保持通用，个人安装路径通过本地环境变量提供。
 
 \subsection{配置与编译指令}
-% 后续填写：CMake 配置，以及 Debug/Release 编译命令。建议使用 lstlisting
-% 环境保留命令格式，并在命令后说明预期产物。
-\contentplaceholder{待填写：配置、Debug 编译和 Release 编译指令。}
+
+Linux/WSL 推荐在仓库外使用统一构建目录：
+
+\begin{lstlisting}
+cmake -S . -B ../CppFactoryDesign-build -G "Ninja Multi-Config"
+cmake --build ../CppFactoryDesign-build --config Debug
+cmake --build ../CppFactoryDesign-build --config Release
+\end{lstlisting}
+
+Windows PowerShell 示例：
+
+\begin{lstlisting}[language={}]
+$env:QT_ROOT = 'C:\Qt\6.8.3\mingw_64'
+$env:MINGW_ROOT = 'C:\Qt\Tools\mingw1310_64'
+cmake -S . -B build-qt6-mingw1310 -G "Ninja Multi-Config" `
+  "-DCMAKE_PREFIX_PATH=$env:QT_ROOT" `
+  "-DCMAKE_CXX_COMPILER=$env:MINGW_ROOT\bin\g++.exe"
+cmake --build build-qt6-mingw1310 --config Debug
+cmake --build build-qt6-mingw1310 --config Release
+\end{lstlisting}
 
 \subsection{测试指令}
-% 后续填写：CTest、单项回归测试、GUI 烟测或其他实际执行过的验证命令，
-% 同时说明通过标准和已验证平台。
-\contentplaceholder{待填写：自动化测试、回归测试和烟测指令。}
+
+两种配置均应执行四项 CTest，并以 100\% 通过、0 failed 为标准：
+
+\begin{lstlisting}
+ctest --test-dir ../CppFactoryDesign-build -C Debug --output-on-failure
+ctest --test-dir ../CppFactoryDesign-build -C Release --output-on-failure
+\end{lstlisting}
+
+也可单独运行 GUI 烟测和可视化输入回放：
+
+\begin{lstlisting}
+../CppFactoryDesign-build/code/Debug/survival_view_demo --smoke
+../CppFactoryDesign-build/code/Debug/survival_input_playthrough_tests --visual -v1
+\end{lstlisting}
+
+最终记录中，Windows Qt 6.8.3/MinGW 13.1 与 WSL Ubuntu 24.04/Qt 6.4.2 的 Debug、
+Release 均构建成功，CTest 均为 4/4 通过；可视化回放为 5 passed、0 failed。其他 Linux
+发行版及 macOS 尚未验证。
 
 \subsection{运行指令}
-% 后续填写：各平台启动游戏的命令、必要 PATH 或图形会话要求，以及可选
-% 演示参数。不要把演示快捷键误写成构建要求。
-\contentplaceholder{待填写：Windows 与 Linux/WSL 的程序运行指令。}
 
-\subsection{补充说明（如适用）}
-% 可选填写：平台差异、常见故障排查、打包命令或其他复现注意事项。
-\contentplaceholder{待填写或删除：平台差异、故障排查或其他指令。}
+Linux/WSL 需要可用的 X11/Wayland/WSLg 图形会话：
+
+\begin{lstlisting}
+../CppFactoryDesign-build/code/Debug/survival_view_demo
+# Release build
+../CppFactoryDesign-build/code/Release/survival_view_demo
+\end{lstlisting}
+
+Windows 运行前让匹配的 Qt 与 MinGW DLL 位于 PATH 前端：
+
+\begin{lstlisting}[language={}]
+$env:Path="$env:QT_ROOT\bin;$env:MINGW_ROOT\bin;$env:Path"
+.\build-qt6-mingw1310\code\Debug\survival_view_demo.exe
+.\build-qt6-mingw1310\code\Release\survival_view_demo.exe
+\end{lstlisting}
 
 % ============================================================
 % 提交前自检：
@@ -305,7 +738,5 @@
 % 4. 如使用智能体，六项要求均有真实、可核查的说明。
 % 5. 三位成员分别完成个人总结的三个必填维度。
 % 6. 课程建议具体且来自真实体验。
-
-% 当前模板未引用外部文献。添加真实参考文献后，可启用：\reference
 
 \end{document}
