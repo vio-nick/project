@@ -1,0 +1,41 @@
+\contentsline {section}{\numberline {1}项目概述}{1}{section.1}%
+\contentsline {subsection}{\numberline {1.1}项目目标与定位}{1}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}最终成果概览}{1}{subsection.1.2}%
+\contentsline {section}{\numberline {2}成果展示}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}核心运行效果}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}辅助工具与协作证据}{6}{subsection.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.1}分支策略的实际演变}{6}{subsubsection.2.2.1}%
+\contentsline {subsubsection}{\numberline {2.2.2}全流程自动模拟操作测试}{8}{subsubsection.2.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.3}其他回归测试}{9}{subsubsection.2.2.3}%
+\contentsline {section}{\numberline {3}智能体使用说明}{10}{section.3}%
+\contentsline {subsection}{\numberline {3.1}智能体配置与内置工具}{10}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}规则文档、脚本与日志记录}{10}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}关键人机对话记录}{11}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}团队成员与智能体的分工协作机制}{11}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}实际应用效果与当前问题}{12}{subsection.3.5}%
+\contentsline {section}{\numberline {4}学习回顾与团队总结}{12}{section.4}%
+\contentsline {subsection}{\numberline {4.1}知识掌握：理论理解与概念应用}{12}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}技能提升：技术能力与实践水平}{13}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}团队协作：沟通、协调与合作经验}{14}{subsection.4.3}%
+\contentsline {section}{\numberline {5}个人总结}{14}{section.5}%
+\contentsline {subsection}{\numberline {5.1}成员 A：吕鸣扬}{14}{subsection.5.1}%
+\contentsline {subsubsection}{\numberline {5.1.1}承担的角色与工作}{14}{subsubsection.5.1.1}%
+\contentsline {subsubsection}{\numberline {5.1.2}主要挑战及应对策略}{14}{subsubsection.5.1.2}%
+\contentsline {subsubsection}{\numberline {5.1.3}成长与深度反思}{15}{subsubsection.5.1.3}%
+\contentsline {subsection}{\numberline {5.2}成员 B：吴联闳}{15}{subsection.5.2}%
+\contentsline {subsubsection}{\numberline {5.2.1}承担的角色与工作}{15}{subsubsection.5.2.1}%
+\contentsline {subsubsection}{\numberline {5.2.2}主要挑战及应对策略}{15}{subsubsection.5.2.2}%
+\contentsline {subsubsection}{\numberline {5.2.3}成长与深度反思}{16}{subsubsection.5.2.3}%
+\contentsline {subsection}{\numberline {5.3}成员 C：赵梦磊}{16}{subsection.5.3}%
+\contentsline {subsubsection}{\numberline {5.3.1}承担的角色与工作}{16}{subsubsection.5.3.1}%
+\contentsline {subsubsection}{\numberline {5.3.2}主要挑战及应对策略}{16}{subsubsection.5.3.2}%
+\contentsline {subsubsection}{\numberline {5.3.3}成长与深度反思}{17}{subsubsection.5.3.3}%
+\contentsline {section}{\numberline {6}课程改进建议}{17}{section.6}%
+\contentsline {subsection}{\numberline {6.1}课程内容建议}{17}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}课程组织形式建议}{18}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}验收过程建议}{18}{subsection.6.3}%
+\contentsline {section}{\numberline {A}构建、测试与运行指令}{19}{appendix.A}%
+\contentsline {subsection}{\numberline {A.1}环境准备}{19}{subsection.A.1}%
+\contentsline {subsection}{\numberline {A.2}配置与编译指令}{19}{subsection.A.2}%
+\contentsline {subsection}{\numberline {A.3}测试指令}{19}{subsection.A.3}%
+\contentsline {subsection}{\numberline {A.4}运行指令}{20}{subsection.A.4}%
