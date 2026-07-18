@@ -44,11 +44,14 @@ private:
         transform,
         summon,
         spawn,
+        stageBossDash,
+        finalBossDash,
     };
 
     struct ActiveVisualEffect {
         VisualEffectType type {VisualEffectType::spawn};
         QPointF position {};
+        Vec2 direction {1.0F, 0.0F};
         float startedAt {0.0F};
     };
 
@@ -56,13 +59,18 @@ private:
         QPointF position {};
         int health {0};
         bool isSummoned {false};
+        bool isCharging {false};
     };
 
     QRectF arenaViewport() const;
     QPointF mapToArena(const QPointF& widgetPosition) const;
     void updateMotionState();
     void updateVisualEffects();
-    void addVisualEffect(VisualEffectType type, const QPointF& position, float startedAt);
+    void addVisualEffect(
+        VisualEffectType type,
+        const QPointF& position,
+        float startedAt,
+        Vec2 direction = {1.0F, 0.0F});
     void drawStatusPanel(QPainter& painter, const QRectF& viewport) const;
     void drawPhaseOverlay(QPainter& painter, const QRectF& viewport) const;
 
@@ -105,6 +113,7 @@ private:
     std::array<int, 2> previousPlayerHealth_ {0, 0};
     std::array<int, 2> previousPlayerLevel_ {0, 0};
     std::array<PlayerForm, 2> previousPlayerForm_ {PlayerForm::support, PlayerForm::survivor};
+    std::array<bool, 2> previousPlayerCharging_ {false, false};
     std::array<bool, 2> playerVisualStateKnown_ {false, false};
     QHash<int, QPointF> previousEnemyPositions_ {};
     QHash<int, bool> enemyFacingLeft_ {};

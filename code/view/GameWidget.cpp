@@ -34,6 +34,16 @@ QRectF fitRectWithAspectRatio(const QRectF& bounds, const QSizeF& contentSize)
     return QRectF(topLeft, scaledSize);
 }
 
+qreal interfaceScale(const QRectF& viewport)
+{
+    constexpr qreal referenceWidth = 960.0;
+    constexpr qreal referenceHeight = 540.0;
+    return std::clamp(
+        std::min(viewport.width() / referenceWidth, viewport.height() / referenceHeight),
+        0.5,
+        3.0);
+}
+
 int playerDirectionRow(const shooter::Vec2& direction)
 {
     if (std::abs(direction.x) < 0.35F) {
@@ -113,6 +123,41 @@ bool drawEffectFrame(
     return drawSpriteFrame(painter, sheet, QSize(64, 64), frameCount, row, frame, target);
 }
 
+bool drawDirectionalEffectFrame(
+    QPainter& painter,
+    const QPixmap& sheet,
+    int frameCount,
+    int row,
+    float elapsedSeconds,
+    const QPointF& origin,
+    const Vec2& direction,
+    qreal size)
+{
+    const Vec2 normalizedDirection = normalized(direction);
+    if (lengthSquared(normalizedDirection) <= 0.0001F) {
+        return false;
+    }
+
+    const Vec2 trailDirection {-normalizedDirection.x, -normalizedDirection.y};
+    // The sheet grows from its bottom-left anchor toward the top-right (-45 degrees).
+    const qreal angleDegrees = qRadiansToDegrees(std::atan2(trailDirection.y, trailDirection.x)) + 45.0;
+    const int frame = std::clamp(static_cast<int>(elapsedSeconds * 12.0F), 0, frameCount - 1);
+
+    painter.save();
+    painter.translate(origin);
+    painter.rotate(angleDegrees);
+    const bool drawn = drawSpriteFrame(
+        painter,
+        sheet,
+        QSize(64, 64),
+        frameCount,
+        row,
+        frame,
+        QRectF(0.0, -size, size, size));
+    painter.restore();
+    return drawn;
+}
+
 void drawTexturedBar(
     QPainter& painter,
     const QPixmap& frame,
@@ -120,63 +165,51 @@ void drawTexturedBar(
     const QRectF& bounds,
     qreal ratio,
     const QColor& fallbackBackground,
-    const QColor& fallbackFill)
+    const QColor& fallbackFill,
+    qreal trackStart = 0.0,
+    qreal trackEnd = 1.0)
 {
     ratio = std::clamp(ratio, 0.0, 1.0);
+    trackStart = std::clamp(trackStart, 0.0, 1.0);
+    trackEnd = std::clamp(trackEnd, trackStart, 1.0);
+    const qreal trackLeft = bounds.left() + bounds.width() * trackStart;
+    const qreal trackWidth = bounds.width() * (trackEnd - trackStart);
     if (frame.isNull() || fill.isNull()) {
         painter.setPen(Qt::NoPen);
         painter.setBrush(fallbackBackground);
-        painter.drawRect(bounds);
+        painter.drawRect(QRectF(trackLeft, bounds.top(), trackWidth, bounds.height()));
         painter.setBrush(fallbackFill);
-        painter.drawRect(QRectF(bounds.left(), bounds.top(), bounds.width() * ratio, bounds.height()));
+        painter.drawRect(QRectF(trackLeft, bounds.top(), trackWidth * ratio, bounds.height()));
         return;
     }
 
-    const QRectF fillBounds = bounds.adjusted(3.0, 3.0, -3.0, -3.0);
-    const int sourceWidth = std::max(1, static_cast<int>(fill.width() * ratio));
-    painter.drawPixmap(
-        QRectF(fillBounds.left(), fillBounds.top(), fillBounds.width() * ratio, fillBounds.height()),
-        fill,
-        QRect(0, 0, sourceWidth, fill.height()));
     painter.drawPixmap(bounds, frame, frame.rect());
+    if (ratio > 0.0) {
+        const qreal sourceLeft = fill.width() * trackStart;
+        const qreal sourceWidth = fill.width() * (trackEnd - trackStart);
+        painter.drawPixmap(
+            QRectF(trackLeft, bounds.top(), trackWidth * ratio, bounds.height()),
+            fill,
+            QRectF(sourceLeft, 0.0, sourceWidth * ratio, fill.height()));
+    }
 }
 
-void drawHealthBar(
-    QPainter& painter,
-    const QPointF& center,
-    float radius,
-    int health,
-    int maxHealth,
-    const QPixmap& frame,
-    const QPixmap& fill)
+void drawEnemyHealthBar(QPainter& painter, const EnemySnapshot& enemy)
 {
-    if (maxHealth <= 0) {
+    if (enemy.maxHealth <= 0) {
         return;
     }
 
-    const qreal width = radius * 2.0;
-    const QRectF bounds(center.x() - radius, center.y() - radius - 9.0, width, 4.0);
-    const qreal ratio = std::clamp(static_cast<qreal>(health) / maxHealth, 0.0, 1.0);
-    drawTexturedBar(painter, frame, fill, bounds, ratio, QColor(52, 35, 40), QColor(86, 218, 122));
-}
-
-void drawExperienceBar(
-    QPainter& painter,
-    const QPointF& center,
-    float radius,
-    int experience,
-    int experienceToNextLevel,
-    const QPixmap& frame,
-    const QPixmap& fill)
-{
-    if (experienceToNextLevel <= 0) {
-        return;
-    }
-
-    const qreal width = radius * 2.0;
-    const QRectF bounds(center.x() - radius, center.y() - radius - 15.0, width, 3.0);
-    const qreal ratio = std::clamp(static_cast<qreal>(experience) / experienceToNextLevel, 0.0, 1.0);
-    drawTexturedBar(painter, frame, fill, bounds, ratio, QColor(27, 43, 63), QColor(111, 219, 255));
+    const qreal ratio = std::clamp(static_cast<qreal>(enemy.health) / enemy.maxHealth, 0.0, 1.0);
+    const qreal width = enemy.radius * 2.0;
+    const QRectF healthFill(
+        enemy.position.x - width * 0.5,
+        enemy.position.y - enemy.radius - 6.0,
+        width * ratio,
+        3.0);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(235, 65, 54));
+    painter.drawRect(healthFill);
 }
 
 void drawObstacleDurabilityBar(QPainter& painter, const QRectF& bounds, int health, int maxHealth)
@@ -350,9 +383,13 @@ void GameWidget::updateMotionState()
     updateVisualEffects();
 }
 
-void GameWidget::addVisualEffect(VisualEffectType type, const QPointF& position, float startedAt)
+void GameWidget::addVisualEffect(
+    VisualEffectType type,
+    const QPointF& position,
+    float startedAt,
+    Vec2 direction)
 {
-    activeVisualEffects_.append({type, position, startedAt});
+    activeVisualEffects_.append({type, position, direction, startedAt});
 }
 
 void GameWidget::updateVisualEffects()
@@ -364,6 +401,7 @@ void GameWidget::updateVisualEffects()
     const float currentSeconds = scene_->hud.elapsedSeconds;
     if (currentSeconds < lastSceneSeconds_) {
         playerVisualStateKnown_.fill(false);
+        previousPlayerCharging_.fill(false);
         previousEnemyVisualStates_.clear();
         previousObstacleBounds_.clear();
         activeVisualEffects_.clear();
@@ -386,11 +424,15 @@ void GameWidget::updateVisualEffects()
             if (player.form != previousPlayerForm_[index] && player.form == PlayerForm::finalBoss) {
                 addVisualEffect(VisualEffectType::transform, position, currentSeconds);
             }
+            if (player.form == PlayerForm::finalBoss && player.isCharging && !previousPlayerCharging_[index]) {
+                addVisualEffect(VisualEffectType::finalBossDash, position, currentSeconds, player.aimDirection);
+            }
         }
 
         previousPlayerHealth_[index] = player.health;
         previousPlayerLevel_[index] = player.level;
         previousPlayerForm_[index] = player.form;
+        previousPlayerCharging_[index] = player.isCharging;
         playerVisualStateKnown_[index] = true;
     }
 
@@ -406,7 +448,20 @@ void GameWidget::updateVisualEffects()
         } else if (enemy.health < previous->health) {
             addVisualEffect(VisualEffectType::enemyHit, position, currentSeconds);
         }
-        currentEnemyStates.insert(enemy.id, {position, enemy.health, enemy.isSummoned});
+        if (previous != previousEnemyVisualStates_.cend() && enemy.type == EnemyType::boss
+            && enemy.isCharging && !previous->isCharging) {
+            const QPointF movement = position - previous->position;
+            Vec2 chargeDirection = normalized({static_cast<float>(movement.x()), static_cast<float>(movement.y())});
+            if (lengthSquared(chargeDirection) <= 0.0001F) {
+                chargeDirection = enemyFacingLeft_.value(enemy.id, false) ? Vec2 {-1.0F, 0.0F} : Vec2 {1.0F, 0.0F};
+            }
+            addVisualEffect(
+                VisualEffectType::stageBossDash,
+                previous->position,
+                currentSeconds,
+                chargeDirection);
+        }
+        currentEnemyStates.insert(enemy.id, {position, enemy.health, enemy.isSummoned, enemy.isCharging});
     }
     previousEnemyVisualStates_ = std::move(currentEnemyStates);
 
@@ -590,41 +645,10 @@ void GameWidget::paintEvent(QPaintEvent* event)
             painter.setBrush(color);
             painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius, enemy.radius);
         }
-        if (enemy.isSummoned) {
-            painter.setPen(QPen(QColor(245, 198, 86), 2.0));
-            painter.setBrush(Qt::NoBrush);
-            painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius + 3.0F, enemy.radius + 3.0F);
-        }
-        if (enemy.type == EnemyType::boss && enemy.isCharging) {
-            const QRectF warningTarget(
-                enemy.position.x - 48.0,
-                enemy.position.y - 48.0,
-                96.0,
-                96.0);
-            if (!drawSpriteFrame(
-                    painter,
-                    bossChargeWarningSprite_,
-                    QSize(64, 64),
-                    10,
-                    4,
-                    animationFrame,
-                    warningTarget)) {
-                painter.setPen(QPen(QColor(255, 221, 104), 3.0));
-                painter.setBrush(Qt::NoBrush);
-                painter.drawEllipse(QPointF(enemy.position.x, enemy.position.y), enemy.radius + 5.0F, enemy.radius + 5.0F);
-            }
-        }
         if (enemy.type == EnemyType::boss) {
             stageBoss = &enemy;
         } else {
-            drawHealthBar(
-                painter,
-                QPointF(enemy.position.x, enemy.position.y - enemy.radius),
-                enemy.radius,
-                enemy.health,
-                enemy.maxHealth,
-                healthBarFrameSprite_,
-                healthBarFillSprite_);
+            drawEnemyHealthBar(painter, enemy);
         }
     }
 
@@ -654,8 +678,9 @@ void GameWidget::paintEvent(QPaintEvent* event)
             frameSize,
             frameCount,
             directionRow,
-            animationFrame,
-            spriteTarget);
+            isFinalBoss && !isMoving ? 1 : animationFrame,
+            spriteTarget,
+            isFinalBoss && player.aimDirection.x < 0.0F);
         if (!spriteDrawn) {
             painter.setPen(Qt::NoPen);
             painter.setBrush(isFinalBoss ? QColor(224, 70, 77) : (player.id == PlayerId::one ? QColor(104, 214, 146) : QColor(84, 170, 255)));
@@ -670,52 +695,6 @@ void GameWidget::paintEvent(QPaintEvent* event)
                 player.aimDirection,
                 player.radius);
         }
-        if (isFinalBoss && player.isCharging) {
-            const QRectF warningTarget(
-                player.position.x - 48.0,
-                player.position.y - 48.0,
-                96.0,
-                96.0);
-            if (!drawSpriteFrame(
-                    painter,
-                    finalBossChargeWarningSprite_,
-                    QSize(64, 64),
-                    10,
-                    7,
-                    animationFrame,
-                    warningTarget)) {
-                painter.setPen(QPen(QColor(255, 221, 104), 3.0));
-                painter.setBrush(Qt::NoBrush);
-                painter.drawEllipse(QPointF(player.position.x, player.position.y), player.radius + 5.0F, player.radius + 5.0F);
-            }
-        }
-
-        if (isFinalBoss) {
-            painter.setPen(QPen(QColor(255, 224, 224), 2.0));
-            const QPointF end(
-                player.position.x + player.aimDirection.x * 42.0F,
-                player.position.y + player.aimDirection.y * 42.0F);
-            painter.drawLine(start, end);
-        }
-        painter.setPen(Qt::NoPen);
-        drawHealthBar(
-            painter,
-            start - QPointF(0.0, 30.0),
-            player.radius,
-            player.health,
-            player.maxHealth,
-            healthBarFrameSprite_,
-            healthBarFillSprite_);
-        if (player.id == PlayerId::two) {
-            drawExperienceBar(
-                painter,
-                start,
-                player.radius,
-                player.experience,
-                player.experienceToNextLevel,
-                experienceBarFrameSprite_,
-                experienceBarFillSprite_);
-        }
         if (isFinalBoss) {
             finalBossPlayer = &player;
         }
@@ -727,6 +706,7 @@ void GameWidget::paintEvent(QPaintEvent* event)
         int frameCount = 0;
         int row = 0;
         qreal size = 64.0;
+        bool directional = false;
         switch (effect.type) {
         case VisualEffectType::obstacleBreak:
             sheet = &obstacleBreakEffectSprite_;
@@ -768,15 +748,41 @@ void GameWidget::paintEvent(QPaintEvent* event)
             row = 3;
             size = 72.0;
             break;
+        case VisualEffectType::stageBossDash:
+            sheet = &bossChargeWarningSprite_;
+            frameCount = 10;
+            row = 4;
+            size = 96.0;
+            directional = true;
+            break;
+        case VisualEffectType::finalBossDash:
+            sheet = &finalBossChargeWarningSprite_;
+            frameCount = 10;
+            row = 7;
+            size = 96.0;
+            directional = true;
+            break;
         }
         if (sheet != nullptr) {
-            drawEffectFrame(
-                painter,
-                *sheet,
-                frameCount,
-                row,
-                age,
-                QRectF(effect.position.x() - size * 0.5, effect.position.y() - size * 0.5, size, size));
+            if (directional) {
+                drawDirectionalEffectFrame(
+                    painter,
+                    *sheet,
+                    frameCount,
+                    row,
+                    age,
+                    effect.position,
+                    effect.direction,
+                    size);
+            } else {
+                drawEffectFrame(
+                    painter,
+                    *sheet,
+                    frameCount,
+                    row,
+                    age,
+                    QRectF(effect.position.x() - size * 0.5, effect.position.y() - size * 0.5, size, size));
+            }
         }
     }
 
@@ -784,28 +790,27 @@ void GameWidget::paintEvent(QPaintEvent* event)
     if (stageBoss != nullptr || finalBossPlayer != nullptr) {
         const int health = stageBoss != nullptr ? stageBoss->health : finalBossPlayer->health;
         const int maxHealth = stageBoss != nullptr ? stageBoss->maxHealth : finalBossPlayer->maxHealth;
-        const qreal frameWidth = std::min(360.0, viewport.width() - 48.0);
-        const QRectF bossFrameBounds(viewport.center().x() - frameWidth * 0.5, viewport.top() + 72.0, frameWidth, 24.0);
-        const QRectF bossFillBounds(
-            bossFrameBounds.center().x() - 125.0,
-            bossFrameBounds.center().y() - 4.5,
-            250.0,
-            9.0);
+        const qreal uiScale = interfaceScale(viewport);
+        const qreal preferredBossBarWidth = 360.0 * uiScale;
+        const qreal bossBarWidth = std::min(preferredBossBarWidth, viewport.width() - 48.0 * uiScale);
+        const qreal bossBarHeight = bossBarWidth / 4.0;
+        const QRectF bossBarBounds(
+            viewport.center().x() - bossBarWidth * 0.5,
+            viewport.bottom() - bossBarHeight - 10.0 * uiScale,
+            bossBarWidth,
+            bossBarHeight);
         const qreal healthRatio = std::clamp(static_cast<qreal>(health) / std::max(1, maxHealth), 0.0, 1.0);
         painter.save();
-        painter.setPen(QPen(QColor(255, 202, 112), 1.0));
-        painter.setBrush(QColor(8, 12, 18, 230));
-        painter.drawRoundedRect(bossFrameBounds.adjusted(-1.0, -1.0, 1.0, 1.0), 3.0, 3.0);
         if (!bossHealthBarFrameSprite_.isNull()) {
-            painter.drawPixmap(bossFrameBounds, bossHealthBarFrameSprite_, bossHealthBarFrameSprite_.rect());
+            painter.drawPixmap(bossBarBounds, bossHealthBarFrameSprite_, bossHealthBarFrameSprite_.rect());
         }
+        const qreal trackLeft = bossBarBounds.left() + bossBarBounds.width() * (10.0 / 64.0);
+        const qreal trackWidth = bossBarBounds.width() * (44.0 / 64.0);
+        const qreal trackTop = bossBarBounds.top() + bossBarBounds.height() * (7.0 / 16.0);
+        const qreal trackHeight = bossBarBounds.height() * (2.0 / 16.0);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(220, 70, 78));
-        painter.drawRect(QRectF(
-            bossFillBounds.left(),
-            bossFillBounds.top(),
-            bossFillBounds.width() * healthRatio,
-            bossFillBounds.height()));
+        painter.setBrush(QColor(235, 65, 54));
+        painter.drawRect(QRectF(trackLeft, trackTop, trackWidth * healthRatio, trackHeight));
         painter.restore();
     }
     drawStatusPanel(painter, viewport);
@@ -849,7 +854,7 @@ void GameWidget::mouseReleaseEvent(QMouseEvent* event)
 
 void GameWidget::drawStatusPanel(QPainter& painter, const QRectF& viewport) const
 {
-    if (scene_ == nullptr || viewport.width() < 280.0 || viewport.height() < 110.0) {
+    if (scene_ == nullptr || viewport.width() < 280.0 || viewport.height() < 120.0) {
         return;
     }
 
@@ -866,56 +871,190 @@ void GameWidget::drawStatusPanel(QPainter& painter, const QRectF& viewport) cons
         return;
     }
 
-    const qreal panelWidth = std::min(258.0, viewport.width() - 24.0);
-    const QRectF panel(viewport.left() + 12.0, viewport.top() + 12.0, panelWidth, 86.0);
+    const qreal uiScale = interfaceScale(viewport);
+    const qreal panelWidth = 180.0 * uiScale;
+    const qreal texturedBarWidth = 156.0 * uiScale;
+    const qreal texturedBarHeight = texturedBarWidth / 4.0;
+    const qreal panelMargin = 12.0 * uiScale;
+    constexpr qreal labelHeight = 18.0;
+    const qreal healthBarTop = 2.0 * uiScale + labelHeight;
+    const qreal experienceLabelTop = healthBarTop + texturedBarHeight + uiScale;
+    const qreal experienceBarTop = experienceLabelTop + labelHeight;
+    const qreal playerOnePanelHeight = healthBarTop + texturedBarHeight + 8.0 * uiScale;
+    const qreal playerTwoPanelHeight = experienceBarTop + texturedBarHeight + 3.0 * uiScale;
+    const QRectF playerOnePanel(
+        viewport.left() + panelMargin,
+        viewport.top() + panelMargin,
+        panelWidth,
+        playerOnePanelHeight);
+    const QRectF playerTwoPanel(
+        viewport.right() - panelWidth - panelMargin,
+        viewport.top() + panelMargin,
+        panelWidth,
+        playerTwoPanelHeight);
+    const bool playerOneIsBoss = playerOne->form == PlayerForm::finalBoss;
+    const qreal promptGap = 6.0 * uiScale;
+    const qreal promptHeight = std::max(42.0, 38.0 * uiScale);
+    const qreal bossSkillHeight = std::max(106.0, 96.0 * uiScale);
+    const QRectF playerOnePrompt(
+        playerOnePanel.left(),
+        playerOneIsBoss ? playerOnePanel.top() : playerOnePanel.bottom() + promptGap,
+        panelWidth,
+        playerOneIsBoss ? bossSkillHeight : promptHeight);
+    const QRectF playerTwoPrompt(
+        playerTwoPanel.left(),
+        playerTwoPanel.bottom() + promptGap,
+        panelWidth,
+        promptHeight);
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setPen(QPen(QColor(132, 154, 178, 170), 1.0));
-    painter.setBrush(QColor(8, 13, 20, 202));
-    painter.drawRoundedRect(panel, 6.0, 6.0);
+    const auto drawPanel = [&painter](const QRectF& panel, const QColor& accent) {
+        painter.setPen(QPen(accent, 1.0));
+        painter.setBrush(QColor(8, 13, 20, 218));
+        painter.drawRoundedRect(panel, 5.0, 5.0);
+    };
+    if (!playerOneIsBoss) {
+        drawPanel(playerOnePanel, QColor(112, 211, 151, 205));
+    }
+    drawPanel(playerTwoPanel, QColor(104, 177, 245, 205));
+    drawPanel(
+        playerOnePrompt,
+        playerOneIsBoss ? QColor(226, 116, 130, 205) : QColor(112, 211, 151, 150));
+    drawPanel(playerTwoPrompt, QColor(104, 177, 245, 150));
 
     QFont titleFont = painter.font();
     titleFont.setPointSize(9);
     titleFont.setBold(true);
     painter.setFont(titleFont);
     painter.setPen(QColor(221, 229, 238));
-    painter.drawText(panel.adjusted(10.0, 5.0, -10.0, -64.0), Qt::AlignLeft | Qt::AlignVCenter, "STATUS");
+    if (!playerOneIsBoss) {
+        painter.drawText(
+            QRectF(
+                playerOnePanel.left() + 12.0 * uiScale,
+                playerOnePanel.top() + 2.0 * uiScale,
+                texturedBarWidth,
+                labelHeight),
+            Qt::AlignLeft | Qt::AlignVCenter,
+            QString("P1  HP %1/%2").arg(playerOne->health).arg(playerOne->maxHealth));
+    }
+    painter.drawText(
+        QRectF(
+            playerTwoPanel.left() + 12.0 * uiScale,
+            playerTwoPanel.top() + 2.0 * uiScale,
+            texturedBarWidth,
+            labelHeight),
+        Qt::AlignRight | Qt::AlignVCenter,
+        QString("P2  HP %1/%2").arg(playerTwo->health).arg(playerTwo->maxHealth));
+
+    const QRectF playerOneHealthBar(
+        playerOnePanel.left() + 12.0 * uiScale,
+        playerOnePanel.top() + healthBarTop,
+        texturedBarWidth,
+        texturedBarHeight);
+    const QRectF playerTwoHealthBar(
+        playerTwoPanel.left() + 12.0 * uiScale,
+        playerTwoPanel.top() + healthBarTop,
+        texturedBarWidth,
+        texturedBarHeight);
+    if (!playerOneIsBoss) {
+        drawTexturedBar(
+            painter,
+            healthBarFrameSprite_,
+            healthBarFillSprite_,
+            playerOneHealthBar,
+            static_cast<qreal>(playerOne->health) / std::max(1, playerOne->maxHealth),
+            QColor(52, 35, 40),
+            QColor(86, 218, 122),
+            0.25,
+            0.97);
+    }
+    drawTexturedBar(
+        painter,
+        healthBarFrameSprite_,
+        healthBarFillSprite_,
+        playerTwoHealthBar,
+        static_cast<qreal>(playerTwo->health) / std::max(1, playerTwo->maxHealth),
+        QColor(52, 35, 40),
+        QColor(86, 218, 122),
+        0.25,
+        0.97);
 
     QFont bodyFont = painter.font();
     bodyFont.setPointSize(8);
     bodyFont.setBold(false);
     painter.setFont(bodyFont);
-    painter.setPen(QColor(204, 216, 230));
-    const QRectF textBounds = panel.adjusted(10.0, 20.0, -10.0, -6.0);
+    painter.setPen(QColor(181, 206, 230));
+    const QString experienceText = QString("LV %1   XP %2/%3")
+                                       .arg(playerTwo->level)
+                                       .arg(playerTwo->experience)
+                                       .arg(playerTwo->experienceToNextLevel);
     painter.drawText(
-        textBounds.adjusted(0.0, 0.0, 0.0, -45.0),
-        Qt::AlignLeft | Qt::AlignVCenter,
-        QString("P1 HP %1/%2    P2 HP %3/%4")
-            .arg(playerOne->health)
-            .arg(playerOne->maxHealth)
-            .arg(playerTwo->health)
-            .arg(playerTwo->maxHealth));
-    painter.drawText(
-        textBounds.adjusted(0.0, 15.0, 0.0, -30.0),
-        Qt::AlignLeft | Qt::AlignVCenter,
-        QString("P2 Lv %1  XP %2/%3  DMG %4")
-            .arg(playerTwo->level)
-            .arg(playerTwo->experience)
-            .arg(playerTwo->experienceToNextLevel)
-            .arg(playerTwo->projectileDamage));
+        QRectF(
+            playerTwoPanel.left() + 12.0 * uiScale,
+            playerTwoPanel.top() + experienceLabelTop,
+            texturedBarWidth,
+            labelHeight),
+        Qt::AlignRight | Qt::AlignVCenter,
+        experienceText);
+    const QRectF experienceBar(
+        playerTwoPanel.left() + 12.0 * uiScale,
+        playerTwoPanel.top() + experienceBarTop,
+        texturedBarWidth,
+        texturedBarHeight);
+    drawTexturedBar(
+        painter,
+        experienceBarFrameSprite_,
+        experienceBarFillSprite_,
+        experienceBar,
+        static_cast<qreal>(playerTwo->experience) / std::max(1, playerTwo->experienceToNextLevel),
+        QColor(27, 43, 63),
+        QColor(111, 219, 255),
+        0.2,
+        0.8);
 
-    const QString actionState = scene_->hud.phase == GamePhase::finalBattle
-        ? QString("P1 Boss  F %1  G %2  H %3")
-              .arg(playerOne->bossFanCooldownRemaining, 0, 'f', 1)
-              .arg(playerOne->bossDashCooldownRemaining, 0, 'f', 1)
-              .arg(playerOne->bossSummonCooldownRemaining, 0, 'f', 1)
-        : QString("P1 WASD auto    P2 Arrows + Mouse");
-    painter.drawText(textBounds.adjusted(0.0, 30.0, 0.0, -15.0), Qt::AlignLeft | Qt::AlignVCenter, actionState);
-    painter.setPen(QColor(162, 188, 214));
+    QFont promptTitleFont = titleFont;
+    promptTitleFont.setPointSizeF(std::clamp(9.0 * uiScale, 9.0, 14.0));
+    QFont promptBodyFont = bodyFont;
+    promptBodyFont.setPointSizeF(std::clamp(8.0 * uiScale, 8.0, 14.0));
+    painter.setPen(QColor(204, 216, 230));
+    if (playerOneIsBoss) {
+        painter.setFont(promptTitleFont);
+        painter.setPen(QColor(255, 190, 198));
+        painter.drawText(
+            QRectF(
+                playerOnePrompt.left() + 10.0 * uiScale,
+                playerOnePrompt.top() + 5.0 * uiScale,
+                playerOnePrompt.width() - 20.0 * uiScale,
+                labelHeight * uiScale),
+            Qt::AlignLeft | Qt::AlignVCenter,
+            "P1 BOSS");
+        painter.setFont(promptBodyFont);
+        painter.setPen(QColor(224, 230, 238));
+        const QString bossControls = QString("WASD  移动\nF  弹幕  %1\nG  冲刺  %2\nH  召唤  %3")
+                                         .arg(playerOne->bossFanCooldownRemaining, 0, 'f', 1)
+                                         .arg(playerOne->bossDashCooldownRemaining, 0, 'f', 1)
+                                         .arg(playerOne->bossSummonCooldownRemaining, 0, 'f', 1);
+        painter.drawText(
+            QRectF(
+                playerOnePrompt.left() + 10.0 * uiScale,
+                playerOnePrompt.top() + 26.0 * uiScale,
+                playerOnePrompt.width() - 20.0 * uiScale,
+                playerOnePrompt.height() - 32.0 * uiScale),
+            Qt::AlignLeft | Qt::AlignVCenter,
+            bossControls);
+    } else {
+        painter.setFont(promptBodyFont);
+        painter.drawText(
+            playerOnePrompt.adjusted(8.0 * uiScale, 3.0 * uiScale, -8.0 * uiScale, -3.0 * uiScale),
+            Qt::AlignCenter,
+            "WASD  移动\n自动射击");
+    }
+    painter.setFont(promptBodyFont);
+    painter.setPen(QColor(204, 216, 230));
     painter.drawText(
-        textBounds.adjusted(0.0, 45.0, 0.0, 0.0),
-        Qt::AlignLeft | Qt::AlignVCenter,
-        "1/2/3 Stage    P Pause    R Restart");
+        playerTwoPrompt.adjusted(8.0 * uiScale, 3.0 * uiScale, -8.0 * uiScale, -3.0 * uiScale),
+        Qt::AlignCenter,
+        "方向键  移动\n鼠标  瞄准 / 射击");
     painter.restore();
 }
 
@@ -1003,7 +1142,7 @@ void GameWidget::drawPhaseOverlay(QPainter& painter, const QRectF& viewport) con
     if (phase == GamePhase::bossFight || phase == GamePhase::finalBattle) {
         const qreal bannerWidth = std::min(310.0, viewport.width() - 48.0);
         const QRectF banner(
-            viewport.right() - bannerWidth - 24.0,
+            viewport.center().x() - bannerWidth * 0.5,
             viewport.top() + 16.0,
             bannerWidth,
             50.0);
